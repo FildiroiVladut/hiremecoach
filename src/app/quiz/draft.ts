@@ -1,4 +1,5 @@
 import type { ExperienceKind, QuizAnswers } from "@/lib/quiz/schema";
+import type { CvImport } from "@/lib/cv/parse";
 
 /**
  * The form's working copy. Numbers stay strings while typing (an empty year
@@ -16,6 +17,8 @@ export interface DraftExperience {
   description: string;
   result: string;
   enjoyment: number;
+  /** Filled in from the CV and not yet checked by the person. */
+  fromCv?: boolean;
 }
 
 export interface DraftSkill {
@@ -177,3 +180,41 @@ export function toAnswers(d: Draft): QuizAnswers {
     cv: { text: d.cv.text, pdfBase64: d.cv.pdfBase64, pdfName: d.cv.pdfName },
   };
 }
+
+const isBlank = (e: DraftExperience) => !e.role.trim() && !e.description.trim() && !e.organization.trim();
+
+/**
+ * Puts what was read from a CV into the draft. "replace" swaps the experiences,
+ * "add" keeps the ones already written. Skills are only ever added, the
+ * languages only fill an empty field: nothing the person typed is lost.
+ */
+export function applyCvImport(
+  d: Draft,
+  data: CvImport,
+  mode: "replace" | "add",
+  pdf: { name: string; base64: string } | null,
+): Draft {
+  const kept = mode === "add" ? d.experiences.filter((e) => !isBlank(e)) : [];
+  let n = Math.max(0, ...d.experiences.map((e) => Number(e.id.slice(1)) || 0));
+  const imported: DraftExperience[] = data.experiences.map((e) => ({
+    ...emptyExperience(`e${++n}`),
+    ...e,
+    fromCv: true,
+  }));
+  const have = new Set(d.skills.map((s) => s.name.trim().toLowerCase()));
+  const newSkills = data.skills
+    .filter((s) => !have.has(s.name.trim().toLowerCase()))
+    .map((s) => ({ name: s.name, years: s.years, selfRating: 3 }));
+  return {
+    ...d,
+    about: { ...d.about, languages: d.about.languages.trim() || data.languages },
+    experiences: imported.length ? [...kept, ...imported] : d.experiences,
+    skills: [...d.skills, ...newSkills],
+    cv: pdf
+      ? { ...d.cv, pdfName: pdf.name, pdfBase64: pdf.base64 }
+      : { ...d.cv, text: d.cv.text.trim() || data.text },
+  };
+}
+
+/** True when the draft already has filled-in experiences, so importing should ask before replacing them. */
+export const hasExperiences = (d: Draft) => d.experiences.some((e) => !isBlank(e));
