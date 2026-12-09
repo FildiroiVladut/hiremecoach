@@ -2,7 +2,7 @@
 
 An honest career coach. You describe everything you have done (jobs, freelance work, side projects, courses, volunteering) and HireMeCoach turns it into a skills profile scored on **evidence**, not on how you rate yourself. It then shows where you have a real chance: career directions with a fit score, the roles that attract you and the path to reach them.
 
-**Live demo:** https://hiremecoach1.vercel.app (demo analysis, no AI key)
+**Live demo:** https://hiremecoach.vercel.app (demo analysis, no AI key)
 
 The interface is in Romanian.
 
