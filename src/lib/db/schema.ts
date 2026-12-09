@@ -1,5 +1,6 @@
 import {
   boolean,
+  index,
   integer,
   jsonb,
   pgTable,
@@ -11,11 +12,17 @@ import {
 import type { QuizAnswers } from "@/lib/quiz/schema";
 import type { FitParts, RequiredSkill } from "@/lib/scoring/fit";
 
-/** Phase 1 entities from the spec's data model. JobSource, JobPosting & co. come with phase 2. */
+/** The entities from the spec's data model. */
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Thresholds the user picks (defaults 75 / 85 / 10). Limits live in lib/jobs/thresholds. */
+  alertThreshold: integer("alert_threshold").notNull().default(75),
+  autoThreshold: integer("auto_threshold").notNull().default(85),
+  dailyLimit: integer("daily_limit").notNull().default(10),
+  /** Job boards ask for few requests: one search an hour per user. */
+  lastSearchAt: timestamp("last_search_at", { withTimezone: true }),
 });
 
 /** Every quiz submission is a new version, so the profile's evolution stays visible. */
@@ -86,4 +93,125 @@ export const careerDirections = pgTable("career_directions", {
   monthsToLearn: integer("months_to_learn").notNull(),
   confirmed: boolean("confirmed").notNull().default(false),
   autoApply: boolean("auto_apply").notNull().default(false),
+});
+
+/** A job site the app suggested, and whether the user accepted it. */
+export const jobSources = pgTable("job_sources", {
+  id: serial("id").primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  /** Catalog key (remotive, ejobs…) or "custom". */
+  key: text("key").notNull(),
+  name: text("name").notNull(),
+  url: text("url").notNull(),
+  /** api: the app fetches it · manual: the user pastes postings from it. */
+  kind: text("kind").notNull(),
+  allowsAutoApply: boolean("allows_auto_apply").notNull(),
+  status: text("status").notNull().default("suggested"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const jobPostings = pgTable(
+  "job_postings",
+  {
+    id: serial("id").primaryKey(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    sourceId: integer("source_id").references(() => jobSources.id, { onDelete: "set null" }),
+    sourceName: text("source_name").notNull(),
+    externalId: text("external_id"),
+    title: text("title").notNull(),
+    company: text("company").notNull(),
+    location: text("location").notNull(),
+    description: text("description").notNull(),
+    url: text("url"),
+    /** email: can be applied to by email (auto-apply possible) · link: only on the site. */
+    applyChannel: text("apply_channel").notNull(),
+    applyEmail: text("apply_email"),
+    salary: text("salary"),
+    postedAt: timestamp("posted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("job_postings_user_idx").on(t.userId)],
+);
+
+/** A posting scored against the user's current profile. */
+export const jobMatches = pgTable("job_matches", {
+  id: serial("id").primaryKey(),
+  postingId: integer("posting_id").notNull().references(() => jobPostings.id, { onDelete: "cascade" }),
+  /** Owner, so matches outlive profile versions (an application keeps its history). */
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  profileVersion: integer("profile_version").notNull(),
+  directionId: integer("direction_id").references(() => careerDirections.id, { onDelete: "set null" }),
+  /** Kept as text too: the direction row belongs to one profile version. */
+  directionRole: text("direction_role"),
+  score: integer("score").notNull(),
+  requiredSkills: jsonb("required_skills").$type<RequiredSkill[]>().notNull(),
+  covered: jsonb("covered").$type<string[]>().notNull(),
+  missing: jsonb("missing").$type<string[]>().notNull(),
+  reasons: jsonb("reasons").$type<string[]>().notNull(),
+  keywords: jsonb("keywords").$type<string[]>().notNull(),
+  /** alerta · rezumat · ignorat (from the thresholds) · ascuns (the user said "nu mă interesează"). */
+  decision: text("decision").notNull(),
+  /** Why auto-apply is or isn't possible, in the user's words; null when it is. */
+  autoApplyBlocker: text("auto_apply_blocker"),
+  extraQuestions: boolean("extra_questions").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export interface TailoredCv {
+  headline: string;
+  summary: string;
+  experiences: { key: string; title: string; organization: string; period: string; bullets: string[] }[];
+  skills: string[];
+}
+
+/** A generated CV or cover letter, kept per job so you know exactly what you sent. */
+export const documents = pgTable("documents", {
+  id: serial("id").primaryKey(),
+  matchId: integer("match_id").notNull().references(() => jobMatches.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  version: integer("version").notNull(),
+  cv: jsonb("cv").$type<TailoredCv>(),
+  letter: text("letter"),
+  atsScore: integer("ats_score"),
+  /** Sentences removed because they had no source in the profile. */
+  dropped: jsonb("dropped").$type<string[]>().notNull(),
+  generatedBy: text("generated_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const APPLICATION_STAGES = [
+  "gasit",
+  "pregatit",
+  "aplicat",
+  "raspuns",
+  "interviu",
+  "oferta",
+  "respins",
+  "fara_raspuns",
+] as const;
+export type ApplicationStage = (typeof APPLICATION_STAGES)[number];
+
+export const applications = pgTable("applications", {
+  id: serial("id").primaryKey(),
+  matchId: integer("match_id").notNull().references(() => jobMatches.id, { onDelete: "cascade" }),
+  stage: text("stage").$type<ApplicationStage>().notNull(),
+  mode: text("mode").notNull(),
+  /** The exact profile version and documents used, kept even if the profile changes later. */
+  profileVersion: integer("profile_version").notNull(),
+  documentId: integer("document_id").references(() => documents.id, { onDelete: "set null" }),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  nextStep: text("next_step"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const emailMessages = pgTable("email_messages", {
+  id: serial("id").primaryKey(),
+  applicationId: integer("application_id").notNull().references(() => applications.id, { onDelete: "cascade" }),
+  direction: text("direction").notNull(),
+  /** gmail · redirectionare · manual */
+  source: text("source").notNull(),
+  classification: text("classification"),
+  note: text("note"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

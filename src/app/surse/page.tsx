@@ -1,0 +1,115 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { AddSourceForm, AutoApplyToggle, SourceButtons, ThresholdsForm } from "@/components/jobs-ui";
+import { NoProfile } from "@/components/NoProfile";
+import { getThresholds, listSources } from "@/lib/jobs/store";
+import { SOURCE_CATALOG } from "@/lib/jobs/sources";
+import { getLatestProfile } from "@/lib/profiles";
+import { getUserId } from "@/lib/session";
+
+export const metadata: Metadata = { title: "Surse și reguli" };
+
+export default function SourcesPage() {
+  return (
+    <main className="mx-auto flex max-w-[1120px] flex-col gap-10 px-6 pt-10 pb-16">
+      <Suspense fallback={<p className="text-muted">Se încarcă…</p>}>
+        <SourcesView />
+      </Suspense>
+    </main>
+  );
+}
+
+async function SourcesView() {
+  const userId = await getUserId();
+  const data = userId ? await getLatestProfile(userId) : null;
+  if (!userId || !data) return <NoProfile what="Sursele potrivite" />;
+
+  const [sources, thresholds] = await Promise.all([
+    listSources(userId, data.profile.quizAnswers.about.location),
+    getThresholds(userId),
+  ]);
+  const followed = data.directions.filter((d) => d.confirmed);
+
+  return (
+    <>
+      <section className="flex max-w-[760px] flex-col gap-3">
+        <p className="m-0 text-[13px] font-semibold text-[#4338CA]">Pasul 3 · surse și permisiuni</p>
+        <h1 className="m-0 text-[38px] leading-[1.12]">Unde căutăm și ce avem voie să facem</h1>
+        <p className="m-0 text-[17px] leading-relaxed text-body">
+          Ți-am propus site-urile potrivite pentru {data.profile.quizAnswers.about.location || "locația ta"}. Acceptă-le pe cele
+          pe care le vrei urmărite. Fiecare spune, după termenii site-ului, dacă aplicarea poate fi automată sau primești doar alerta.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-4" aria-labelledby="sources">
+        <h2 id="sources" className="m-0 text-2xl">Site-uri de joburi</h2>
+        <ul className="m-0 grid list-none gap-4 p-0 md:grid-cols-2">
+          {sources.map((s) => {
+            const def = SOURCE_CATALOG.find((c) => c.key === s.key);
+            return (
+              <li key={s.id} className={`flex flex-col gap-3 rounded-[22px] p-5 ${s.status === "respins" ? "neu-in opacity-70" : "neu"}`}>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="m-0 text-[17px]">
+                      {s.url ? <a href={s.url} target="_blank" rel="noopener noreferrer" className="text-ink no-underline hover:underline">{s.name}</a> : s.name}
+                    </h3>
+                    <p className="m-0 mt-1 text-[13px] text-muted">{s.kind === "api" ? "Căutare automată" : "Lipești tu anunțurile"}</p>
+                  </div>
+                  <span className={`chip ${s.allowsAutoApply ? "bg-accent-soft text-accent-ink" : "bg-warn-soft text-warn-ink"}`}>
+                    {s.allowsAutoApply ? "Aplicare automată permisă" : "Doar alertă"}
+                  </span>
+                </div>
+                {def && <p className="m-0 text-sm text-body">{def.note}</p>}
+                <SourceButtons id={s.id} status={s.status} />
+              </li>
+            );
+          })}
+        </ul>
+        <div className="neu-in rounded-[22px] p-5">
+          <h3 className="m-0 mb-3 text-base">Adaugă alt site (de exemplu pagina de cariere a unei firme)</h3>
+          <AddSourceForm />
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-4" aria-labelledby="rules">
+        <div>
+          <h2 id="rules" className="m-0 text-2xl">Reguli pe direcție</h2>
+          <p className="m-0 mt-1.5 text-sm text-muted">
+            Implicit primești doar alerte. Aplicarea automată pleacă doar când toate condițiile sunt adevărate: scor peste prag, anunț cu aplicare prin email,
+            fără întrebări suplimentare și sub limita zilnică. Trimiterea are nevoie de Gmail conectat, care vine în pasul următor.
+          </p>
+        </div>
+        {followed.length === 0 ? (
+          <p className="neu-in m-0 rounded-[18px] p-5 text-sm text-body">
+            Nu urmărești încă nicio direcție. <Link href="/profil">Alege-le din profil</Link>: căutarea folosește cuvintele-cheie ale direcțiilor urmărite.
+          </p>
+        ) : (
+          <ul className="m-0 flex list-none flex-col gap-3 p-0">
+            {followed.map((d) => (
+              <li key={d.id} className="neu flex flex-wrap items-center justify-between gap-4 rounded-[18px] px-5 py-4">
+                <div>
+                  <p className="m-0 font-semibold text-ink">{d.role}</p>
+                  <p className="m-0 mt-0.5 text-[13px] text-muted">Cuvinte-cheie: {d.keywords.join(", ")}</p>
+                </div>
+                <AutoApplyToggle id={d.id} on={d.autoApply} disabledReason={d.explore ? "Rol de explorat: niciodată automat." : null} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-4" aria-labelledby="thresholds">
+        <div>
+          <h2 id="thresholds" className="m-0 text-2xl">Pragurile tale</h2>
+          <p className="m-0 mt-1.5 text-sm text-muted">Implicit 75 / 85 / 10. Limitele există ca aplicația să nu devină spam.</p>
+        </div>
+        <div className="neu rounded-[22px] p-6">
+          <ThresholdsForm alert={thresholds.alert} auto={thresholds.auto} dailyLimit={thresholds.dailyLimit} />
+        </div>
+      </section>
+
+      <Link href="/joburi" className="btn-primary self-start">Mergi la joburi</Link>
+    </>
+  );
+}

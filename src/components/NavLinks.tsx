@@ -6,12 +6,23 @@ import { usePathname } from "next/navigation";
 const LINKS = [
   { href: "/quiz", label: "Quiz" },
   { href: "/profil", label: "Profil" },
+  { href: "/surse", label: "Surse" },
+  { href: "/joburi", label: "Joburi" },
+  { href: "/aplicari", label: "Aplicări" },
 ];
 
+/** Rendered without the active state while the path streams in (dynamic routes). */
 export function NavLinks() {
-  const pathname = usePathname();
+  return <Links pathname={usePathname()} />;
+}
+
+export function NavLinksFallback() {
+  return <Links pathname="" />;
+}
+
+function Links({ pathname }: { pathname: string }) {
   return (
-    <nav aria-label="Principal" className="flex flex-wrap items-center gap-5 text-sm">
+    <nav aria-label="Principal" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
       {LINKS.map((l) => {
         const active = pathname.startsWith(l.href);
         return (
@@ -25,9 +36,6 @@ export function NavLinks() {
           </Link>
         );
       })}
-      <span className="text-muted" title="Vine în etapa 2">
-        Aplicări <span className="chip neu-in-sm ml-1 text-[11px] font-medium text-muted">în curând</span>
-      </span>
     </nav>
   );
 }

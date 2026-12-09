@@ -1,41 +1,13 @@
 import type { QuizAnswers } from "@/lib/quiz/schema";
 import { findSkill, type Demand, type Seniority } from "@/lib/scoring/fit";
-import type { Analysis, AnalysisDirection, AnalysisSkill, SKILL_CATEGORIES } from "./schema";
+import { SKILLS, type SkillDef } from "@/lib/skills/catalog";
+import type { Analysis, AnalysisDirection, AnalysisSkill } from "./schema";
 
 /**
  * Demo analysis, used when no Anthropic credentials are configured (for
  * example on the public live demo). It produces the same shape as the AI,
  * from a small local catalog, so the rest of the pipeline is identical.
  */
-
-type Category = (typeof SKILL_CATEGORIES)[number];
-
-interface SkillDef {
-  name: string;
-  category: Category;
-  pattern: RegExp;
-  demand: Demand;
-}
-
-const SKILLS: SkillDef[] = [
-  { name: "Vânzări B2B", category: "Vânzări", pattern: /v[aâ]nz|v[aâ]nd|sales/i, demand: "mare" },
-  { name: "Negociere", category: "Vânzări", pattern: /negoci/i, demand: "medie" },
-  { name: "Relații cu clienții", category: "Vânzări", pattern: /clien[tț]|customer/i, demand: "mare" },
-  { name: "Prezentări tehnice", category: "Vânzări", pattern: /demo|prezent/i, demand: "medie" },
-  { name: "Automatizare procese", category: "Tehnic", pattern: /automatiz|\bbot\b|zapier|make\.com/i, demand: "mare" },
-  { name: "Excel / Google Sheets", category: "Operațiuni", pattern: /excel|sheets|spreadsheet/i, demand: "medie" },
-  { name: "CRM", category: "Tehnic", pattern: /crm|hubspot|salesforce|pipedrive/i, demand: "medie" },
-  { name: "JavaScript", category: "Tehnic", pattern: /javascript|\bjs\b|node/i, demand: "mare" },
-  { name: "React", category: "Tehnic", pattern: /react|next\.?js/i, demand: "mare" },
-  { name: "HTML / CSS", category: "Tehnic", pattern: /html|css/i, demand: "medie" },
-  { name: "SQL", category: "Tehnic", pattern: /sql|postgres|mysql/i, demand: "mare" },
-  { name: "Python", category: "Tehnic", pattern: /python/i, demand: "mare" },
-  { name: "Analiză date", category: "Operațiuni", pattern: /analiz|raport|dashboard|statistic/i, demand: "mare" },
-  { name: "Leadership echipă", category: "Leadership", pattern: /echip|coordon|condus|(^|[^a-zăâîșț])[sș]ef|manager/i, demand: "medie" },
-  { name: "Organizare", category: "Operațiuni", pattern: /organiz|planific|program[aă]r/i, demand: "medie" },
-  { name: "Gătit profesional", category: "Creativ", pattern: /buc[aă]t|\bchef|meniu|g[aă]t|restaurant|patiser/i, demand: "medie" },
-  { name: "Design UI", category: "Creativ", pattern: /design|figma|\bui\b/i, demand: "medie" },
-];
 
 interface RoleDef {
   role: string;
