@@ -62,3 +62,11 @@ describe("quiz → analysis → profile", () => {
     expect(skill.level).toBeLessThanOrEqual(2);
   });
 });
+
+describe("demo analysis reads Romanian text", () => {
+  it("matches words with diacritics (clienți → Relații cu clienții)", () => {
+    const profile = buildProfile(quiz, demoAnalysis(quiz), 2026);
+    expect(profile.skills.some((s) => s.name === "Relații cu clienții")).toBe(true);
+    expect(profile.directions.find((d) => d.role === "Customer Success Manager")?.unexpected).toBe(false);
+  });
+});
