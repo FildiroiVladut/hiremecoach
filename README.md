@@ -17,6 +17,15 @@ The interface is in Romanian.
 - **Your interest rating** replaces the estimate and recomputes the score instantly.
 - **Profile versions**: every quiz submission is a new version.
 
+## Features (phase 2: jobs, CVs, applications)
+
+- **Job sources as suggestions**, picked for your country (Remotive and Arbeitnow through their public APIs; eJobs, BestJobs, OLX, Rabota.md, Delucru.md, Indeed and LinkedIn by pasting a posting). Each one is labelled *auto-apply allowed* or *alert only*, by the site's own terms.
+- **Every posting scored with the same formula** as the directions, after the hard filters. Seen jobs (same company and title, 30 days) don't come back.
+- **Your thresholds**: alert (default 75), auto-apply (85) and a daily limit (10). Auto-apply never goes below 70 or above 25 a day, and always sits above the alert threshold.
+- **Tailored CV and cover letter per job**, built only from your profile: the experiences that prove the job's skills go first, and any sentence with a number or skill that has no source is dropped. You see what changed against your base CV, an estimated ATS score, and a print-ready one-column CV.
+- **Applications dashboard**: this week's applications, response rate, interviews, funnel, a board by stage, response rate per direction, and today's to-dos (alerts to approve, replies, follow-ups after 7 days). An application with no reply after 21 days moves to "no reply".
+- Each application keeps the exact profile version and CV that were sent.
+
 ## How the scoring works
 
 The model judges and the code decides. Claude reads the answers and returns structured JSON (skills, evidence links, candidate roles). The final numbers are always computed in [`src/lib/scoring`](src/lib/scoring), so they stay consistent between users and testable.
@@ -36,6 +45,8 @@ Fit = 0.40 · Coverage + 0.20 · Interest + 0.15 · Motivation + 0.15 · Market 
 ```
 
 A missing mandatory skill caps coverage at 50. Roles that break your limits (location, work mode, salary, deal-breakers) never show up.
+
+For a job posting the same formula applies, with the skills read from the posting. When fewer than 3 skills are recognised, coverage is capped at 50 too, so a vague posting can't score high. Auto-apply needs every condition at once: enabled for that direction, score above your threshold, a source that allows it, an email apply channel, no extra questions, and room under the daily limit. Exploration roles only look for intern or junior postings and are never auto-applied.
 
 ## Stack
 
@@ -63,8 +74,8 @@ npm run db:generate  # new migration after a schema change
 ## Roadmap
 
 - [x] **Phase 1**: quiz, evidence-based profile, career directions
-- [ ] **Phase 2**: job sources (suggested per country), alerts by email with a tailored CV attached, Google sign-in
-- [ ] **Phase 3**: Gmail sending and reply tracking, application pipeline dashboard, learning loop
+- [x] **Phase 2**: job sources suggested per country, job scoring with thresholds, tailored CV and letter, application dashboard with manual stage tracking
+- [ ] **Phase 3**: Google sign-in, Gmail sending and reply tracking, alert emails with the CV attached, scheduled searches, Claude-written CVs and letters
 
 ## License
 

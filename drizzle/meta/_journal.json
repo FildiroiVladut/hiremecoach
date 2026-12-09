@@ -8,6 +8,13 @@
       "when": 1796830890995,
       "tag": "0000_brown_deadpool",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796834271485,
+      "tag": "0001_etapa_2",
+      "breakpoints": true
     }
   ]
 }

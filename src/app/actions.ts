@@ -39,6 +39,7 @@ const DirectionPatch = z.object({
   id: z.number().int().positive(),
   interest: z.number().int().min(1).max(5).optional(),
   confirmed: z.boolean().optional(),
+  autoApply: z.boolean().optional(),
 });
 
 export async function changeDirection(input: z.input<typeof DirectionPatch>) {

@@ -89,3 +89,24 @@
     @apply inline-block rounded-full px-2.5 py-1 text-xs font-semibold;
   }
 }
+
+@media print {
+  .site-header,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+  .cv-print {
+    padding: 0;
+    max-width: none;
+  }
+  .cv-print .neu {
+    box-shadow: none;
+    padding: 0;
+  }
+  .cv-sheet {
+    padding: 0;
+  }
+}

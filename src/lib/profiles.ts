@@ -88,7 +88,7 @@ export type Direction = LatestProfile["directions"][number];
 export async function updateDirection(
   userId: string,
   directionId: number,
-  patch: { interest?: number; confirmed?: boolean },
+  patch: { interest?: number; confirmed?: boolean; autoApply?: boolean },
 ) {
   const db = await getDb();
   // Ownership check: the direction must belong to one of this user's profiles.
@@ -101,13 +101,18 @@ export async function updateDirection(
 
   const d = row.direction;
   const interest = patch.interest ?? d.interest ?? d.estimatedInterest;
+  const explore = isExploreRole(interest, d.fitParts);
+  const confirmed = patch.confirmed ?? d.confirmed;
+  // Auto-apply only on a followed direction, and never on an exploration role.
+  const autoApply = confirmed && !explore && (patch.autoApply ?? d.autoApply);
   await db
     .update(careerDirections)
     .set({
       interest: patch.interest ?? d.interest,
       fit: fitScore(d.fitParts, interest),
-      explore: isExploreRole(interest, d.fitParts),
-      confirmed: patch.confirmed ?? d.confirmed,
+      explore,
+      confirmed,
+      autoApply,
     })
     .where(eq(careerDirections.id, directionId));
 }

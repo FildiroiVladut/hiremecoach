@@ -1,4 +1,5 @@
 import "server-only";
+import { io } from "next/cache";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
@@ -39,7 +40,12 @@ async function connect(): Promise<Db> {
 // Kept on globalThis so dev hot reloads reuse one connection (PGlite allows one per folder).
 const g = globalThis as unknown as { __hmcDb?: Promise<Db> };
 
-export function getDb(): Promise<Db> {
+/**
+ * Every query is request-time I/O: `io()` tells Next.js so, and keeps the
+ * clock reads inside the database driver out of prerendering.
+ */
+export async function getDb(): Promise<Db> {
+  await io();
   g.__hmcDb ??= connect().catch((err) => {
     g.__hmcDb = undefined;
     throw err;
