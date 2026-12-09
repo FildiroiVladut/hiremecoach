@@ -111,6 +111,11 @@ export function CvImportBox({ draft, onApply }: { draft: Draft; onApply: (next: 
             </ul>
           )}
           {data.skills.length > 0 && <p className="m-0 text-sm text-body">Skilluri: {data.skills.map((s) => s.name).join(", ")}</p>}
+          {data.notes.map((n) => (
+            <p key={n} className="m-0 rounded-xl bg-[#FEF3C7] px-4 py-2 text-sm text-ink">
+              {n}
+            </p>
+          ))}
           <p className="m-0 text-[13px] text-muted">
             {data.by === "demo" ? "Citit fără AI, după titluri și perioade: verifică fiecare câmp. " : ""}
             Cât ți-a plăcut fiecare experiență nu scrie în CV, așa că alegi tu.

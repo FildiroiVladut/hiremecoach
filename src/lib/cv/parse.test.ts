@@ -102,6 +102,81 @@ Bistro Nord
   });
 });
 
+describe("parseCvText on a one-column English CV with · titles and wrapped lines", () => {
+  const cv = `Alex Doe
+Head Chef
+PROFILE
+Chef with 9 years in kitchens.
+EXPERIENCE
+Private Chef · Freelance · Romania 2026 – Present
+Cook private events in Bucharest and regular meals for a family of two, tailoring menus to each
+client's diets.
+Chef de Partie · Fine-dining placements, Italy 2026 · 3 months
+Ran the fish station on a tasting menu.
+Sous Chef · Grano, Bucharest 2025 – 2026
+Ran prep and the line at an Italian restaurant serving 100+ covers a day; hand-made filled pasta daily
+and trained kitchen staff.
+Earlier career 2017 – 2020
+Line Cook, Hard Rock Cafe (200+ covers a night)
+KEY SKILLS
+Cuisine
+Fresh pasta & Italian · Fine dining &
+tasting menus · Private dining
+Leadership & operations
+Menu development · Waste control & cross-
+utilisation · Allergens, special diets & wellness
+KITCHENS RECOGNISED BY
+MICHELIN Guide
+LANGUAGES
+Romanian · Native
+Italian · A2 · used daily in
+Italian kitchens
+EDUCATION
+Bachelor's, Cybernetics,
+Statistics & Economic
+Informatics
+Bucharest University of Economic
+Studies, 2018`;
+  const r = parseCvText(cv, NOW);
+
+  it("reads every title, place and period, without eating the city as a month", () => {
+    expect(r.experiences.map((e) => [e.kind, e.role, e.organization, e.startYear, e.ongoing ? "prezent" : e.endYear])).toEqual([
+      ["freelance", "Private Chef", "Freelance · Romania", "2026", "prezent"],
+      ["job", "Chef de Partie", "Fine-dining placements, Italy", "2026", "2026"],
+      ["job", "Sous Chef", "Grano, Bucharest", "2025", "2026"],
+      ["job", "Earlier career", "", "2017", "2020"],
+      ["curs", "Bachelor's, Cybernetics, Statistics & Economic Informatics", "Bucharest University of Economic Studies", "2018", "2018"],
+    ]);
+  });
+
+  it("joins wrapped lines and takes one clause as the result", () => {
+    expect(r.experiences[0].description).toBe("Cook private events in Bucharest and regular meals for a family of two, tailoring menus to each client's diets.");
+    expect(r.experiences[2].result).toBe("Ran prep and the line at an Italian restaurant serving 100+ covers a day");
+    expect(r.experiences[2].description).toContain("trained kitchen staff");
+  });
+
+  it("skips skill group labels, joins wrapped skills and stops at the next capitals heading", () => {
+    expect(r.skills.map((s) => s.name)).toEqual([
+      "Fresh pasta & Italian",
+      "Fine dining & tasting menus",
+      "Private dining",
+      "Menu development",
+      "Waste control & cross-utilisation",
+      "Allergens, special diets & wellness",
+    ]);
+    expect(r.languages).toBe("Romanian · Native, Italian · A2 · used daily in Italian kitchens");
+  });
+
+  it("leaves out descriptions it can't place on a two-column CV, and says so", () => {
+    const twoCol = parseCvText(
+      `EXPERIENCE\nCook · A, Bucharest 2024 – 2025\nCook · B, Bucharest 2023 – 2024\nCook · C, Bucharest 2021 – 2023\nCook · D, Bucharest 2019 – 2021\n${"Ran the line and trained staff every day for the busy season. ".repeat(12)}`,
+      NOW,
+    );
+    expect(twoCol.experiences.every((e) => !e.description)).toBe(true);
+    expect(twoCol.notes[0]).toMatch(/două coloane/);
+  });
+});
+
 describe("checkImport", () => {
   it("drops results with numbers the CV doesn't have, and impossible years", () => {
     const checked = checkImport(
@@ -114,6 +189,7 @@ describe("checkImport", () => {
         skills: [],
         languages: "",
         text: "",
+        notes: [],
         by: "claude",
       },
       "Am crescut vânzările cu 38% 2020 2021 2022",
