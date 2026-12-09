@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { submitQuiz } from "@/app/actions";
 import { Pills, Rating } from "@/components/controls";
+import { CvImportBox } from "./CvImportBox";
 import { EXPERIENCE_KINDS, type ExperienceKind } from "@/lib/quiz/schema";
 import {
   emptyDraft,
@@ -55,7 +56,8 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }));
   const setExp = (id: string, patch: Partial<DraftExperience>) =>
-    set("experiences", draft.experiences.map((e) => (e.id === id ? { ...e, ...patch } : e)));
+    // Any edit counts as having checked an experience read from the CV.
+    set("experiences", draft.experiences.map((e) => (e.id === id ? { ...e, ...patch, fromCv: false } : e)));
 
   function goTo(next: number) {
     // Moving forward checks every step on the way; going back is always allowed.
@@ -199,9 +201,25 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
         {step === 1 && (
           <>
             <StepTitle title="Tot ce ai făcut până acum" lead="Joburi, freelance, proiecte personale, cursuri, voluntariat. Și lucrurile mici contează." />
+            <CvImportBox
+              draft={draft}
+              onApply={(next) => {
+                setDraft(next);
+                setError(null);
+                setOpenExp(next.experiences.find((e) => e.fromCv)?.id ?? next.experiences[0]?.id ?? "");
+              }}
+            />
             {draft.experiences.map((e) =>
               e.id === openExp ? (
                 <section key={e.id} aria-label={e.role || "Experiență nouă"} className="neu flex flex-col gap-4 rounded-2xl p-6">
+                  {e.fromCv && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-accent-soft px-4 py-2 text-sm text-ink">
+                      <span>Completat din CV. Verifică câmpurile și alege cât ți-a plăcut.</span>
+                      <button type="button" className="min-h-11 cursor-pointer border-0 bg-transparent px-2 text-sm font-semibold text-accent" onClick={() => setExp(e.id, {})}>
+                        E corect
+                      </button>
+                    </div>
+                  )}
                   <Pills
                     label="Tipul experienței"
                     value={e.kind}
@@ -262,6 +280,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
                   <div>
                     <p className="m-0 font-semibold">
                       {KIND_LABELS[e.kind]} · {e.role || "Fără titlu"}
+                      {e.fromCv && <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">din CV · de verificat</span>}
                     </p>
                     <p className="m-0 mt-1 text-[13px] text-muted">
                       {e.startYear || "?"}

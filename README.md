@@ -9,6 +9,7 @@ The interface is in Romanian.
 ## Features (phase 1)
 
 - **5-step quiz**: about you, experiences, skills, goals, optional CV (PDF or text). Autosaved in the browser, with a one-click example profile.
+- **Fill the quiz from your CV**: upload a PDF, Word (.docx) or text CV and the experiences, periods, results, skills and languages are filled in for you to check, edit or add to. Claude reads the CV when a key is set; otherwise section headings and date ranges are read without AI. Either way, a result whose numbers aren't in the CV is dropped.
 - **Evidence-based skill levels (1–10)** on a fixed grid. The AI proposes a level, then the code clamps it to what the facts allow (paid years, numbers in your results, last use).
 - **Calibration**: skills you over- or under-rate are flagged, as an observation rather than a penalty.
 - **Inferred skills**: the ones you used but did not list.
