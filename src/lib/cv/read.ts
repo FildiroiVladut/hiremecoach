@@ -78,6 +78,7 @@ async function readWithClaude(input: { pdfBase64?: string; text: string }): Prom
       skills: out.skills.slice(0, 25).map((s) => ({ name: s.name, years: s.years == null ? "" : String(s.years) })),
       languages: out.languages,
       text: input.text,
+      notes: [],
       by: "claude",
     };
   } catch (error) {
