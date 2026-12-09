@@ -1,0 +1,68 @@
+import { z } from "zod";
+
+/** Experience types from quiz step 2. Paid work is what lifts a skill above the 3–4 band. */
+export const EXPERIENCE_KINDS = [
+  "job",
+  "freelance",
+  "proiect",
+  "voluntariat",
+  "curs",
+  "altceva",
+] as const;
+export type ExperienceKind = (typeof EXPERIENCE_KINDS)[number];
+
+export const PAID_KINDS: readonly ExperienceKind[] = ["job", "freelance"];
+
+export const WORK_MODES = ["remote", "hibrid", "birou", "oricare"] as const;
+
+const rating = z.number().int().min(1).max(5);
+const year = z.number().int().min(1950).max(2100);
+
+export const ExperienceSchema = z.object({
+  id: z.string().min(1),
+  kind: z.enum(EXPERIENCE_KINDS),
+  role: z.string().trim().min(1, "Scrie rolul sau titlul"),
+  organization: z.string().trim().default(""),
+  startYear: year,
+  /** null = still ongoing */
+  endYear: year.nullable(),
+  description: z.string().trim().default(""),
+  result: z.string().trim().default(""),
+  enjoyment: rating,
+});
+export type Experience = z.infer<typeof ExperienceSchema>;
+
+export const DeclaredSkillSchema = z.object({
+  name: z.string().trim().min(1),
+  years: z.number().min(0).max(60),
+  selfRating: rating,
+});
+export type DeclaredSkill = z.infer<typeof DeclaredSkillSchema>;
+
+export const QuizAnswersSchema = z.object({
+  about: z.object({
+    location: z.string().trim().min(1, "Scrie unde vrei să lucrezi"),
+    languages: z.string().trim().default(""),
+    workMode: z.enum(WORK_MODES),
+    resultsLanguage: z.enum(["ro", "en"]),
+  }),
+  experiences: z.array(ExperienceSchema).min(1, "Adaugă cel puțin o experiență"),
+  skills: z.array(DeclaredSkillSchema),
+  goals: z.object({
+    mainGoal: z.string().trim().default(""),
+    interests: z.string().trim().default(""),
+    timeframe: z.string().trim().default(""),
+    minSalary: z.string().trim().default(""),
+    energizers: z.string().trim().default(""),
+    drainers: z.string().trim().default(""),
+    dealBreakers: z.string().trim().default(""),
+    surpriseMe: z.boolean(),
+  }),
+  cv: z.object({
+    text: z.string().default(""),
+    /** Base64 PDF, sent to Claude as a document block. Never stored. */
+    pdfBase64: z.string().nullable().default(null),
+    pdfName: z.string().nullable().default(null),
+  }),
+});
+export type QuizAnswers = z.infer<typeof QuizAnswersSchema>;

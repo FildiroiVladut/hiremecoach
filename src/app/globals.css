@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+/*
+ * Neumorphism, as in the mockup: one light grey surface, light from the top
+ * left (white shadow up-left, grey shadow down-right), pressed = inset, and a
+ * single indigo accent.
+ */
+@theme {
+  --color-surface: #e3e6eb;
+  --color-ink: #15171c;
+  --color-body: #33363d;
+  --color-muted: #5b5e66;
+  --color-line: #d3d8e0;
+  --color-accent: #4f46e5;
+  --color-accent-ink: #3730a3;
+  --color-accent-soft: #e0e7ff;
+  --color-warn-soft: #ffedd5;
+  --color-warn-ink: #9a3412;
+  --color-danger: #b42318;
+  --color-success: #15803d;
+
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), var(--font-inter), sans-serif;
+}
+
+@utility neu {
+  background: var(--color-surface);
+  box-shadow: 8px 8px 18px #bec4cf, -8px -8px 18px #ffffff;
+}
+@utility neu-sm {
+  background: var(--color-surface);
+  box-shadow: 4px 4px 10px #bec4cf, -4px -4px 10px #ffffff;
+}
+@utility neu-in {
+  background: var(--color-surface);
+  box-shadow: inset 5px 5px 10px #bec4cf, inset -5px -5px 10px #ffffff;
+}
+@utility neu-in-sm {
+  background: var(--color-surface);
+  box-shadow: inset 2px 2px 4px #bec4cf, inset -2px -2px 4px #ffffff;
+}
+/* Selected state of an accent control: pressed into the indigo. */
+@utility neu-accent-in {
+  background: var(--color-accent);
+  color: #fff;
+  box-shadow: inset 3px 3px 6px #3a32b0, inset -3px -3px 6px #6c64f2;
+}
+
+@layer base {
+  body {
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+  a {
+    color: #4338ca;
+  }
+  a:hover {
+    color: #312e81;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  .field {
+    @apply neu-in w-full rounded-xl border-0 px-3.5 py-3 text-sm text-ink placeholder:text-muted/80;
+    font: inherit;
+    font-size: 14px;
+  }
+  .label {
+    @apply flex flex-col gap-1.5 text-[13px] font-medium text-body;
+  }
+  .btn {
+    @apply neu-sm inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl px-4 text-sm text-body transition-transform active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-primary {
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-accent px-7 text-[15px] font-semibold text-white no-underline transition-transform hover:text-white active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60;
+    box-shadow: 4px 4px 10px #bec4cf, -4px -4px 10px #ffffff;
+  }
+  .chip {
+    @apply inline-block rounded-full px-2.5 py-1 text-xs font-semibold;
+  }
+}

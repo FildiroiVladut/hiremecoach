@@ -1,0 +1,136 @@
+import type { QuizAnswers } from "@/lib/quiz/schema";
+import { calibrate, clamp, collectFacts, evidenceLevel, type Calibration } from "@/lib/scoring/evidence";
+import {
+  computeFitParts,
+  findSkill,
+  fitScore,
+  isExploreRole,
+  isUnexpected,
+  type Demand,
+  type FitParts,
+  type RequiredSkill,
+  type Seniority,
+  type UserSkill,
+} from "@/lib/scoring/fit";
+import type { Analysis, SKILL_CATEGORIES } from "./schema";
+
+/**
+ * Turns the AI's judgement into the stored profile: final evidence levels,
+ * calibration flags and fit scores all come from code, never from the model.
+ */
+
+export interface ScoredSkill {
+  name: string;
+  category: (typeof SKILL_CATEGORIES)[number];
+  level: number;
+  selfRating: number | null;
+  inferred: boolean;
+  calibration: Calibration;
+  marketDemand: Demand;
+  evidenceNote: string;
+  experienceKeys: string[];
+}
+
+export interface ScoredDirection {
+  role: string;
+  domain: string;
+  seniority: Seniority;
+  why: string;
+  missing: string;
+  keywords: string[];
+  requiredSkills: RequiredSkill[];
+  marketDemand: Demand;
+  estimatedInterest: number;
+  fitParts: FitParts;
+  fit: number;
+  unexpected: boolean;
+  explore: boolean;
+  learningPath: string;
+  monthsToLearn: number;
+}
+
+export interface ProfileResult {
+  summary: string;
+  strengths: string[];
+  gaps: { gap: string; howToClose: string }[];
+  cvVsReality: string[];
+  skills: ScoredSkill[];
+  directions: ScoredDirection[];
+}
+
+const MAX_DIRECTIONS = 8;
+
+export function buildProfile(
+  quiz: QuizAnswers,
+  ai: Analysis,
+  currentYear = new Date().getFullYear(),
+): ProfileResult {
+  const byId = new Map(quiz.experiences.map((e) => [e.id, e]));
+
+  const skills: ScoredSkill[] = ai.skills.map((s) => {
+    const linked = s.evidenceExperienceIds
+      .map((id) => byId.get(id))
+      .filter((e) => e !== undefined);
+    const facts = collectFacts(linked, s.ledOrTaught, currentYear);
+    const level = evidenceLevel(s.proposedLevel, facts, currentYear);
+    const declared = quiz.skills.find((d) => findSkill(d.name, [{ name: s.name, level: 0, enjoyment: null }]));
+    const selfRating = declared?.selfRating ?? null;
+    return {
+      name: s.name,
+      category: s.category,
+      level,
+      selfRating,
+      inferred: s.inferred && !declared,
+      calibration: calibrate(selfRating, level),
+      marketDemand: s.marketDemand,
+      evidenceNote: s.evidenceNote,
+      experienceKeys: linked.map((e) => e.id),
+    };
+  });
+
+  const userSkills: UserSkill[] = skills.map((s) => {
+    const joys = s.experienceKeys.map((k) => byId.get(k)!.enjoyment);
+    return {
+      name: s.name,
+      level: s.level,
+      enjoyment: joys.length ? joys.reduce((a, b) => a + b, 0) / joys.length : null,
+    };
+  });
+
+  const directions: ScoredDirection[] = ai.directions
+    // Hard filters: a role that breaks a limit never shows up.
+    .filter((d) => !d.violatesLimits)
+    .map((d) => {
+      const requiredSkills = d.requiredSkills.map((r) => ({ ...r, minLevel: clamp(r.minLevel, 1, 10) }));
+      const estimatedInterest = clamp(d.estimatedInterest, 1, 5);
+      const fitParts = computeFitParts(requiredSkills, userSkills, d.marketDemand, d.seniority);
+      return {
+        role: d.role,
+        domain: d.domain,
+        seniority: d.seniority,
+        why: d.why,
+        missing: d.missing,
+        keywords: d.keywords,
+        requiredSkills,
+        marketDemand: d.marketDemand,
+        estimatedInterest,
+        fitParts,
+        fit: fitScore(fitParts, estimatedInterest),
+        unexpected: isUnexpected(d.outsideExperienceDomains, fitParts),
+        explore: isExploreRole(estimatedInterest, fitParts),
+        learningPath: d.learningPath,
+        monthsToLearn: Math.max(0, d.monthsToLearn),
+      };
+    })
+    .sort((a, b) => b.fit - a.fit)
+    .slice(0, MAX_DIRECTIONS);
+
+  return {
+    summary: ai.summary,
+    strengths: ai.strengths.slice(0, 5),
+    gaps: ai.gaps,
+    cvVsReality: ai.cvVsReality,
+    skills: skills.sort((a, b) => b.level - a.level),
+    directions,
+  };
+}
