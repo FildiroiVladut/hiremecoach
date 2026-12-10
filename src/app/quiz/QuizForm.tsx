@@ -4,19 +4,21 @@ import { useEffect, useState, useTransition } from "react";
 import { submitQuiz } from "@/app/actions";
 import { Pills, Rating } from "@/components/controls";
 import { CvImportBox } from "./CvImportBox";
+import { DomainDial } from "@/components/DomainDial";
+import { DOMAINS } from "@/lib/quiz/domains";
 import { EXPERIENCE_KINDS, type ExperienceKind } from "@/lib/quiz/schema";
 import {
   emptyDraft,
   emptyExperience,
   exampleDraft,
   stepError,
+  STEPS,
   STORAGE_KEY,
   toAnswers,
   type Draft,
   type DraftExperience,
 } from "./draft";
 
-const STEPS = ["Despre tine", "Experiențe", "Skilluri", "Obiective", "CV și trimitere"];
 
 const KIND_LABELS: Record<ExperienceKind, string> = {
   job: "Job",
@@ -62,7 +64,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
   function goTo(next: number) {
     // Moving forward checks every step on the way; going back is always allowed.
     for (let s = step; s < next; s++) {
-      const problem = stepError(s, draft);
+      const problem = stepError(STEPS[s].key, draft);
       if (problem) {
         setStep(s);
         setError(problem);
@@ -97,7 +99,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
 
   function submit() {
     for (let s = 0; s < STEPS.length; s++) {
-      const problem = stepError(s, draft);
+      const problem = stepError(STEPS[s].key, draft);
       if (problem) {
         setStep(s);
         return setError(problem);
@@ -120,19 +122,19 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
   return (
     <div className="mx-auto flex max-w-[1120px] flex-wrap items-start gap-10 px-6 py-10">
       <nav aria-label="Pașii quizului" className="flex max-w-[260px] flex-[1_1_220px] flex-col gap-1">
-        <p className="m-0 mb-3 text-xs font-semibold uppercase tracking-[0.06em] text-muted">
-          Pasul {step + 1} din {STEPS.length}
+        <p className="caption m-0 mb-3">
+          Pasul {step + 1} din {STEPS.length} · {STEPS[step].label}
         </p>
         <div className="neu-in mb-4 h-1.5" aria-hidden="true">
           <div className="h-1.5 bg-accent transition-[width]" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
         </div>
-        {STEPS.map((label, i) => (
+        {STEPS.map(({ label }, i) => (
           <button
             key={label}
             type="button"
             onClick={() => goTo(i)}
             aria-current={i === step ? "step" : undefined}
-            className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-none border-0 bg-transparent px-3 text-left text-sm ${
+            className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-none border-0 bg-transparent px-3 text-left text-sm max-md:hidden ${
               i === step ? "neu-in font-semibold text-ink" : i < step ? "text-body" : "text-muted"
             }`}
           >
@@ -146,17 +148,34 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
             {label}
           </button>
         ))}
-        <p className="m-0 mt-5 text-[13px] leading-normal text-muted">
+        <p className="m-0 mt-5 text-[13px] leading-normal text-muted max-md:hidden">
           Fii sincer. Analiza compară ce declari cu ce ai făcut efectiv. Răspunsurile se salvează
           automat în acest browser.
         </p>
-        <button type="button" onClick={() => { setDraft(exampleDraft()); setOpenExp("e1"); setError(null); }} className="btn mt-4 self-start text-[13px]">
+        <button type="button" onClick={() => { setDraft(exampleDraft()); setOpenExp("e1"); setError(null); }} className="btn mt-4 self-start">
           Completează cu un exemplu
         </button>
       </nav>
 
       <main className="flex min-w-0 flex-[999_1_560px] flex-col gap-5">
         {step === 0 && (
+          <>
+            <StepTitle title="Unde te vezi lucrând" lead="Alege pe roată unul sau mai multe domenii. Le folosim ca să ordonăm direcțiile și joburile." />
+            <DomainDial
+              selected={draft.domains}
+              onToggle={(id) => set("domains", draft.domains.includes(id) ? draft.domains.filter((x) => x !== id) : [...draft.domains, id])}
+            />
+            <div className="flex flex-wrap gap-2" aria-label="Domenii alese">
+              {DOMAINS.filter((d) => draft.domains.includes(d.id)).map((d) => (
+                <button key={d.id} type="button" className="chip" aria-pressed="true" onClick={() => set("domains", draft.domains.filter((x) => x !== d.id))}>
+                  {d.name} ×
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+
+        {step === 1 && (
           <>
             <StepTitle title="Despre tine" lead="Câteva filtre de bază: unde și cum vrei să lucrezi." />
             <section className="neu flex flex-col gap-5 rounded-none p-6">
@@ -198,7 +217,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
           </>
         )}
 
-        {step === 1 && (
+        {step === 2 && (
           <>
             <StepTitle title="Tot ce ai făcut până acum" lead="Joburi, freelance, proiecte personale, cursuri, voluntariat. Și lucrurile mici contează." />
             <CvImportBox
@@ -299,7 +318,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
           </>
         )}
 
-        {step === 2 && (
+        {step === 3 && (
           <>
             <StepTitle title="Skillurile tale" lead="Trece ce știi și cât îți dai singur. Aplicația adaugă și skillurile pe care le deduce din experiențe." />
             <section className="neu flex flex-col gap-4 rounded-none p-6">
@@ -329,7 +348,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
           </>
         )}
 
-        {step === 3 && (
+        {step === 4 && (
           <>
             <StepTitle title="Ce vrei de acum încolo" lead="Obiectivele ordonează direcțiile, iar limitele le elimină pe cele care nu-ți convin." />
             <section className="neu flex flex-col gap-4 rounded-none p-6">
@@ -352,7 +371,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
           </>
         )}
 
-        {step === 4 && (
+        {step === 5 && (
           <>
             <StepTitle title="CV și trimitere" lead="Opțional. Dacă ai un CV, îl comparăm cu răspunsurile tale: vezi ce subevaluează sau ce exagerează." />
             <section className="neu flex flex-col gap-4 rounded-none p-6">
@@ -403,7 +422,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
             </button>
           ) : (
             <button type="button" onClick={() => goTo(step + 1)} className="btn-primary">
-              Continuă la {STEPS[step + 1].toLowerCase()}
+              Continuă la {STEPS[step + 1].label.toLowerCase()} <span aria-hidden="true" className="arrow">→</span>
             </button>
           )}
         </div>

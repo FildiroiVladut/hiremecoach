@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DOMAIN_IDS } from "./domains";
 
 /** Experience types from quiz step 2. Paid work is what lifts a skill above the 3–4 band. */
 export const EXPERIENCE_KINDS = [
@@ -40,6 +41,8 @@ export const DeclaredSkillSchema = z.object({
 export type DeclaredSkill = z.infer<typeof DeclaredSkillSchema>;
 
 export const QuizAnswersSchema = z.object({
+  /** Work domains picked on the dial. Older answers have none. */
+  domains: z.array(z.enum(DOMAIN_IDS)).default([]),
   about: z.object({
     location: z.string().trim().min(1, "Scrie unde vrei să lucrezi"),
     languages: z.string().trim().default(""),

@@ -1,5 +1,6 @@
 import type { ExperienceKind, QuizAnswers } from "@/lib/quiz/schema";
 import type { CvImport } from "@/lib/cv/parse";
+import { DOMAINS, type DomainId } from "@/lib/quiz/domains";
 
 /**
  * The form's working copy. Numbers stay strings while typing (an empty year
@@ -28,6 +29,7 @@ export interface DraftSkill {
 }
 
 export interface Draft {
+  domains: string[];
   about: QuizAnswers["about"];
   experiences: DraftExperience[];
   skills: DraftSkill[];
@@ -36,6 +38,17 @@ export interface Draft {
 }
 
 export const STORAGE_KEY = "hiremecoach.quiz.v1";
+
+/** The quiz's steps, in order. Steps are named so checks don't depend on their position. */
+export const STEPS = [
+  { key: "domenii", label: "Domenii" },
+  { key: "despre", label: "Despre tine" },
+  { key: "experiente", label: "Experiențe" },
+  { key: "skilluri", label: "Skilluri" },
+  { key: "obiective", label: "Obiective" },
+  { key: "cv", label: "CV și trimitere" },
+] as const;
+export type StepKey = (typeof STEPS)[number]["key"];
 
 export const emptyExperience = (id: string): DraftExperience => ({
   id,
@@ -51,6 +64,7 @@ export const emptyExperience = (id: string): DraftExperience => ({
 });
 
 export const emptyDraft = (): Draft => ({
+  domains: [],
   about: { location: "", languages: "", workMode: "oricare", resultsLanguage: "ro" },
   experiences: [emptyExperience("e1")],
   skills: [],
@@ -69,6 +83,7 @@ export const emptyDraft = (): Draft => ({
 
 /** Example profile (the one from the mockup), so a visitor can try the app in one click. */
 export const exampleDraft = (): Draft => ({
+  domains: ["sales", "software", "design"],
   about: {
     location: "Chișinău sau remote",
     languages: "Română (nativ), engleză (B2), rusă (B1)",
@@ -136,10 +151,11 @@ export const exampleDraft = (): Draft => ({
 const toYear = (s: string) => (s.trim() === "" ? NaN : Number(s));
 
 /** Problems that block moving past a step, in the user's words. */
-export function stepError(step: number, d: Draft): string | null {
+export function stepError(step: StepKey, d: Draft): string | null {
   const now = new Date().getFullYear();
-  if (step === 0 && !d.about.location.trim()) return "Scrie unde vrei să lucrezi.";
-  if (step === 1) {
+  if (step === "domenii" && d.domains.length === 0) return "Alege cel puțin un domeniu pe roată.";
+  if (step === "despre" && !d.about.location.trim()) return "Scrie unde vrei să lucrezi.";
+  if (step === "experiente") {
     if (d.experiences.length === 0) return "Adaugă cel puțin o experiență.";
     for (const [i, e] of d.experiences.entries()) {
       const label = e.role.trim() || `Experiența ${i + 1}`;
@@ -152,7 +168,7 @@ export function stepError(step: number, d: Draft): string | null {
       }
     }
   }
-  if (step === 2) {
+  if (step === "skilluri") {
     const bad = d.skills.find((s) => s.name.trim() && !(Number(s.years) >= 0));
     if (bad) return `${bad.name}: scrie câți ani.`;
   }
@@ -161,6 +177,7 @@ export function stepError(step: number, d: Draft): string | null {
 
 export function toAnswers(d: Draft): QuizAnswers {
   return {
+    domains: d.domains.filter((x): x is DomainId => DOMAINS.some((dom) => dom.id === x)),
     about: d.about,
     experiences: d.experiences.map((e) => ({
       id: e.id,

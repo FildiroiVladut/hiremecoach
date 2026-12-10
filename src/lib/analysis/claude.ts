@@ -1,3 +1,4 @@
+import { domainName } from "@/lib/quiz/domains";
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
@@ -55,6 +56,7 @@ ${skills}
 
 ## Obiective
 Obiectiv principal: ${g.mainGoal || "—"}
+Domenii alese pe roată: ${q.domains.length ? q.domains.map(domainName).join(", ") : "—"}
 Roluri sau domenii care îl atrag: ${g.interests || "—"}
 Termen: ${g.timeframe || "—"}
 Salariu minim: ${g.minSalary || "—"}
