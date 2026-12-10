@@ -37,6 +37,11 @@ export const AVAILABILITY_LABELS: Record<Availability, string> = {
   "3-luni": "În cel mult 3 luni",
 };
 
+/** Enrolled as a student now: "Working Student" and internship ads ask for it. */
+export const STUDENT_STATUS = ["nu", "zi", "distanta"] as const;
+export type StudentStatus = (typeof STUDENT_STATUS)[number];
+export const STUDENT_LABELS: Record<StudentStatus, string> = { nu: "Nu", zi: "Da, la zi", distanta: "Da, la distanță / part-time" };
+
 export const CURRENCIES = ["RON", "EUR", "USD", "GBP"] as const;
 export type Currency = (typeof CURRENCIES)[number];
 export const SALARY_PERIODS = ["luna", "ora"] as const;
@@ -88,6 +93,8 @@ export const AboutShape = z.object({
   employmentTypes: z.array(z.enum(EMPLOYMENT_TYPES)).default([]),
   minSalary: SalarySchema.default(NO_SALARY),
   availability: z.enum(AVAILABILITY).default("acum"),
+  /** Unset in older answers: "Working Student" ads then ask before tailoring. */
+  studentStatus: z.enum(STUDENT_STATUS).optional(),
   /** The free-text location of an older answer. Only a fallback for picking job sources. */
   legacyLocation: z.string().optional(),
 });

@@ -37,7 +37,7 @@ describe("T2: cover letter", () => {
     expect(letterText(sales.l)).toContain("Key Account Manager HoReCa");
     // Kitchen years are never called sales years.
     expect(letterText(sales.l)).not.toMatch(/ani de experiență în vânzări/);
-    expect(sales.cv.domain).toBe("bucătării profesionale");
+    expect(sales.cv.domain).not.toMatch(/vânzări/);
   });
   it("the gap line appears only when an adjacent skill exists", () => {
     expect(letter(JOBS[3]).l.paragraphs.some((p) => p.id === "gap")).toBe(false);

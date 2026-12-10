@@ -7,7 +7,7 @@ import { parseJob } from "@/lib/jobs/parse";
 import JOBS from "@/lib/jobs/__fixtures__/jobs.json";
 import MASTER from "@/lib/jobs/__fixtures__/master-chef-pm.json";
 import PROFILE from "@/lib/jobs/__fixtures__/profile-chef-pm.json";
-import { tailorCv, withIsco, type MasterProfile } from "./cv";
+import { roleOf, tailorCv, withIsco, type MasterProfile } from "./cv";
 import { jobLang } from "./lang";
 import { shorten, withVerb } from "./select";
 
@@ -80,7 +80,7 @@ describe("T1: tailored CV", () => {
       matchJob(resolved, { id: "x", parsed: parseJob(JOBS[3], PACKS, esco) }, PACKS),
       { packs: PACKS, esco, now },
     );
-    expect(old.experiences.at(-1)).toMatchObject({ title: "Waiter", collapsed: true, bullets: [] });
+    expect(old.experiences.at(-1)).toMatchObject({ title: "Waiter", mode: "line", collapsed: true, lineBullet: null });
   });
   it("bullet rewording: an action verb in the past, cut at a clause, never before the fact", () => {
     expect(withVerb("leading a team of 8 cooks")).toEqual({ text: "Led a team of 8 cooks", verb: true });
@@ -101,5 +101,46 @@ describe("T1: tailored CV", () => {
         expect(cv.experiences.some((e) => e.expId === p.expId)).toBe(true);
       }
     }
+  });
+  describe("off-field jobs (rules 1–4)", () => {
+    it("1. relevance order: the relevant experiences come first and are never folded", () => {
+      const { cv } = draft("it-ro-1");
+      const firstLine = cv.experiences.findIndex((e) => e.mode !== "full");
+      expect(cv.experiences.slice(0, 2).map((e) => e.title).sort()).toEqual(["IT Project Manager", "Web Developer & Event Organiser"]);
+      expect(cv.experiences.slice(firstLine).every((e) => e.mode === "line")).toBe(true);
+      for (const e of cv.experiences.filter((x) => x.onField)) expect(e.mode).toBe("full");
+    });
+    it("2. off-field experiences: one line per field, at most one bullet each; on-field keep up to 4", () => {
+      const { cv } = draft("it-ro-1");
+      const off = cv.experiences.filter((e) => !e.onField);
+      expect(off.length).toBeGreaterThan(5);
+      expect(off.every((e) => e.mode === "line")).toBe(true);
+      expect(cv.lineGroups.map((g) => g.label)).toEqual(["Bucătării profesionale · 10 ani"]);
+      expect(off.filter((e) => e.lineBullet).length).toBeLessThanOrEqual(cv.lineGroups.length);
+      expect(cv.experiences.filter((e) => e.onField).every((e) => e.bullets.length <= 4)).toBe(true);
+    });
+    it("3. headline: the job's occupation + top 2 matched skills, never an off-field latest title", () => {
+      const it = draft("it-ro-1").cv;
+      expect(it.headline).toBe("Programator · HTML · WordPress");
+      const sales = draft("sales-ro-1").cv;
+      expect(sales.headline.startsWith("Key Account Manager · ")).toBe(true);
+      expect(sales.headline.split(" · ")).toHaveLength(3);
+      for (const c of [it, sales]) expect(c.headline).not.toMatch(/Private Chef|Chef de Partie/);
+      expect(it.headlines.length).toBeGreaterThanOrEqual(2);
+      // The summary never calls kitchen years by the job's field.
+      expect(sales.summary).not.toMatch(/ani în vânzări/);
+    });
+    it("4. skills: matched first, off-field last, at most 10, capitalised", () => {
+      const { cv } = draft("it-ro-1");
+      expect(cv.skills.slice(0, 2)).toEqual(["HTML", "WordPress"]);
+      expect(cv.skills.length).toBeLessThanOrEqual(10);
+      expect(cv.skills.every((k) => !/^\p{Ll}/u.test(k))).toBe(true);
+      expect(cv.skillPool.length).toBeGreaterThan(0);
+      expect(cv.skillPool.some((k) => cv.skills.includes(k))).toBe(false);
+    });
+    it("Working Student tags never become the role", () => {
+      expect(roleOf("Working Student - Data Integration Analyst")).toBe("Data Integration Analyst");
+      expect(roleOf("Intern: Marketing Assistant (m/w/d)")).toBe("Marketing Assistant");
+    });
   });
 });

@@ -21,11 +21,14 @@ export interface MasterExperience {
   endYear: number | null;
   startMonth?: number | null;
   endMonth?: number | null;
+  handoverMonth?: number | null;
   description: string;
   result: string;
   recognitions?: string[];
   /** ISCO-4 of the role, when known. */
   isco4?: string;
+  /** Measured facts from the profile (quiz), offered in "Add from profile". */
+  facts?: { text: string }[];
 }
 
 export interface Candidate {

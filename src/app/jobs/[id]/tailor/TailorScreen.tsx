@@ -2,59 +2,112 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import type { Bullet, CvDraft } from "@/lib/tailor/cv";
+import type { CvDraft } from "@/lib/tailor/cv";
 import type { Letter, LetterParagraph } from "@/lib/tailor/letter";
+import { STUDENT_LABELS, STUDENT_STATUS, type StudentStatus } from "@/lib/quiz/about";
 import type { TailorView } from "@/lib/tailor/store";
-import { appliedAction, lockAction, polishAction, saveLineAction } from "./actions";
+import { appliedAction, lockAction, saveLineAction, studentAction } from "./actions";
+import { CvEditor, EditBox } from "./CvEditor";
 
 /**
- * The tailor screen: a first CV and letter for one job, every block the
- * person's to confirm (✓), edit (✎) or cycle (↻). Edits change only this
- * version; a bullet edit can also go to the profile, if the person says so.
+ * The tailor screen: a first CV and letter for one job. Everything is the
+ * person's to fix by hand (see CvEditor); edits stay in this browser, per
+ * job, until "Lock it in" saves a version. Ctrl+Z undoes.
  */
 
 type Tab = "cv" | "letter";
+type Doc = { cv: CvDraft; letter: Letter };
 const NAME_KEY = "hmc:name";
 const noop = () => () => {};
-
-const L = {
-  ro: { experience: "Experiență", skills: "Skilluri", languages: "Limbi", certificates: "Certificări", recognitions: "Recunoașteri", education: "Educație", summary: "Profil" },
-  en: { experience: "Experience", skills: "Skills", languages: "Languages", certificates: "Certificates", recognitions: "Recognitions", education: "Education", summary: "Profile" },
-};
+const draftKey = (jobId: number) => `hmc.tailor.${jobId}`;
+/** Which suggestion the stored edits were made on: a new profile or ad starts fresh. */
+const sigOf = (cv: CvDraft) => [cv.headlines.join("|"), cv.experiences.map((e) => e.expId).join(","), cv.skills.join(",")].join("#");
 
 const countWords = (l: Letter) =>
   [l.salutation, ...l.paragraphs.map((p) => p.text), l.signoff, l.name].join(" ").split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
 const letterText = (l: Letter) => [l.salutation, "", ...l.paragraphs.flatMap((p) => [p.text, ""]), l.signoff, l.name].join("\n").trim();
 const safe = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w]+/g, "_").replace(/^_|_$/g, "");
 
-export function TailorScreen({ view, ai }: { view: TailorView; ai: boolean }) {
-  const start = view.locked ?? view.draft;
-  const [cv, setCv] = useState<CvDraft>(start.cv);
-  const [letter, setLetter] = useState<Letter>(start.letter);
+/** Rendered after hydration: the stored edits live in localStorage, which the server can't see. */
+export function TailorScreen(props: { view: TailorView; ai: boolean }) {
+  const mounted = useSyncExternalStore(noop, () => true, () => false);
+  return mounted ? <Screen {...props} /> : <p className="label">Pregătesc CV-ul…</p>;
+}
+
+function restore(view: TailorView): { doc: Doc; restored: boolean } {
+  if (view.locked) return { doc: { cv: view.locked.cv, letter: view.locked.letter }, restored: false };
+  try {
+    const raw = localStorage.getItem(draftKey(view.job.id));
+    const saved = raw ? (JSON.parse(raw) as { sig: string; doc: Doc }) : null;
+    if (saved && saved.sig === sigOf(view.draft.cv)) return { doc: saved.doc, restored: true };
+  } catch {
+    // A broken entry is dropped below.
+  }
+  return { doc: view.draft, restored: false };
+}
+
+function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
+  const [init] = useState(() => restore(view));
+  const [doc, setDoc] = useState<Doc>(init.doc);
+  const { cv, letter } = doc;
+  const past = useRef<Doc[]>([]);
+  const [canUndo, setCanUndo] = useState(false);
   const [locked, setLocked] = useState(view.locked ? { version: view.locked.version, at: view.locked.lockedAt } : null);
   const [editingVersion, setEditingVersion] = useState(!view.locked);
   const [tab, setTab] = useState<Tab>("cv");
-  // The name isn't in the profile: typed once here, remembered on this device.
   const stored = useSyncExternalStore(noop, () => localStorage.getItem(NAME_KEY) ?? "", () => "");
   const [typed, setTyped] = useState<string | null>(null);
-  const name = typed ?? (start.letter.name || stored);
+  const name = typed ?? (init.doc.letter.name || stored);
   const setName = (v: string) => {
     setTyped(v);
     localStorage.setItem(NAME_KEY, v);
   };
   const [ask, setAsk] = useState<{ expId: string; text: string } | null>(null);
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(init.restored ? "Am reluat editările tale de data trecută pentru acest job." : null);
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
+  const [gate, setGate] = useState<StudentStatus | "skip" | null>(view.student?.status ?? null);
   const readOnly = !editingVersion;
-  const t = L[cv.lang];
 
+  // ---- one change = one undo step; the doc is kept per job in this browser ----
+  const commit = (next: Doc) => {
+    if (next.cv === doc.cv && next.letter === doc.letter) return;
+    past.current.push(doc);
+    if (past.current.length > 100) past.current.shift();
+    setCanUndo(true);
+    setDoc(next);
+    localStorage.setItem(draftKey(view.job.id), JSON.stringify({ sig: sigOf(view.draft.cv), doc: next }));
+  };
+  const editCv = (f: (c: CvDraft) => CvDraft) => commit({ cv: f(doc.cv), letter: doc.letter });
+  const undo = () => {
+    const prev = past.current.pop();
+    if (!prev) return;
+    setDoc(prev);
+    setCanUndo(past.current.length > 0);
+    localStorage.setItem(draftKey(view.job.id), JSON.stringify({ sig: sigOf(view.draft.cv), doc: prev }));
+  };
+  const undoRef = useRef(undo);
+  useEffect(() => {
+    undoRef.current = undo;
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (el.closest("input, textarea, [contenteditable=true]")) return;
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        undoRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
-  // ---- coverage: a must-have counts once a confirmed bullet covers it (or the skills list does) ----
+  // ---- coverage: a must-have counts once a confirmed bullet on the page covers it (or the skills list does) ----
   const coverage = useMemo(
     () =>
       cv.coverage.map((c) => {
-        const bullets = cv.experiences.flatMap((e) => e.bullets.map((b) => ({ e, b })));
+        const bullets = cv.experiences.flatMap((e) => (e.mode === "full" ? e.bullets : e.mode === "line" && e.lineBullet ? [e.lineBullet] : []).map((b) => ({ e, b })));
         const hit = bullets.find((x) => x.b.reqIds.includes(c.reqId) && x.b.state === "confirmed") ?? bullets.find((x) => x.b.reqIds.includes(c.reqId));
         const state: "done" | "proposed" | "skills" | "open" = hit ? (hit.b.state === "confirmed" ? "done" : "proposed") : c.coveredBy === "skills" ? "skills" : "open";
         return { ...c, state, expId: hit?.e.expId ?? null };
@@ -64,30 +117,13 @@ export function TailorScreen({ view, ai }: { view: TailorView; ai: boolean }) {
   const done = coverage.filter((c) => c.state === "done" || c.state === "skills").length;
   const pct = coverage.length ? Math.round((100 * done) / coverage.length) : 100;
 
-  // ---- edits ----
-  const setBullet = (expId: string, i: number, f: (b: Bullet) => Bullet | null) =>
-    setCv((d) => ({
-      ...d,
-      experiences: d.experiences.map((e) => (e.expId !== expId ? e : { ...e, bullets: e.bullets.flatMap((b, k) => (k !== i ? [b] : (f(b) ?? []))) })),
-    }));
-  // ↻: the next alternative not already shown in this experience, with what it proves.
-  const cycle = (shown: string[]) => (b: Bullet): Bullet => {
-    const alts = b.alternatives.map((text, i) => ({ text, reqIds: b.altReqIds?.[i] ?? [] }));
-    const k = alts.findIndex((a) => !shown.includes(a.text));
-    if (k < 0) return b;
-    const next = alts[k];
-    const rest = [...alts.slice(0, k), ...alts.slice(k + 1), { text: b.text, reqIds: b.reqIds }];
-    return { ...b, text: next.text, reqIds: next.reqIds, hasFact: /\d/.test(next.text), alternatives: rest.map((a) => a.text), altReqIds: rest.map((a) => a.reqIds), state: "proposed" };
+  const setPara = (i: number, f: (p: LetterParagraph) => LetterParagraph) => {
+    const paragraphs = letter.paragraphs.map((p, k) => (k === i ? f(p) : p));
+    commit({ cv, letter: { ...letter, paragraphs, words: countWords({ ...letter, paragraphs }) } });
   };
-  const setPara = (i: number, f: (p: LetterParagraph) => LetterParagraph) =>
-    setLetter((l) => {
-      const paragraphs = l.paragraphs.map((p, k) => (k === i ? f(p) : p));
-      return { ...l, paragraphs, words: countWords({ ...l, paragraphs }) };
-    });
 
   const goTo = (id: string) => {
-    const el = document.getElementById(id);
-    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "center" });
     setFlash(id);
     window.setTimeout(() => setFlash(null), 1600);
   };
@@ -95,40 +131,46 @@ export function TailorScreen({ view, ai }: { view: TailorView; ai: boolean }) {
     setTab("cv");
     const c = coverage.find((x) => x.reqId === reqId);
     if (c?.expId) return goTo(`exp-${c.expId}`);
-    // A line cycled away that proves it: put it back.
+    // A line cycled away or taken out that proves it: put it back in its experience.
+    const item = cv.pool.find((p) => p.reqIds.includes(reqId)) ?? cv.proposals.filter((p) => p.reqId === reqId).map((p) => ({ kind: "bullet" as const, ...p }))[0];
     for (const e of cv.experiences)
       for (const [i, b] of e.bullets.entries()) {
         const k = b.altReqIds?.findIndex((r) => r.includes(reqId)) ?? -1;
-        if (k >= 0) {
+        if (k >= 0 && !e.bullets.some((x) => x.text === b.alternatives[k])) {
           setNote(null);
-          const shown = e.bullets.map((x) => x.text);
-          setBullet(e.expId, i, (x) => {
-            const alts = x.alternatives.map((text, j) => ({ text, reqIds: x.altReqIds?.[j] ?? [] }));
-            const pick = alts[k];
-            if (shown.includes(pick.text)) return x;
-            const rest = [...alts.slice(0, k), ...alts.slice(k + 1), { text: x.text, reqIds: x.reqIds }];
-            return { ...x, text: pick.text, reqIds: pick.reqIds, hasFact: /\d/.test(pick.text), alternatives: rest.map((r) => r.text), altReqIds: rest.map((r) => r.reqIds), state: "proposed" };
-          });
+          editCv((d) => ({
+            ...d,
+            experiences: d.experiences.map((x) => {
+              if (x.expId !== e.expId) return x;
+              const alts = b.alternatives.map((text, j) => ({ text, reqIds: b.altReqIds?.[j] ?? [] }));
+              const rest = [...alts.slice(0, k), ...alts.slice(k + 1), { text: b.text, reqIds: b.reqIds }];
+              const nb = { ...b, text: alts[k].text, reqIds: alts[k].reqIds, hasFact: /\d/.test(alts[k].text), alternatives: rest.map((r) => r.text), altReqIds: rest.map((r) => r.reqIds), state: "proposed" as const };
+              return { ...x, mode: "full", collapsed: false, bullets: x.bullets.map((y, j) => (j === i ? nb : y)) };
+            }),
+          }));
           return window.setTimeout(() => goTo(`exp-${e.expId}`), 50);
         }
       }
-    const p = cv.proposals.find((x) => x.reqId === reqId);
-    if (!p) return setNote(`Nimic din profil nu dovedește încă „${c?.label}”. Dacă l-ai făcut, scrie-l la experiența potrivită.`);
+    if (!item) return setNote(`Nimic din profil nu dovedește încă „${c?.label}”. Dacă l-ai făcut, scrie-l la experiența potrivită.`);
     setNote(null);
-    setCv((d) => ({
+    editCv((d) => ({
       ...d,
+      pool: d.pool.filter((p) => !(p.expId === item.expId && p.text === item.text)),
       proposals: d.proposals.filter((x) => x.reqId !== reqId),
-      experiences: d.experiences.map((e) => (e.expId !== p.expId ? e : { ...e, collapsed: false, bullets: [...e.bullets, { text: p.text, reqIds: p.reqIds, hasFact: p.hasFact, alternatives: [], state: "proposed" }] })),
+      experiences: d.experiences.map((e) => (e.expId !== item.expId ? e : { ...e, mode: "full", collapsed: false, bullets: [...e.bullets, { text: item.text, reqIds: item.reqIds, hasFact: item.hasFact, alternatives: [], state: "proposed" }] })),
     }));
-    window.setTimeout(() => goTo(`exp-${p.expId}`), 50);
+    window.setTimeout(() => goTo(`exp-${item.expId}`), 50);
   };
 
   const lock = async () => {
     setBusy(true);
     try {
-      const r = await lockAction(view.job.id, cv, { ...letter, name, words: countWords({ ...letter, name }) });
+      const r = await lockAction(view.job.id, cv, { ...letter, name, words: countWords({ ...letter, name }) }, view.draft.cv);
       setLocked({ version: r.version, at: r.lockedAt });
       setEditingVersion(false);
+      localStorage.removeItem(draftKey(view.job.id));
+      past.current = [];
+      setCanUndo(false);
     } finally {
       setBusy(false);
     }
@@ -145,6 +187,43 @@ export function TailorScreen({ view, ai }: { view: TailorView; ai: boolean }) {
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1500);
   };
+
+  // ---- a student-only ad and no status in the profile: ask before tailoring ----
+  if (view.student && gate === null && !view.locked) {
+    return (
+      <section className="flex max-w-2xl flex-col items-start gap-4 bg-[#1a1918] p-8" aria-labelledby="gate-title">
+        <Link href="/jobs" className="label no-underline hover:text-ink">
+          ← Joburi
+        </Link>
+        <h1 id="gate-title" className="display m-0 text-4xl">
+          Jobul cere student
+        </h1>
+        <p className="m-0 text-body">
+          „{view.job.title}” pare deschis doar studenților înmatriculați (anunțul spune „{view.student.why}”). Profilul tău nu spune încă dacă ești student.
+        </p>
+        <p className="label m-0">Ești student acum?</p>
+        <div className="flex flex-wrap gap-2">
+          {STUDENT_STATUS.map((s) => (
+            <button
+              key={s}
+              type="button"
+              className={s === "nu" ? "btn" : "btn-primary"}
+              onClick={() => {
+                setGate(s);
+                void studentAction(s);
+              }}
+            >
+              {STUDENT_LABELS[s]}
+            </button>
+          ))}
+          <button type="button" className="btn text-muted" onClick={() => setGate("skip")}>
+            Continuă oricum
+          </button>
+        </div>
+        <p className="m-0 font-mono text-[11px] text-muted">Răspunsul se salvează în profil, la „Despre tine”.</p>
+      </section>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -167,6 +246,11 @@ export function TailorScreen({ view, ai }: { view: TailorView; ai: boolean }) {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {!readOnly && (
+            <button type="button" className="btn" disabled={!canUndo} onClick={undo} title="Ctrl+Z">
+              ↶ Anulează
+            </button>
+          )}
           {readOnly ? (
             <button type="button" className="btn" onClick={() => setEditingVersion(true)}>
               Versiune nouă
@@ -185,6 +269,16 @@ export function TailorScreen({ view, ai }: { view: TailorView; ai: boolean }) {
         </div>
       </header>
 
+      {view.student && gate === "nu" && (
+        <p className="no-print m-0 border-l-2 border-bone pl-3 text-sm text-body">
+          Anunțul pare doar pentru studenți („{view.student.why}”), iar în profil ai spus că nu ești student. Merită întrebat înainte să aplici.
+        </p>
+      )}
+      {!readOnly && cv.notes.length > 0 && (
+        <p className="no-print m-0 border-l-2 border-bone pl-3 text-sm text-body" role="status">
+          {cv.notes.join(" ")} Schimbă din comutatoare dacă vrei altfel.
+        </p>
+      )}
       {locked && readOnly && (
         <p className="no-print m-0 border-l-2 border-bone pl-3 text-sm text-body">
           Versiunea {locked.version}, blocată pe {new Date(locked.at).toLocaleDateString("ro-RO", { day: "numeric", month: "long" })}. Aplicarea e la „Adaptat”.{" "}
@@ -193,10 +287,9 @@ export function TailorScreen({ view, ai }: { view: TailorView; ai: boolean }) {
           </Link>
         </p>
       )}
-
       {locked && readOnly && <SendPanel jobId={view.job.id} status={view.status} subject={`${cv.lang === "ro" ? "Aplicare" : "Application"}: ${view.job.title}`} body={letterText({ ...letter, name })} lang={cv.lang} />}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <section className="flex min-w-0 flex-col gap-3">
           <div role="tablist" aria-label="Document" className="no-print flex gap-1">
             {(["cv", "letter"] as const).map((k) => (
@@ -213,7 +306,7 @@ export function TailorScreen({ view, ai }: { view: TailorView; ai: boolean }) {
 
           <article className="cv-sheet print-ats bg-white p-6 sm:p-10">
             {tab === "cv" ? (
-              <CvView cv={cv} t={t} name={name} setName={setName} readOnly={readOnly} flash={flash} setBullet={setBullet} cycle={cycle} onSaveAsk={setAsk} ai={ai} setCv={setCv} />
+              <CvEditor cv={cv} suggested={view.draft.cv} edit={editCv} readOnly={readOnly} name={name} setName={setName} flash={flash} ai={ai} onSaveAsk={setAsk} />
             ) : (
               <LetterView letter={letter} name={name} setName={setName} readOnly={readOnly} setPara={setPara} />
             )}
@@ -245,7 +338,7 @@ export function TailorScreen({ view, ai }: { view: TailorView; ai: boolean }) {
                     </span>
                     <span className={c.state === "open" ? "text-muted" : ""}>
                       {c.label}
-                      <span className="sr-only">{c.state === "done" ? ", acoperit" : c.state === "skills" ? ", în skilluri" : c.state === "proposed" ? ", propus" : ", neacoperit"}</span>
+                      <span className="sr-only">{c.state === "done" ? ", acoperit" : c.state === "skills" ? ", în competențe" : c.state === "proposed" ? ", propus" : ", neacoperit"}</span>
                     </span>
                   </button>
                 </li>
@@ -315,239 +408,6 @@ function Controls({ state, onOk, onEdit, onCycle, canCycle, extra }: { state: "p
       </button>
       {extra}
     </span>
-  );
-}
-
-function EditBox({ value, onSave, onCancel }: { value: string; onSave: (v: string) => void; onCancel: () => void }) {
-  const [v, setV] = useState(value);
-  const ref = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    ref.current?.focus();
-    ref.current?.select();
-  }, []);
-  return (
-    <span className="no-print flex flex-col gap-2">
-      <textarea
-        ref={ref}
-        value={v}
-        rows={Math.max(2, Math.ceil(v.length / 80))}
-        onChange={(e) => setV(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") onCancel();
-          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) onSave(v.trim());
-        }}
-        className="w-full resize-y border border-[#d3d8e0] bg-white p-2 text-[#15171c]"
-      />
-      <span className="flex gap-2">
-        <button type="button" className="cursor-pointer border-0 bg-[#15171c] px-3 py-1.5 font-mono text-xs uppercase text-white" onClick={() => v.trim() && onSave(v.trim())}>
-          Salvează
-        </button>
-        <button type="button" className="cursor-pointer border border-[#d3d8e0] bg-transparent px-3 py-1.5 font-mono text-xs uppercase text-[#33363d]" onClick={onCancel}>
-          Renunță
-        </button>
-      </span>
-    </span>
-  );
-}
-
-function CvView({
-  cv,
-  t,
-  name,
-  setName,
-  readOnly,
-  flash,
-  setBullet,
-  cycle,
-  onSaveAsk,
-  ai,
-  setCv,
-}: {
-  cv: CvDraft;
-  t: (typeof L)["ro"];
-  name: string;
-  setName: (s: string) => void;
-  readOnly: boolean;
-  flash: string | null;
-  setBullet: (expId: string, i: number, f: (b: Bullet) => Bullet | null) => void;
-  cycle: (shown: string[]) => (b: Bullet) => Bullet;
-  onSaveAsk: (a: { expId: string; text: string }) => void;
-  ai: boolean;
-  setCv: React.Dispatch<React.SetStateAction<CvDraft>>;
-}) {
-  const [editing, setEditing] = useState<string | null>(null);
-  const [polish, setPolish] = useState<{ key: string; text: string | null; loading: boolean } | null>(null);
-  const shown = cv.experiences.filter((e) => !e.collapsed && e.bullets.length);
-  const earlier = cv.experiences.filter((e) => e.collapsed || !e.bullets.length);
-  const section = "mt-6 mb-2 border-b border-[#d3d8e0] pb-1 text-sm uppercase tracking-wider";
-
-  return (
-    <div className="flex flex-col text-[15px] leading-relaxed text-[#33363d]">
-      {readOnly ? (
-        <h2 className="m-0 text-2xl">{name || "Numele tău"}</h2>
-      ) : (
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Numele tău" aria-label="Numele tău" className="m-0 border-0 border-b border-dashed border-[#d3d8e0] bg-transparent p-0 text-2xl font-bold text-[#15171c] outline-none placeholder:text-[#9a9ca3] focus:border-[#15171c] print:border-0" />
-      )}
-      <p className="m-0 mt-1 text-[#15171c]">{cv.headline}</p>
-
-      <h3 className={section}>{t.summary}</h3>
-      {editing === "summary" ? (
-        <EditBox value={cv.summary} onCancel={() => setEditing(null)} onSave={(v) => (setCv((d) => ({ ...d, summary: v })), setEditing(null))} />
-      ) : (
-        <p className="group m-0">
-          {cv.summary}
-          {!readOnly && (
-            <button type="button" className="no-print ml-2 min-h-8 cursor-pointer border-0 bg-transparent font-mono text-sm text-[#5b5e66] opacity-60 hover:text-[#15171c] group-hover:opacity-100" onClick={() => setEditing("summary")} title="Editează">
-              ✎
-            </button>
-          )}
-        </p>
-      )}
-
-      <h3 className={section}>{t.experience}</h3>
-      {shown.map((e) => (
-        <div key={e.expId} id={`exp-${e.expId}`} className={`mb-3 scroll-mt-24 transition-colors duration-700 ${flash === `exp-${e.expId}` ? "bg-[#fff4c2]" : ""}`}>
-          <p className="m-0 flex flex-wrap justify-between gap-x-4">
-            <span>
-              <strong className="text-[#15171c]">{e.title}</strong>
-              {e.org && ` · ${e.org}`}
-            </span>
-            <span className="text-sm text-[#5b5e66]">{e.period}</span>
-          </p>
-          <ul className="m-0 mt-1 pl-5">
-            {e.bullets.map((b, i) => {
-              const key = `${e.expId}:${i}`;
-              return (
-                <li key={key} className={`group ${b.state === "proposed" && !readOnly ? "text-[#5b5e66]" : ""}`}>
-                  {editing === key ? (
-                    <EditBox
-                      value={b.text}
-                      onCancel={() => setEditing(null)}
-                      onSave={(v) => {
-                        setBullet(e.expId, i, (x) => ({ ...x, text: v, state: "confirmed", hasFact: /\d/.test(v) }));
-                        setEditing(null);
-                        if (v !== b.text) onSaveAsk({ expId: e.expId, text: v });
-                      }}
-                    />
-                  ) : (
-                    <>
-                      {b.text}
-                      {!readOnly && (
-                        <Controls
-                          state={b.state}
-                          canCycle={b.alternatives.some((a) => !e.bullets.some((x) => x.text === a))}
-                          onOk={() => setBullet(e.expId, i, (x) => ({ ...x, state: x.state === "confirmed" ? "proposed" : "confirmed" }))}
-                          onEdit={() => setEditing(key)}
-                          onCycle={() => setBullet(e.expId, i, cycle(e.bullets.map((x) => x.text)))}
-                          extra={
-                            <>
-                              {ai && (
-                                <button
-                                  type="button"
-                                  title="Șlefuiește formularea (AI, trimite doar acest rând)"
-                                  className="min-h-8 cursor-pointer border-0 bg-transparent px-1.5 font-mono text-xs text-[#5b5e66] hover:text-[#15171c]"
-                                  onClick={async () => {
-                                    setPolish({ key, text: null, loading: true });
-                                    const out = await polishAction(b.text);
-                                    setPolish({ key, text: out, loading: false });
-                                  }}
-                                >
-                                  AI
-                                </button>
-                              )}
-                              <button type="button" title="Scoate rândul" className="min-h-8 cursor-pointer border-0 bg-transparent px-1.5 font-mono text-sm text-[#5b5e66] hover:text-[#15171c]" onClick={() => setBullet(e.expId, i, () => null)}>
-                                ×
-                              </button>
-                            </>
-                          }
-                        />
-                      )}
-                      {polish?.key === key && (
-                        <span className="no-print mt-1 flex flex-col gap-1 border-l-2 border-[#15171c] pl-3 text-sm">
-                          {polish.loading ? (
-                            <span className="text-[#5b5e66]">Caut o formulare mai bună…</span>
-                          ) : polish.text ? (
-                            <>
-                              <span className="text-[#5b5e66] line-through">{b.text}</span>
-                              <span className="text-[#15171c]">{polish.text}</span>
-                              <span className="flex gap-2">
-                                <button
-                                  type="button"
-                                  className="cursor-pointer border-0 bg-[#15171c] px-3 py-1 font-mono text-xs uppercase text-white"
-                                  onClick={() => {
-                                    const v = polish.text!;
-                                    setBullet(e.expId, i, (x) => ({ ...x, text: v, alternatives: [...x.alternatives, x.text], altReqIds: [...(x.altReqIds ?? x.alternatives.map(() => [])), x.reqIds], state: "confirmed" }));
-                                    setPolish(null);
-                                  }}
-                                >
-                                  Accept
-                                </button>
-                                <button type="button" className="cursor-pointer border border-[#d3d8e0] bg-transparent px-3 py-1 font-mono text-xs uppercase text-[#33363d]" onClick={() => setPolish(null)}>
-                                  Respinge
-                                </button>
-                              </span>
-                            </>
-                          ) : (
-                            <span className="text-[#5b5e66]">
-                              Nimic mai bun de propus.{" "}
-                              <button type="button" className="cursor-pointer border-0 bg-transparent p-0 underline" onClick={() => setPolish(null)}>
-                                OK
-                              </button>
-                            </span>
-                          )}
-                        </span>
-                      )}
-                    </>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
-      {earlier.length > 0 && (
-        <p className="m-0 text-sm text-[#5b5e66]">
-          {cv.lang === "ro" ? "Anterior: " : "Earlier: "}
-          {earlier.map((e) => `${e.title}${e.org ? `, ${e.org}` : ""} (${e.period})`).join("; ")}
-        </p>
-      )}
-
-      {cv.education.length > 0 && (
-        <>
-          <h3 className={section}>{t.education}</h3>
-          {cv.education.map((e, i) => (
-            <p key={i} className="m-0">
-              <strong className="text-[#15171c]">{e.title}</strong>
-              {e.org && ` · ${e.org}`} <span className="text-sm text-[#5b5e66]">{e.period}</span>
-            </p>
-          ))}
-        </>
-      )}
-      {cv.skills.length > 0 && (
-        <>
-          <h3 className={section}>{t.skills}</h3>
-          <p className="m-0">{cv.skills.join(" · ")}</p>
-        </>
-      )}
-      {cv.languages.length > 0 && (
-        <>
-          <h3 className={section}>{t.languages}</h3>
-          <p className="m-0">{cv.languages.join(" · ")}</p>
-        </>
-      )}
-      {cv.certificates.length > 0 && (
-        <>
-          <h3 className={section}>{t.certificates}</h3>
-          <p className="m-0">{cv.certificates.join(" · ")}</p>
-        </>
-      )}
-      {cv.recognitions.length > 0 && (
-        <>
-          <h3 className={section}>{t.recognitions}</h3>
-          <p className="m-0">{cv.recognitions.join(" · ")}</p>
-        </>
-      )}
-    </div>
   );
 }
 

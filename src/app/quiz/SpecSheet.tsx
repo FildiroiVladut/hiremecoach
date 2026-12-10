@@ -20,6 +20,7 @@ import {
   RangeTrack,
   sharperTitles,
 } from "./editor";
+import { handoverFrom } from "./master";
 import { CARD_FIELDS, cardFields, cardScore, profileStrength, type CardField } from "./strength";
 
 /**
@@ -162,6 +163,7 @@ export function SpecSheet({
               <span className="caption">{durationLabel(exp, now)}</span>
             </div>
             <RangeTrack exp={exp} from={from} onChange={onChange} name={name} now={now} />
+            <HandoverChip draft={draft} exp={exp} onChange={onChange} />
           </Tile>
 
           <Tile n={5} name="Ce ai făcut" done={done.what} span="md:col-span-4">
@@ -244,4 +246,63 @@ function factNoun(exp: DraftExperience): string {
   if (f.kind === "people") return /brigad/.test(t) ? " în brigadă" : /echip|team/.test(t) ? " în echipă" : "";
   if (f.kind === "volume") return /\b(?:a day|pe zi|daily|zilnic)\b/.test(t) ? " pe zi" : /\b(?:a night|pe sear[aă])\b/.test(t) ? " pe seară" : "";
   return "";
+}
+
+const MONTH_NAMES = ["ianuarie", "februarie", "martie", "aprilie", "mai", "iunie", "iulie", "august", "septembrie", "octombrie", "noiembrie", "decembrie"];
+
+/**
+ * "2023 – 2025" then "2025 – prezent": the CV gives only years, so the change
+ * of job is put mid-year. A soft chip asks for the real month; the period
+ * keeps showing as written.
+ */
+function HandoverChip({ draft, exp, onChange }: { draft: Draft; exp: DraftExperience; onChange: (patch: Partial<DraftExperience>) => void }) {
+  const h = handoverFrom(draft.experiences, exp.id);
+  const [open, setOpen] = useState(false);
+  if (!h) return null;
+  const next = h.next.organization || h.next.role || "următorul job";
+  const month = MONTH_NAMES[h.month - 1];
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm text-body" data-handover>
+      {h.confirmed && !open ? (
+        <button type="button" className="chip !min-h-8 text-muted" onClick={() => setOpen(true)} title={`Schimbarea spre ${next}`}>
+          Spre {next}: {month} {h.year} ✎
+        </button>
+      ) : (
+        <>
+          <span className="chip border border-dashed border-line text-muted">
+            Luna exactă? propunem {month}
+          </span>
+          <label className="sr-only" htmlFor={`ho-${exp.id}`}>
+            Luna în care ai trecut la {next}, în {h.year}
+          </label>
+          <select
+            id={`ho-${exp.id}`}
+            value={h.month}
+            onChange={(e) => {
+              onChange({ handoverMonth: Number(e.target.value) });
+              setOpen(false);
+            }}
+            className="field !min-h-8 !w-auto !py-0 font-mono text-[11px] uppercase"
+          >
+            {MONTH_NAMES.map((m, i) => (
+              <option key={m} value={i + 1}>
+                {m}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="chip !min-h-8"
+            onClick={() => {
+              onChange({ handoverMonth: h.month });
+              setOpen(false);
+            }}
+          >
+            Da, {month}
+          </button>
+          <span className="caption w-full">Ai trecut la {next} în {h.year}. Nu se numără de două ori.</span>
+        </>
+      )}
+    </div>
+  );
 }

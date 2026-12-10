@@ -6,7 +6,8 @@ import { getUserId } from "@/lib/session";
 import type { CvDraft } from "@/lib/tailor/cv";
 import type { Letter } from "@/lib/tailor/letter";
 import { polishBullet } from "@/lib/tailor/polish";
-import { lockTailored, saveLineToProfile } from "@/lib/tailor/store";
+import { STUDENT_STATUS } from "@/lib/quiz/about";
+import { lockTailored, saveLineToProfile, saveStudentStatus } from "@/lib/tailor/store";
 import { markApplied } from "@/lib/jobs/applications";
 
 async function requireUser() {
@@ -16,24 +17,46 @@ async function requireUser() {
 }
 
 const Text = z.string().trim().min(1).max(600);
-const BulletS = z.object({ text: Text, reqIds: z.array(z.string().max(200)).max(40), hasFact: z.boolean(), alternatives: z.array(Text).max(10), altReqIds: z.array(z.array(z.string().max(200)).max(40)).max(10).optional(), state: z.enum(["proposed", "confirmed"]) });
-const Lines = z.array(z.string().max(300)).max(40);
+const BulletS = z.object({ text: Text, reqIds: z.array(z.string().max(200)).max(40), hasFact: z.boolean(), alternatives: z.array(Text).max(20), altReqIds: z.array(z.array(z.string().max(200)).max(40)).max(10).optional(), state: z.enum(["proposed", "confirmed"]) });
+const Lines = z.array(z.string().max(300)).max(60);
+const Ids = z.array(z.string().max(200)).max(40);
+const Mode = z.enum(["full", "line", "hidden"]);
+const ExpS = z.object({
+  expId: z.string().max(40),
+  title: z.string().max(200),
+  org: z.string().max(200),
+  kind: z.string().max(20),
+  period: z.string().max(60),
+  relevance: z.number(),
+  group: z.string().max(40).nullable(),
+  onField: z.boolean(),
+  mode: Mode,
+  collapsed: z.boolean(),
+  bullets: z.array(BulletS).max(20),
+  lineBullet: BulletS.nullable(),
+});
+const PoolS = z.object({ kind: z.enum(["bullet", "fact"]), expId: z.string().max(40), text: Text, reqIds: Ids, hasFact: z.boolean() });
 const CvS = z.object({
   lang: z.enum(["ro", "en"]),
   headline: z.string().max(300),
-  summary: z.string().max(1200),
+  headlines: Lines,
+  summary: z.string().max(1500),
+  summaries: z.array(z.string().max(1500)).max(5),
   years: z.number().int().min(0).max(80),
   domain: z.string().max(120),
-  experiences: z
-    .array(z.object({ expId: z.string().max(40), title: z.string().max(200), org: z.string().max(200), kind: z.string().max(20), period: z.string().max(60), relevance: z.number(), bullets: z.array(BulletS).max(12), collapsed: z.boolean() }))
-    .max(40),
+  jobGroup: z.string().max(4).nullable(),
+  experiences: z.array(ExpS).max(40),
+  lineGroups: z.array(z.object({ group: z.string().max(40), label: z.string().max(120) })).max(20),
   education: z.array(z.object({ title: z.string().max(200), org: z.string().max(200), period: z.string().max(60) })).max(20),
   skills: Lines,
+  skillPool: z.array(z.string().max(300)).max(200),
   languages: Lines,
   certificates: Lines,
   recognitions: Lines,
   coverage: z.array(z.object({ reqId: z.string().max(200), label: z.string().max(200), coveredBy: z.string().max(80).nullable() })).max(40),
-  proposals: z.array(z.object({ reqId: z.string().max(200), expId: z.string().max(40), text: Text, reqIds: z.array(z.string().max(200)).max(40), hasFact: z.boolean() })).max(40),
+  proposals: z.array(z.object({ reqId: z.string().max(200), expId: z.string().max(40), text: Text, reqIds: Ids, hasFact: z.boolean() })).max(40),
+  pool: z.array(PoolS).max(200),
+  notes: z.array(z.string().max(300)).max(10),
 });
 const LetterS = z.object({
   lang: z.enum(["ro", "en"]),
@@ -44,9 +67,15 @@ const LetterS = z.object({
   words: z.number().int().min(0).max(2000),
 });
 
-export async function lockAction(jobId: number, cv: CvDraft, letter: Letter) {
+export async function lockAction(jobId: number, cv: CvDraft, letter: Letter, suggested: CvDraft) {
   const userId = await requireUser();
-  return lockTailored(userId, z.number().int().positive().parse(jobId), CvS.parse(cv), LetterS.parse(letter));
+  return lockTailored(userId, z.number().int().positive().parse(jobId), CvS.parse(cv), LetterS.parse(letter), CvS.parse(suggested));
+}
+
+/** "Ești student?" from the tailor page's warning. */
+export async function studentAction(status: string): Promise<boolean> {
+  const userId = await requireUser();
+  return saveStudentStatus(userId, z.enum(STUDENT_STATUS).parse(status));
 }
 
 export async function saveLineAction(expId: string, text: string): Promise<boolean> {

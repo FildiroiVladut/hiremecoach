@@ -5,6 +5,7 @@ import { changeDirection } from "@/app/actions";
 import type { Results } from "@/lib/results";
 import { fitScore } from "@/lib/scoring/fit";
 import { dismissHint, HINT_MS, hintDue } from "./hint";
+import { spread } from "./spread";
 
 /**
  * "Real chances": the Fit × Pull map, the Standings under it, and the selected
@@ -23,10 +24,11 @@ const LEVEL: Record<string, string> = { intern: "intern", junior: "junior", mid:
 
 function H({ n, title, note }: { n: string; title: string; note?: string }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-3 flex flex-wrap items-end justify-between gap-4">
       <div>
         <p className="label m-0 mb-2">{n}</p>
-        <h2 className="m-0 text-[clamp(2.4rem,4vw,3.8rem)]">{title}</h2>
+        {/* Room under the line for the comma of Ț/Ș (it sits ~0.4em below the baseline), and above the plot that follows. */}
+        <h2 className="relative z-[1] m-0 pb-[0.22em] text-[clamp(2.4rem,4vw,3.8rem)] leading-[0.95]">{title}</h2>
       </div>
       {note && <p className="label m-0 max-w-xs text-right !text-[9px]">{note}</p>}
     </div>
@@ -47,6 +49,10 @@ export function Chances({ roles: initial, jobs = [] }: { roles: Role[]; jobs?: M
   const [selected, setSelected] = useState(initial[0]?.id ?? 0);
   const [hover, setHover] = useState<number | null>(null);
   const [flash, setFlash] = useState<number | null>(null);
+  // While a marker is held: where the pointer is (top, in %), before it snaps to 1–5.
+  const [dragging, setDragging] = useState<{ id: number; top: number; pull: number } | null>(null);
+  const [expanded, setExpanded] = useState<number | null>(null);
+  const dragged = useRef(false);
   const [, start] = useTransition();
   const plot = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -99,6 +105,12 @@ export function Chances({ roles: initial, jobs = [] }: { roles: Role[]; jobs?: M
     setRoles((rs) => rs.map((x) => (x.id === id ? { ...x, following: !x.following } : x)));
     start(() => changeDirection({ id, confirmed: !r.following }));
   };
+  // A click on a marker: the role in the ranking, scrolled to and opened.
+  const openRow = (id: number) => {
+    setSelected(id);
+    setExpanded(id);
+    requestAnimationFrame(() => document.getElementById(`rank-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
+  };
   const select = (id: number) => {
     setSelected(id);
     // On a phone the list replaces the map: bring the selected role's card into view.
@@ -125,36 +137,37 @@ export function Chances({ roles: initial, jobs = [] }: { roles: Role[]; jobs?: M
   const x1 = Math.max(...fits) + 4;
   const fx = (f: number) => ((f - x0) / (x1 - x0)) * 100;
   const py = (p: number) => 100 - ((p - 0.5) / 5) * 100;
-  // Markers on the same row closer than 40 px move apart, keeping the order by fit.
-  const nudge = new Map<number, number>();
-  for (const r of ranked) {
-    const near = ranked.filter((o) => o.id !== r.id && o.pull === r.pull && (Math.abs(fx(o.fit) - fx(r.fit)) * width) / 100 < 40);
-    if (near.length) nudge.set(r.id, near.some((o) => o.fit > r.fit || (o.fit === r.fit && o.id < r.id)) ? -1.2 : 1.2);
-  }
+  // Markers on one row closer than 40 px move apart, in order, so every number stays readable.
+  const shift = spread(
+    ranked.map((r) => ({ id: r.id, x: (fx(r.fit) * width) / 100, row: r.pull })),
+    40,
+    width,
+  );
+  const nudge = new Map([...shift.entries()].map(([id, px]) => [id, (px / width) * 100]));
+  const at = (y: number, box: DOMRect) => Math.min(5, Math.max(1, Math.round(0.5 + (1 - (y - box.top) / box.height) * 5)));
 
+  // Held: the square follows the pointer up and down; let go, it springs to the nearest 1–5 and saves.
   const drag = (r: Role) => (e: PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return;
     const box = plot.current!.getBoundingClientRect();
-    const at = (y: number) => Math.min(5, Math.max(1, Math.round(0.5 + (1 - (y - box.top) / box.height) * 5)));
     e.currentTarget.setPointerCapture(e.pointerId);
     if (hint) hideHint();
-    let moved = false;
-    let last = r.pull;
+    dragged.current = false;
+    const y0 = e.clientY;
     const move = (ev: globalThis.PointerEvent) => {
-      const p = at(ev.clientY);
-      if (p !== last) {
-        moved = true;
-        last = p;
-        setRoles((rs) => rs.map((x) => (x.id === r.id ? { ...x, pull: p } : x)));
-      }
+      if (!dragged.current && Math.abs(ev.clientY - y0) < 4) return;
+      dragged.current = true;
+      const top = Math.min(py(1), Math.max(py(5), ((ev.clientY - box.top) / box.height) * 100));
+      setDragging({ id: r.id, top, pull: at(ev.clientY, box) });
     };
-    const up = () => {
+    const up = (ev: globalThis.PointerEvent) => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
-      if (moved) {
-        setRoles((rs) => rs.map((x) => (x.id === r.id ? { ...x, pull: r.pull } : x)));
-        setPull(r.id, last);
+      setDragging(null);
+      if (dragged.current) {
+        setPull(r.id, at(ev.clientY, box));
+        setSelected(r.id);
       }
-      setSelected(r.id);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
@@ -180,15 +193,23 @@ export function Chances({ roles: initial, jobs = [] }: { roles: Role[]; jobs?: M
         <div>
           <div ref={plot} className="relative h-[460px] touch-none bg-[#121211]" role="group" aria-label="Harta rolurilor: potrivire pe orizontală, atracție pe verticală">
             {SWEET_FIT < x1 && (
-              <div className="absolute bg-[#1f1e1c]" style={{ left: `${fx(Math.max(SWEET_FIT, x0))}%`, right: 0, top: 0, bottom: `${100 - py(SWEET_PULL)}%` }}>
-                <span className="label absolute top-3 right-3 !text-bone">Zona bună</span>
+              // A tint, not a block: the grid stays visible through it; the threshold shows on hover.
+              <div
+                className="group/zone absolute border-b border-l border-dashed border-bone/55 bg-[rgb(235_232_225/0.04)]"
+                style={{ left: `${fx(Math.max(SWEET_FIT, x0))}%`, right: 0, top: 0, bottom: `${100 - py(SWEET_PULL)}%` }}
+                title={`Zona bună: potrivire ≥ ${SWEET_FIT} și atracție ≥ ${SWEET_PULL}`}
+              >
+                <span className="absolute top-2 right-2 font-mono text-[9px] uppercase tracking-[0.14em] text-bone/70">Zona bună</span>
+                <span className="absolute right-2 bottom-2 font-mono text-[9px] tracking-[0.08em] text-bone/60 opacity-0 transition-opacity group-hover/zone:opacity-100">
+                  potrivire ≥ {SWEET_FIT} · atracție ≥ {SWEET_PULL}
+                </span>
               </div>
             )}
             {ticks.filter((f) => f % 2 === 0).map((f) => (
-              <span key={f} className="absolute inset-y-0 w-px bg-[#1f1e1c]" style={{ left: `${fx(f)}%` }} />
+              <span key={f} className="pointer-events-none absolute inset-y-0 w-px bg-[#24231f]" style={{ left: `${fx(f)}%` }} />
             ))}
             {[1, 2, 3, 4, 5].map((p) => (
-              <span key={p} className="absolute inset-x-0 h-px bg-[#1f1e1c]" style={{ top: `${py(p)}%` }} />
+              <span key={p} className="pointer-events-none absolute inset-x-0 h-px bg-[#24231f]" style={{ top: `${py(p)}%` }} />
             ))}
             {[1, 2, 3, 4, 5].map((p) => (
               <span key={p} className="label absolute left-2 -translate-y-1/2 !text-[9px]" style={{ top: `${py(p)}%` }}>
@@ -198,30 +219,65 @@ export function Chances({ roles: initial, jobs = [] }: { roles: Role[]; jobs?: M
             {ranked.map((r, i) => {
               const sweet = isSweet(r);
               const on = r.id === current.id;
-              const lit = hover === r.id;
+              const held = dragging?.id === r.id;
+              const lit = hover === r.id || held;
+              const top = held ? dragging.top : py(r.pull);
               return (
                 <button
                   key={r.id}
                   type="button"
-                  aria-label={`${i + 1}. ${r.role}: potrivire ${r.fit}, atracție ${r.pull} din 5${r.pullEstimated ? " (estimat)" : ""}. Săgeți sus/jos schimbă atracția.`}
+                  aria-label={`${i + 1}. ${r.role}: potrivire ${r.fit}, atracție ${r.pull} din 5${r.pullEstimated ? " (estimat)" : ""}${r.unexpected ? ", wild card" : ""}. Săgeți sus/jos schimbă atracția; Enter îl deschide în clasament.`}
                   aria-pressed={on}
-                  title={r.pullWhy.join(" · ")}
+                  aria-describedby={lit ? "map-tip" : undefined}
+                  data-dragging={held || undefined}
                   onPointerDown={drag(r)}
                   onKeyDown={keys(r)}
-                  onClick={() => setSelected(r.id)}
+                  onClick={() => {
+                    if (dragged.current) return void (dragged.current = false);
+                    openRow(r.id);
+                  }}
                   onMouseEnter={() => setHover(r.id)}
                   onMouseLeave={() => setHover(null)}
                   onFocus={() => setHover(r.id)}
                   onBlur={() => setHover(null)}
-                  className={`map-marker display absolute flex size-9 -translate-x-1/2 -translate-y-1/2 cursor-grab items-center justify-center p-0 text-xl transition-[top,left] duration-300 active:cursor-grabbing ${
-                    sweet ? "bg-bone !text-[#0a0a0a]" : r.unexpected ? "border-2 border-dashed border-bone bg-[#121211]" : "border-0 bg-[#3a3835]"
-                  } ${on || lit ? "outline-2 outline-offset-4 outline-bone" : ""} ${flash === r.id ? "sweet-flash" : ""} ${hint && i === 0 ? "ghost-drag" : ""}`}
-                  style={{ left: `${fx(r.fit) + (nudge.get(r.id) ?? 0)}%`, top: `${py(r.pull)}%`, animationDelay: `${i * 60}ms` }}
+                  className={`map-marker display absolute flex size-9 -translate-x-1/2 -translate-y-1/2 cursor-grab items-center justify-center p-0 text-xl active:cursor-grabbing ${
+                    sweet ? "bg-bone !text-[#0a0a0a]" : "bg-[#3a3835]"
+                  } ${r.pullEstimated ? "border-2 border-dashed" : "border-2 border-solid"} ${sweet ? "border-[#0a0a0a]/50" : "border-bone/70"} ${
+                    lit ? "z-20 scale-110 shadow-[0_8px_20px_rgb(0_0_0/0.6)]" : on ? "z-10" : ""
+                  } ${on ? "outline-2 outline-offset-4 outline-bone" : ""} ${flash === r.id ? "sweet-flash" : ""} ${hint && i === 0 ? "ghost-drag" : ""}`}
+                  style={{ left: `${fx(r.fit) + (nudge.get(r.id) ?? 0)}%`, top: `${top}%`, animationDelay: `${i * 60}ms` }}
                 >
                   {i + 1}
+                  {r.unexpected && <span aria-hidden="true" className="absolute -top-1 -right-1 size-2 rotate-45 bg-bone ring-2 ring-[#121211]" />}
                 </button>
               );
             })}
+            {(() => {
+              // The tooltip of the square under the pointer or the keyboard (or the one held).
+              const r = ranked.find((x) => x.id === (dragging?.id ?? hover));
+              if (!r) return null;
+              const top = dragging?.id === r.id ? dragging.top : py(r.pull);
+              const pull = dragging?.id === r.id ? dragging.pull : r.pull;
+              const left = fx(r.fit) + (nudge.get(r.id) ?? 0);
+              const above = top > 22;
+              return (
+                <div
+                  id="map-tip"
+                  role="tooltip"
+                  className="pointer-events-none absolute z-30 flex flex-col gap-0.5 bg-bone px-3 py-2 whitespace-nowrap text-[#0a0a0a] shadow-[0_8px_24px_rgb(0_0_0/0.5)]"
+                  style={{
+                    left: `${left}%`,
+                    top: `${top}%`,
+                    transform: `translate(${left > 75 ? "calc(-100% + 18px)" : left < 25 ? "-18px" : "-50%"}, ${above ? "calc(-100% - 30px)" : "30px"})`,
+                  }}
+                >
+                  <span className="display text-lg leading-none !text-[#0a0a0a]">{r.role}</span>
+                  <span className="font-mono text-[10px] uppercase tracking-[0.12em]">
+                    Potrivire {r.fit}% · Atracție {pull}/5{r.pullEstimated && dragging?.id !== r.id ? " · estimat" : ""}
+                  </span>
+                </div>
+              );
+            })()}
             {placed.map((j) => (
               <a
                 key={`job-${j.id}`}
@@ -247,13 +303,39 @@ export function Chances({ roles: initial, jobs = [] }: { roles: Role[]; jobs?: M
                 {f}
               </span>
             ))}
-            <span className="label absolute right-0 bg-[#0a0a0a] pl-1 !text-[9px]">Potrivire →</span>
+          </div>
+          {/* Under the tick values, never on top of the last one. */}
+          <p className="label m-0 mt-2 text-right !text-[9px]" aria-hidden="true">
+            Potrivire →
+          </p>
+          <div className="mt-1 flex flex-row flex-wrap justify-end gap-x-4 font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
+            <span>
+              <span aria-hidden="true" className="mr-1 inline-block size-2.5 border border-dashed border-bone align-middle" /> estimat
+            </span>
+            <span>
+              <span aria-hidden="true" className="mr-1 inline-block size-2.5 border border-solid border-bone align-middle" /> setat de tine
+            </span>
+            <span>
+              <span aria-hidden="true" className="mr-1 inline-block size-2 rotate-45 bg-bone align-middle" /> wild card
+            </span>
           </div>
         </div>
       </div>
 
       <div className="hidden md:block">
-        <Standings ranked={ranked} current={current.id} hover={hover} onHover={setHover} onSelect={select} onPull={setPull} onFollow={follow} />
+        <Standings
+          ranked={ranked}
+          current={current.id}
+          hover={hover}
+          expanded={expanded}
+          onHover={setHover}
+          onSelect={(id) => {
+            select(id);
+            setExpanded((x) => (x === id ? null : id));
+          }}
+          onPull={setPull}
+          onFollow={follow}
+        />
       </div>
 
       <div ref={card} className="mt-6 grid scroll-mt-4 grid-cols-1 gap-[3px] md:grid-cols-[minmax(0,1fr)_18rem]">
@@ -301,6 +383,7 @@ function Standings({
   ranked,
   current,
   hover,
+  expanded,
   onHover,
   onSelect,
   onPull,
@@ -309,12 +392,27 @@ function Standings({
   ranked: Role[];
   current: number;
   hover: number | null;
+  expanded: number | null;
   onHover: (id: number | null) => void;
   onSelect: (id: number) => void;
   onPull: (id: number, pull: number) => void;
   onFollow: (id: number) => void;
 }) {
   const COLS = "md:grid-cols-[5rem_minmax(0,1.3fr)_minmax(0,1fr)_9rem_8rem]";
+  // FLIP: when a pull change re-sorts the ranking, each row glides from where it was.
+  const list = useRef<HTMLOListElement>(null);
+  const before = useRef(new Map<string, number>());
+  const order = ranked.map((r) => r.id).join(",");
+  useLayoutEffect(() => {
+    const rows = [...(list.current?.children ?? [])] as HTMLElement[];
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    for (const el of rows) {
+      const was = before.current.get(el.id);
+      const dy = was === undefined ? 0 : was - el.offsetTop;
+      if (dy && !still) el.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
+    }
+    before.current = new Map(rows.map((el) => [el.id, el.offsetTop]));
+  }, [order, expanded]);
   return (
     <div className="mt-6">
       <div className={`mb-2 hidden gap-6 px-4 md:grid ${COLS}`} aria-hidden="true">
@@ -324,7 +422,7 @@ function Standings({
           </span>
         ))}
       </div>
-      <ol className="m-0 flex list-none flex-col gap-[3px] p-0" aria-label="Clasament">
+      <ol ref={list} className="m-0 flex list-none flex-col gap-[3px] p-0" aria-label="Clasament">
         {ranked.map((r, i) => {
           const top = i === 0;
           const on = r.id === current;
@@ -332,12 +430,13 @@ function Standings({
           return (
             <li
               key={r.id}
+              id={`rank-${r.id}`}
               onMouseEnter={() => onHover(r.id)}
               onMouseLeave={() => onHover(null)}
               onClick={(e) => !(e.target as HTMLElement).closest("button") && onSelect(r.id)}
               className={`grid cursor-pointer grid-cols-[3rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 px-4 transition-[filter] md:gap-6 ${COLS} ${
                 top ? "bg-bone py-6 text-[#0a0a0a]" : "bg-[#1a1918] py-4"
-              } ${on ? "outline-2 -outline-offset-2 outline-bone" : ""} ${lit && !on ? "brightness-125" : ""} ${top && on ? "!outline-[#0a0a0a]" : ""}`}
+              } ${on ? "outline-2 -outline-offset-2 outline-bone" : ""} ${lit && !on ? "brightness-125" : ""} ${lit ? "translate-x-1" : ""} ${top && on ? "!outline-[#0a0a0a]" : ""} scroll-mt-24 transition-[filter,translate] duration-200`}
             >
               <span
                 className={`display tabular-nums ${top ? "text-5xl !text-[#0a0a0a] md:text-7xl" : "text-4xl !text-transparent md:text-6xl"}`}
@@ -407,6 +506,22 @@ function Standings({
                 {r.following ? "✓ Urmărit" : "Urmărește"}
               </button>
               </div>
+              {expanded === r.id && (
+                <div className={`col-span-full grid gap-2 border-t pt-3 text-sm md:grid-cols-3 ${top ? "border-[#0a0a0a]/20 text-[#0a0a0a]" : "border-line text-body"}`}>
+                  <p className="m-0">
+                    <span className={`label mr-2 !text-[9px] ${top ? "!text-[#0a0a0a]/60" : ""}`}>De ce</span>
+                    {r.why}
+                  </p>
+                  <p className="m-0">
+                    <span className={`label mr-2 !text-[9px] ${top ? "!text-[#0a0a0a]/60" : ""}`}>Lipsește</span>
+                    {r.gap}
+                  </p>
+                  <p className="m-0">
+                    <span className={`label mr-2 !text-[9px] ${top ? "!text-[#0a0a0a]/60" : ""}`}>Atracție {r.pullEstimated ? "estimată" : "setată de tine"}</span>
+                    {r.pullWhy.join(" · ")}
+                  </p>
+                </div>
+              )}
             </li>
           );
         })}

@@ -1,3 +1,4 @@
+import { monthsCovered } from "@/lib/dates/handover";
 import { fold } from "@/lib/cv/rules/text";
 import type { QuizAnswers } from "@/lib/quiz/schema";
 import type { Pack } from "./pack";
@@ -34,7 +35,8 @@ export function seniorityOfProfile(q: Quiz, now = new Date()): Seniority | null 
   if (!paid.length) return null;
   const recent = paid.filter((e) => (e.endYear ?? now.getFullYear()) >= now.getFullYear() - 5);
   if (recent.some((e) => LEAD.test(fold(e.role)))) return "lead";
-  const years = paid.reduce((a, e) => a + monthsOf(e, now), 0) / 12;
+  // Each month once: a year-only handover ("2023 – 2025 · 2025 – prezent") or two jobs at once don't add up.
+  const years = monthsCovered(paid, now) / 12;
   return years >= 6 ? "senior" : years >= 3 ? "mid" : years >= 1 ? "junior" : "intern";
 }
 
