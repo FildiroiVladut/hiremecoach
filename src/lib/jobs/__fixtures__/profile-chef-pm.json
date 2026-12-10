@@ -1,0 +1,37 @@
+{
+ "_note": "Anonymised from a real profile: organisations and people removed, roles and skills kept. Levels 1–10.",
+ "seniority": "lead",
+ "languages": [{ "lang": "ro", "level": "nativ" }, { "lang": "en", "level": "C1" }, { "lang": "it", "level": "B1" }],
+ "place": { "city": "Bucuresti", "country": "RO", "relocate": false, "remote": false },
+ "dealBreakers": [],
+ "pulls": { "34": 4, "25": 2, "14": 3 },
+ "skills": [
+  { "name": "leading a kitchen team", "level": 9 },
+  { "name": "Italian cuisine", "level": 9 },
+  { "name": "paste proaspete", "level": 8 },
+  { "name": "control of food costs", "level": 8 },
+  { "name": "gestiune stocuri", "level": 8 },
+  { "name": "supplier management", "level": 7 },
+  { "name": "menu development", "level": 9 },
+  { "name": "apply HACCP", "level": 8 },
+  { "name": "fine dining", "level": 7 },
+  { "name": "Asian cuisine", "level": 7 },
+  { "name": "negotiation", "level": 5 },
+  { "name": "communication", "level": 7 },
+  { "name": "client relations", "level": 6 },
+  { "name": "project management", "level": 5 },
+  { "name": "WordPress", "level": 4 },
+  { "name": "HTML", "level": 3 }
+ ],
+ "experiences": [
+  { "title": "Private Chef", "org": "Freelance", "months": 1, "skills": ["menu development", "Italian cuisine"], "result": "Bucătar privat pentru o gospodărie de 8–12 persoane" },
+  { "title": "Executive & Head Chef", "org": "Dark kitchen (anonim)", "months": 14, "skills": ["menu development", "Asian cuisine", "control of food costs", "supplier management"], "result": "A lansat o bucătărie cu 3 branduri" },
+  { "title": "Head Chef", "org": "Restaurant (anonim)", "months": 12, "skills": ["leading a kitchen team", "gestiune stocuri", "apply HACCP"], "result": "A condus o brigadă de 15 persoane la 100+ porții pe zi" },
+  { "title": "Head Chef", "org": "Country club (anonim)", "months": 10, "skills": ["leading a kitchen team", "fine dining", "client relations"] },
+  { "title": "Head Chef", "org": "Bistro (anonim)", "months": 9, "skills": ["fine dining", "menu development", "negotiation"] },
+  { "title": "Sous Chef", "org": "Trattoria (anonim)", "months": 18, "skills": ["Italian cuisine", "paste proaspete", "leading a kitchen team"] },
+  { "title": "Chef de Partie", "org": "Restaurant (anonim)", "months": 8, "skills": ["Italian cuisine"] },
+  { "title": "IT Project Manager", "org": "Agenție web (anonim)", "months": 6, "skills": ["project management", "WordPress", "communication"] },
+  { "title": "Line Cook", "org": "Restaurant (anonim)", "months": 24, "skills": ["communication"] }
+ ]
+}

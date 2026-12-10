@@ -73,6 +73,17 @@ export function seniorityOf(level: number): Seniority {
   return "senior";
 }
 
+/**
+ * Weighted skill coverage, 0–100 (not rounded): Σ wᵢ·min(haveᵢ/needᵢ, 1) / Σ wᵢ.
+ * One formula for role fit (need = the role's level) and job match (need = 7),
+ * so the map and the jobs list agree.
+ */
+export function skillCoverage(items: readonly { weight: number; have: number; need: number }[]): number {
+  const total = items.reduce((a, i) => a + i.weight, 0);
+  if (!total) return 0;
+  return (items.reduce((a, i) => a + i.weight * Math.min(1, Math.max(0, i.have) / Math.max(1, i.need)), 0) / total) * 100;
+}
+
 export function computeFitParts(
   required: RequiredSkill[],
   skills: UserSkill[],
@@ -83,26 +94,18 @@ export function computeFitParts(
     return { coverage: 0, coveragePct: 0, motivation: 50, market: DEMAND_SCORE[demand], seniority: 50 };
   }
 
-  let weighted = 0;
-  let totalWeight = 0;
   let present = 0;
   let missingMandatory = false;
   const matched: UserSkill[] = [];
-
-  for (const req of required) {
-    const weight = req.mandatory ? 2 : 1;
-    totalWeight += weight;
+  const items = required.map((req) => {
     const have = findSkill(req.name, skills);
-    if (!have) {
-      if (req.mandatory) missingMandatory = true;
-      continue;
-    }
-    present++;
-    matched.push(have);
-    weighted += weight * Math.min(1, have.level / Math.max(1, req.minLevel));
-  }
-
-  let coverage = (weighted / totalWeight) * 100;
+    if (have) {
+      present++;
+      matched.push(have);
+    } else if (req.mandatory) missingMandatory = true;
+    return { weight: req.mandatory ? 2 : 1, have: have?.level ?? 0, need: req.minLevel };
+  });
+  let coverage = skillCoverage(items);
   // A missing mandatory skill caps coverage at 50.
   if (missingMandatory) coverage = Math.min(coverage, 50);
 

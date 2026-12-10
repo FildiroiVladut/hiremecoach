@@ -20,12 +20,21 @@ export interface Req {
   weight: number;
   kind: ReqKind;
   quote?: string;
+  /** The words the ad used for it, as written ("paste proaspete" for fresh pasta). */
+  term?: string;
+}
+
+export interface Occupation {
+  escoId: string;
+  label: string;
+  isco4: string;
+  confidence: number;
 }
 
 export interface ParsedJob {
-  occupation: { escoId: string; label: string; confidence: number } | null;
+  occupation: Occupation | null;
   /** The best three when the occupation is unsure (confidence under 0.6): the person picks one. */
-  alternatives: { escoId: string; label: string; confidence: number }[];
+  alternatives: Occupation[];
   packId: string;
   seniority: Seniority | null;
   minYears: number | null;
@@ -84,9 +93,10 @@ export function bareTitle(title: string, pack?: Pack): string {
 const SYNONYM_HEAD = new Map<string, string>();
 for (const g of SYNONYMS as string[][]) for (const t of g) if (!SYNONYM_HEAD.has(norm(t))) SYNONYM_HEAD.set(norm(t), norm(g[0]));
 
-function occupationOf(title: string, packs: readonly Pack[], esco: Esco, opts: ParseOptions) {
+/** The ESCO occupation a title names; with confidence under 0.6, `best` is only the first of the alternatives. */
+export function occupationOf(title: string, packs: readonly Pack[], esco: Esco, opts: ParseOptions = {}): { best: Occupation | null; alternatives: Occupation[] } {
   const bare = bareTitle(title);
-  const out = (o: EscoOccupation, confidence: number) => ({ escoId: o.id, label: o.labels[0], confidence: Math.round(confidence * 100) / 100 });
+  const out = (o: EscoOccupation, confidence: number): Occupation => ({ escoId: o.id, label: o.labels[0], isco4: o.isco4, confidence: Math.round(confidence * 100) / 100 });
   const learned = opts.learned?.[bare] ?? opts.learned?.[norm(title)];
   if (learned && esco.occupations.has(learned)) return { best: out(esco.occupations.get(learned)!, 1), alternatives: [] };
 
@@ -165,6 +175,12 @@ const kindIn = (section: Section, line: string): "must" | "nice" => (section ===
 
 // ---------- skills ----------
 
+/** Where a folded key sits in the raw line: folding keeps Romanian letters one character each. */
+function termIn(line: string, key: string): { term?: string } {
+  const at = fold(line).indexOf(norm(key));
+  return at >= 0 ? { term: line.slice(at, at + norm(key).length) } : {};
+}
+
 /** Short aliases ("R", "Go", "JS") are only read as written in a stack: upper case, or Go next to a comma or slash. */
 function shortHit(key: string, line: string): boolean {
   if (key === "go") return /(?:^|[,/(]\s*)Go(?=\s*(?:[,/)]|$|lang))/.test(line) || /\bGolang\b/i.test(line);
@@ -176,14 +192,14 @@ function skillsIn(lines: { line: string; section: Section }[], pack: Pack, alias
   for (const p of aliasPacks) for (const [k, v] of Object.entries(p.skillAliases)) if (!aliases.has(k)) aliases.set(k, v);
   const aliasList = [...aliases.entries()].sort((a, b) => b[0].length - a[0].length);
   const found = new Map<string, Req>();
-  const add = (label: string, kind: "must" | "nice", quote: string) => {
+  const add = (label: string, kind: "must" | "nice", quote: string, key?: string) => {
     const esc = esco.skillByLabel.get(norm(label));
     const skillId = esc ? esc.id : `alias:${norm(label)}`;
     const boost = pack.weightBoost?.[label] ?? 1;
     const weight = Math.round((kind === "must" ? 3 : 1) * boost * 10) / 10;
     const had = found.get(skillId);
     // A skill both required and "nice" is required.
-    if (!had || (had.kind === "nice" && kind === "must")) found.set(skillId, { skillId, label, weight, kind, quote: quote.slice(0, 160) });
+    if (!had || (had.kind === "nice" && kind === "must")) found.set(skillId, { skillId, label, weight, kind, quote: quote.slice(0, 160), ...termIn(quote, key ?? label) });
   };
   for (const { line, section } of lines) {
     if (section === "skip") continue;
@@ -194,7 +210,7 @@ function skillsIn(lines: { line: string; section: Section }[], pack: Pack, alias
       if (!k) continue;
       const hit = k.replace(/[^\p{L}]/gu, "").length <= 2 && !/[#+.]/.test(k) ? shortHit(key, line) : phrase(k).test(text);
       if (hit) {
-        add(label, kind, line);
+        add(label, kind, line, key);
         // A matched phrase is used up: "spring boot" doesn't also count "spring".
         text = text.replace(phrase(k), " ");
       }
