@@ -225,11 +225,11 @@ export function SourceButtons({ id, status }: { id: number; status: string }) {
   return (
     <div className="flex gap-2" role="group" aria-label="Decizia pentru sursă">
       <button type="button" aria-pressed={status === "acceptat"} disabled={pending} onClick={() => set("acceptat")}
-        className={`min-h-10 cursor-pointer rounded-[10px] border-0 px-3.5 text-[13px] ${status === "acceptat" ? "neu-in font-semibold text-accent-ink" : "neu-sm text-body"}`}>
+        className={`min-h-10 cursor-pointer rounded-none border-0 px-3.5 text-[13px] ${status === "acceptat" ? "neu-in font-semibold text-accent-ink" : "neu-sm text-body"}`}>
         {status === "acceptat" ? "✓ Acceptată" : "Acceptă"}
       </button>
       <button type="button" aria-pressed={status === "respins"} disabled={pending} onClick={() => set("respins")}
-        className={`min-h-10 cursor-pointer rounded-[10px] border-0 px-3.5 text-[13px] ${status === "respins" ? "neu-in font-semibold text-muted" : "neu-sm text-body"}`}>
+        className={`min-h-10 cursor-pointer rounded-none border-0 px-3.5 text-[13px] ${status === "respins" ? "neu-in font-semibold text-muted" : "neu-sm text-body"}`}>
         {status === "respins" ? "Respinsă" : "Respinge"}
       </button>
     </div>
@@ -298,7 +298,7 @@ export function AutoApplyToggle({ id, on, disabledReason }: { id: number; on: bo
           setValue(next);
           start(() => changeDirection({ id, autoApply: next }));
         }}
-        className={`min-h-10 cursor-pointer rounded-[10px] border-0 px-3.5 text-[13px] disabled:cursor-not-allowed disabled:opacity-60 ${value ? "neu-in font-semibold text-accent-ink" : "neu-sm text-body"}`}
+        className={`min-h-10 cursor-pointer rounded-none border-0 px-3.5 text-[13px] disabled:cursor-not-allowed disabled:opacity-60 ${value ? "neu-in font-semibold text-accent-ink" : "neu-sm text-body"}`}
       >
         {value ? "Aplicare automată" : "Doar alertă"}
       </button>

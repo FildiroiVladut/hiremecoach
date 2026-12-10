@@ -65,7 +65,7 @@ async function JobsView() {
       </section>
 
       {!sources.some((s) => s.status !== "suggested") && (
-        <p className="neu-in m-0 rounded-[18px] p-5 text-sm text-body">
+        <p className="neu-in m-0 rounded-none p-5 text-sm text-body">
           Ți-am pregătit o listă de site-uri potrivite. <Link href="/surse">Alege-le pe cele urmărite</Link> și stabilește pragurile.
         </p>
       )}
@@ -74,7 +74,7 @@ async function JobsView() {
       <JobSection id="rezumat" title="Rezumatul zilei" hint={`Scor 60–${thresholds.alert - 1}.`} rows={digest} empty="Nimic în rezumat." />
 
       {ignored.length > 0 && (
-        <details className="neu-in rounded-[18px] p-5">
+        <details className="neu-in rounded-none p-5">
           <summary className="cursor-pointer text-sm font-semibold text-body">
             {ignored.length} joburi sub 60, păstrate doar pentru statistici
           </summary>
@@ -96,7 +96,7 @@ async function JobsView() {
             eJobs, LinkedIn și celelalte nu au API public. Lipește anunțul aici și îl notăm la fel ca pe celelalte.
           </p>
         </div>
-        <div className="neu rounded-[22px] p-6">
+        <div className="neu rounded-none p-6">
           <ManualPostingForm sources={accepted.filter((s) => s.kind === "manual").map((s) => ({ id: s.id, name: s.name }))} />
         </div>
       </section>
@@ -114,7 +114,7 @@ function JobSection({ id, title, hint, rows, empty }: { id: string; title: strin
         <p className="m-0 mt-1.5 text-sm text-muted">{hint}</p>
       </div>
       {rows.length === 0 ? (
-        <p className="neu-in m-0 rounded-[18px] p-5 text-sm text-muted">{empty}</p>
+        <p className="neu-in m-0 rounded-none p-5 text-sm text-muted">{empty}</p>
       ) : (
         <div className="grid gap-5 md:grid-cols-2">
           {rows.map((r) => (
@@ -129,7 +129,7 @@ function JobSection({ id, title, hint, rows, empty }: { id: string; title: strin
 function JobCard({ row }: { row: Row }) {
   const { match, posting } = row;
   return (
-    <article className="neu flex flex-col gap-3 rounded-[22px] p-[22px]">
+    <article className="neu flex flex-col gap-3 rounded-none p-[22px]">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="m-0 text-[17px]">

@@ -1,22 +1,24 @@
 @import "tailwindcss";
 
 /*
- * "Studio": a near-black canvas, a slow grey aurora as the only colour, frosted
- * glass cards with a hairline border, pill buttons (light = primary, outline =
- * secondary) and a display face at two weights.
+ * Black canvas with a slow grey aurora and frosted glass (from "Studio"), set
+ * in a stark monochrome voice: bone text, condensed uppercase Archivo
+ * headlines, Geist Mono captions, square corners. Colour is never decorative.
  *
  * The neu* utility names are kept from the first (neumorphic) design so the
  * pages did not have to change: they now mean glass surfaces.
  */
 @theme {
   --color-surface: #000000;
-  --color-ink: #f4f4f5;
-  --color-body: #d4d4d8;
-  --color-muted: #a1a1aa;
-  --color-line: rgb(255 255 255 / 0.1);
-  --color-accent: #e4e4e7;
-  --color-accent-ink: #ffffff;
-  --color-accent-soft: rgb(255 255 255 / 0.08);
+  --color-ink: #ebe8e1;
+  --color-body: #cfcbc2;
+  --color-muted: #8a8780;
+  --color-line: rgb(235 232 225 / 0.12);
+  --color-accent: #ebe8e1;
+  --color-accent-ink: #ebe8e1;
+  --color-accent-soft: rgb(235 232 225 / 0.08);
+  --color-bone: #ebe8e1;
+  --color-seam: #0a0a0a;
   --color-warn-soft: rgb(251 191 36 / 0.12);
   --color-warn-ink: #fcd34d;
   --color-danger: #f6726f;
@@ -24,7 +26,8 @@
   --color-success: #4ade80;
 
   --font-sans: var(--font-inter), system-ui, sans-serif;
-  --font-display: var(--font-urbanist), var(--font-inter), sans-serif;
+  --font-display: var(--font-archivo), "Arial Narrow", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -50,9 +53,9 @@
   background: rgb(255 255 255 / 0.03);
   box-shadow: inset 0 0 0 1px var(--color-line);
 }
-/* Selected state of an accent control: solid light. */
+/* Selected state of an accent control: solid bone. */
 @utility neu-accent-in {
-  background: #f4f4f5;
+  background: var(--color-bone);
   color: #0a0a0a;
   box-shadow: none;
 }
@@ -63,29 +66,38 @@
     color: var(--color-ink);
     font-family: var(--font-sans);
   }
+  /* Oversized condensed headline. */
   h1,
-  h2,
+  h2 {
+    font-family: var(--font-display);
+    font-stretch: 62%;
+    font-weight: 800;
+    text-transform: uppercase;
+    line-height: 0.9;
+    letter-spacing: -0.01em;
+    color: var(--color-bone);
+  }
   h3 {
     font-family: var(--font-display);
-    font-weight: 600;
-    letter-spacing: -0.025em;
-    color: #fff;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--color-bone);
   }
   a {
     color: var(--color-ink);
-    text-decoration-color: rgb(255 255 255 / 0.35);
+    text-decoration-color: rgb(235 232 225 / 0.35);
     text-underline-offset: 3px;
   }
   a:hover {
-    color: #fff;
-    text-decoration-color: #fff;
+    color: var(--color-bone);
+    text-decoration-color: var(--color-bone);
   }
   ::selection {
-    background: rgb(228 228 231 / 0.85);
+    background: var(--color-bone);
     color: #000;
   }
   :focus-visible {
-    outline: 2px solid rgb(255 255 255 / 0.7);
+    outline: 2px solid var(--color-bone);
     outline-offset: 3px;
   }
   select option {
@@ -95,19 +107,34 @@
 }
 
 @layer components {
-  /* Small uppercase label above a heading, with the |||| mark. */
+  /* Small mono caption above a heading, with the |||| mark. */
   .eyebrow {
-    @apply m-0 inline-flex items-center gap-2.5 text-[11px] font-medium uppercase text-ink/40;
-    letter-spacing: 0.32em;
+    @apply m-0 inline-flex items-center gap-2.5 font-mono text-[11px] uppercase text-muted;
+    letter-spacing: 0.22em;
   }
   .eyebrow::before {
     content: "||||";
     letter-spacing: -1px;
     font-size: 13px;
-    color: rgb(255 255 255 / 0.55);
+    color: rgb(235 232 225 / 0.55);
+  }
+  /* Display headline at any size: Archivo condensed, uppercase. */
+  .display {
+    font-family: var(--font-display);
+    font-stretch: 62%;
+    font-weight: 800;
+    text-transform: uppercase;
+    line-height: 0.85;
+    letter-spacing: -0.01em;
+    color: var(--color-bone);
+  }
+  /* Small mono caption. */
+  .caption {
+    @apply font-mono text-[11px] uppercase text-muted;
+    letter-spacing: 0.18em;
   }
   .field {
-    @apply w-full rounded-xl border-0 px-4 py-3.5 text-ink placeholder:text-ink/40;
+    @apply w-full rounded-none border-0 px-4 py-3.5 text-ink placeholder:text-ink/40;
     font: inherit;
     font-size: 15px;
     background: rgb(255 255 255 / 0.04);
@@ -119,15 +146,15 @@
   .field:focus {
     outline: none;
     background: rgb(255 255 255 / 0.07);
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.4);
+    box-shadow: inset 0 0 0 1px var(--color-bone);
   }
   .label {
-    @apply flex flex-col gap-2 text-xs font-medium uppercase text-ink/50;
-    letter-spacing: 0.12em;
+    @apply flex flex-col gap-2 font-mono text-[11px] font-normal uppercase text-muted;
+    letter-spacing: 0.16em;
   }
   .btn {
-    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border-0 bg-transparent px-5 text-sm font-medium text-ink no-underline disabled:cursor-not-allowed disabled:opacity-50;
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-none border-0 bg-transparent px-5 font-mono text-xs uppercase tracking-[0.14em] text-ink no-underline disabled:cursor-not-allowed disabled:opacity-50;
+    box-shadow: inset 0 0 0 1px rgb(235 232 225 / 0.25);
     backdrop-filter: blur(6px);
     transition:
       transform 0.25s var(--ease-out-expo),
@@ -135,14 +162,13 @@
       box-shadow 0.25s;
   }
   .btn:hover:not(:disabled) {
-    color: #fff;
-    transform: scale(1.03);
-    background: rgb(255 255 255 / 0.08);
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.4);
+    color: var(--color-bone);
+    background: rgb(235 232 225 / 0.08);
+    box-shadow: inset 0 0 0 1px var(--color-bone);
   }
   .btn-primary {
-    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border-0 px-7 text-[15px] font-medium no-underline disabled:cursor-not-allowed disabled:opacity-50;
-    background: #f4f4f5;
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-none border-0 px-7 font-mono text-xs uppercase tracking-[0.14em] no-underline disabled:cursor-not-allowed disabled:opacity-50;
+    background: var(--color-bone);
     color: #0a0a0a;
     transition:
       transform 0.25s var(--ease-out-expo),
@@ -151,10 +177,32 @@
   .btn-primary:hover:not(:disabled) {
     color: #0a0a0a;
     background: #fff;
-    transform: scale(1.04);
+  }
+  .btn-primary .arrow,
+  .btn .arrow {
+    transition: transform 0.25s;
+  }
+  .btn-primary:hover .arrow,
+  .btn:hover .arrow {
+    transform: translateX(3px);
   }
   .chip {
-    @apply inline-block rounded-full px-2.5 py-1 text-xs font-medium;
+    @apply inline-block rounded-none px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.12em];
+  }
+  /* A chip that is also a button (answer options, history questions). */
+  button.chip {
+    @apply min-h-9 cursor-pointer border-0 bg-transparent text-ink;
+    box-shadow: inset 0 0 0 1px var(--color-line);
+    transition:
+      box-shadow 0.15s,
+      background 0.15s;
+  }
+  button.chip:hover {
+    box-shadow: inset 0 0 0 1px var(--color-bone);
+  }
+  button.chip[aria-pressed="true"] {
+    background: var(--color-bone);
+    color: #0a0a0a;
   }
 }
 
@@ -179,7 +227,7 @@
   left: -10vmax;
   top: -12vmax;
   background: #4c4c55;
-  opacity: 0.55;
+  opacity: 0.4;
   animation: drift-a 38s ease-in-out infinite alternate;
 }
 .aurora span:nth-child(2) {
@@ -188,7 +236,7 @@
   right: -14vmax;
   top: 18vh;
   background: #6b6b76;
-  opacity: 0.35;
+  opacity: 0.25;
   animation: drift-b 46s ease-in-out infinite alternate;
 }
 .aurora span:nth-child(3) {
@@ -197,7 +245,7 @@
   left: 20vw;
   bottom: -16vmax;
   background: #3a3a43;
-  opacity: 0.6;
+  opacity: 0.45;
   animation: drift-c 52s ease-in-out infinite alternate;
 }
 .aurora::after {
@@ -223,9 +271,20 @@
     transform: translate(-12vw, -20vh) rotate(15deg) scale(1.2);
   }
 }
+@keyframes segment-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .aurora span {
     animation: none;
+  }
+  .dial-slice {
+    animation: none !important;
   }
 }
 
@@ -236,11 +295,14 @@
   --color-muted: #5b5e66;
   --color-line: #d3d8e0;
   color: var(--color-ink);
-  border-radius: 20px;
 }
 .cv-sheet h1,
 .cv-sheet h2,
 .cv-sheet h3 {
+  font-family: var(--font-sans);
+  font-stretch: normal;
+  font-weight: 700;
+  line-height: 1.3;
   color: var(--color-ink);
 }
 

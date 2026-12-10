@@ -22,7 +22,7 @@ export function NavLinksFallback() {
 
 function Links({ pathname }: { pathname: string }) {
   return (
-    <nav aria-label="Principal" className="flex flex-wrap items-center gap-1.5 text-[13.5px]">
+    <nav aria-label="Principal" className="flex flex-wrap items-center gap-1 font-mono text-[11px] uppercase tracking-[0.16em]">
       {LINKS.map((l) => {
         const active = pathname.startsWith(l.href);
         return (
@@ -30,7 +30,7 @@ function Links({ pathname }: { pathname: string }) {
             key={l.href}
             href={l.href}
             aria-current={active ? "page" : undefined}
-            className={`rounded-full px-3.5 py-2 no-underline transition-colors ${active ? "bg-white/10 text-white hover:text-white" : "text-muted hover:bg-white/5 hover:text-white"}`}
+            className={`px-3 py-2 no-underline transition-colors ${active ? "bg-bone text-seam hover:text-seam" : "text-muted hover:text-ink"}`}
           >
             {l.label}
           </Link>

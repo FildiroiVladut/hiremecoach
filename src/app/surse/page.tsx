@@ -48,7 +48,7 @@ async function SourcesView() {
           {sources.map((s) => {
             const def = SOURCE_CATALOG.find((c) => c.key === s.key);
             return (
-              <li key={s.id} className={`flex flex-col gap-3 rounded-[22px] p-5 ${s.status === "respins" ? "neu-in opacity-70" : "neu"}`}>
+              <li key={s.id} className={`flex flex-col gap-3 rounded-none p-5 ${s.status === "respins" ? "neu-in opacity-70" : "neu"}`}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h3 className="m-0 text-[17px]">
@@ -66,7 +66,7 @@ async function SourcesView() {
             );
           })}
         </ul>
-        <div className="neu-in rounded-[22px] p-5">
+        <div className="neu-in rounded-none p-5">
           <h3 className="m-0 mb-3 text-base">Adaugă alt site (de exemplu pagina de cariere a unei firme)</h3>
           <AddSourceForm />
         </div>
@@ -81,13 +81,13 @@ async function SourcesView() {
           </p>
         </div>
         {followed.length === 0 ? (
-          <p className="neu-in m-0 rounded-[18px] p-5 text-sm text-body">
+          <p className="neu-in m-0 rounded-none p-5 text-sm text-body">
             Nu urmărești încă nicio direcție. <Link href="/profil">Alege-le din profil</Link>: căutarea folosește cuvintele-cheie ale direcțiilor urmărite.
           </p>
         ) : (
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
             {followed.map((d) => (
-              <li key={d.id} className="neu flex flex-wrap items-center justify-between gap-4 rounded-[18px] px-5 py-4">
+              <li key={d.id} className="neu flex flex-wrap items-center justify-between gap-4 rounded-none px-5 py-4">
                 <div>
                   <p className="m-0 font-semibold text-ink">{d.role}</p>
                   <p className="m-0 mt-0.5 text-[13px] text-muted">Cuvinte-cheie: {d.keywords.join(", ")}</p>
@@ -104,7 +104,7 @@ async function SourcesView() {
           <h2 id="thresholds" className="m-0 text-2xl">Pragurile tale</h2>
           <p className="m-0 mt-1.5 text-sm text-muted">Implicit 75 / 85 / 10. Limitele există ca aplicația să nu devină spam.</p>
         </div>
-        <div className="neu rounded-[22px] p-6">
+        <div className="neu rounded-none p-6">
           <ThresholdsForm alert={thresholds.alert} auto={thresholds.auto} dailyLimit={thresholds.dailyLimit} />
         </div>
       </section>

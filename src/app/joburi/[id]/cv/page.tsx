@@ -32,7 +32,7 @@ async function CvView({ params }: { params: Promise<{ id: string }> }) {
         <p className="m-0 text-sm text-muted">CV pentru {detail.posting.title} · {detail.posting.company}</p>
         <PrintButton />
       </div>
-      <div className="neu overflow-hidden rounded-[18px] p-2">
+      <div className="neu overflow-hidden rounded-none p-2">
         <CvSheet cv={cv} />
       </div>
     </>

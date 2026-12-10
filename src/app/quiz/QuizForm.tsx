@@ -123,8 +123,8 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
         <p className="m-0 mb-3 text-xs font-semibold uppercase tracking-[0.06em] text-muted">
           Pasul {step + 1} din {STEPS.length}
         </p>
-        <div className="neu-in mb-4 h-1.5 rounded-full" aria-hidden="true">
-          <div className="h-1.5 rounded-full bg-accent transition-[width]" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
+        <div className="neu-in mb-4 h-1.5" aria-hidden="true">
+          <div className="h-1.5 bg-accent transition-[width]" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
         </div>
         {STEPS.map((label, i) => (
           <button
@@ -132,12 +132,12 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
             type="button"
             onClick={() => goTo(i)}
             aria-current={i === step ? "step" : undefined}
-            className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-[10px] border-0 bg-transparent px-3 text-left text-sm ${
+            className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-none border-0 bg-transparent px-3 text-left text-sm ${
               i === step ? "neu-in font-semibold text-ink" : i < step ? "text-body" : "text-muted"
             }`}
           >
             <span
-              className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+              className={`flex size-6 shrink-0 items-center justify-center text-xs font-semibold ${
                 i <= step ? "neu-accent-in" : "neu-sm text-body"
               }`}
             >
@@ -159,7 +159,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
         {step === 0 && (
           <>
             <StepTitle title="Despre tine" lead="Câteva filtre de bază: unde și cum vrei să lucrezi." />
-            <section className="neu flex flex-col gap-5 rounded-2xl p-6">
+            <section className="neu flex flex-col gap-5 rounded-none p-6">
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="label">
                   Locația dorită
@@ -211,9 +211,9 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
             />
             {draft.experiences.map((e) =>
               e.id === openExp ? (
-                <section key={e.id} aria-label={e.role || "Experiență nouă"} className="neu flex flex-col gap-4 rounded-2xl p-6">
+                <section key={e.id} aria-label={e.role || "Experiență nouă"} className="neu flex flex-col gap-4 rounded-none p-6">
                   {e.fromCv && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-accent-soft px-4 py-2 text-sm text-ink">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-none bg-accent-soft px-4 py-2 text-sm text-ink">
                       <span>Completat din CV. Verifică câmpurile și alege cât ți-a plăcut.</span>
                       <button type="button" className="min-h-11 cursor-pointer border-0 bg-transparent px-2 text-sm font-semibold text-accent" onClick={() => setExp(e.id, {})}>
                         E corect
@@ -276,11 +276,11 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
                   </div>
                 </section>
               ) : (
-                <section key={e.id} className="neu flex flex-wrap items-center justify-between gap-3 rounded-2xl px-6 py-4">
+                <section key={e.id} className="neu flex flex-wrap items-center justify-between gap-3 rounded-none px-6 py-4">
                   <div>
                     <p className="m-0 font-semibold">
                       {KIND_LABELS[e.kind]} · {e.role || "Fără titlu"}
-                      {e.fromCv && <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">din CV · de verificat</span>}
+                      {e.fromCv && <span className="ml-2 bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">din CV · de verificat</span>}
                     </p>
                     <p className="m-0 mt-1 text-[13px] text-muted">
                       {e.startYear || "?"}
@@ -302,7 +302,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
         {step === 2 && (
           <>
             <StepTitle title="Skillurile tale" lead="Trece ce știi și cât îți dai singur. Aplicația adaugă și skillurile pe care le deduce din experiențe." />
-            <section className="neu flex flex-col gap-4 rounded-2xl p-6">
+            <section className="neu flex flex-col gap-4 rounded-none p-6">
               {draft.skills.length === 0 && <p className="m-0 text-sm text-muted">Încă niciun skill. Poți sări peste pas: le deducem din experiențe.</p>}
               {draft.skills.map((s, i) => (
                 <div key={i} className="flex flex-wrap items-end gap-3 border-b border-line pb-4 last:border-0 last:pb-0">
@@ -332,7 +332,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
         {step === 3 && (
           <>
             <StepTitle title="Ce vrei de acum încolo" lead="Obiectivele ordonează direcțiile, iar limitele le elimină pe cele care nu-ți convin." />
-            <section className="neu flex flex-col gap-4 rounded-2xl p-6">
+            <section className="neu flex flex-col gap-4 rounded-none p-6">
               <GoalField draft={draft} set={set} k="mainGoal" label="Obiectivul principal" placeholder="ex. un rol care combină vânzările cu partea tehnică" />
               <GoalField draft={draft} set={set} k="interests" label="Roluri sau domenii care te atrag (chiar fără experiență)" placeholder="ex. Sales Engineer, product, UX" />
               <div className="grid gap-4 sm:grid-cols-2">
@@ -355,7 +355,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
         {step === 4 && (
           <>
             <StepTitle title="CV și trimitere" lead="Opțional. Dacă ai un CV, îl comparăm cu răspunsurile tale: vezi ce subevaluează sau ce exagerează." />
-            <section className="neu flex flex-col gap-4 rounded-2xl p-6">
+            <section className="neu flex flex-col gap-4 rounded-none p-6">
               <div className="flex flex-wrap items-center gap-3">
                 <label className="btn cursor-pointer">
                   Încarcă PDF
@@ -377,7 +377,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
                 <textarea className="field" rows={6} value={draft.cv.text} onChange={(e) => set("cv", { ...draft.cv, text: e.target.value })} />
               </label>
             </section>
-            <section className="neu-in flex flex-col gap-2 rounded-2xl p-5 text-sm text-body">
+            <section className="neu-in flex flex-col gap-2 rounded-none p-5 text-sm text-body">
               <p className="m-0 font-semibold text-ink">Gata de analiză</p>
               <p className="m-0">
                 {draft.experiences.length} experiențe · {draft.skills.filter((s) => s.name.trim()).length} skilluri declarate ·{" "}
@@ -388,7 +388,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
         )}
 
         {error && (
-          <p role="alert" className="m-0 rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">
+          <p role="alert" className="m-0 rounded-none bg-danger-soft px-4 py-3 text-sm text-danger">
             {error}
           </p>
         )}
@@ -411,7 +411,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
 
       {pending && (
         <div role="status" className="fixed inset-0 z-10 flex items-center justify-center bg-black/70 p-6 backdrop-blur-md">
-          <div className="neu flex max-w-sm flex-col items-center gap-4 rounded-[22px] p-8 text-center">
+          <div className="neu flex max-w-sm flex-col items-center gap-4 rounded-none p-8 text-center">
             <span className="size-10 animate-spin rounded-full border-4 border-accent-soft border-t-accent" aria-hidden="true" />
             <p className="m-0 font-display text-lg font-semibold">Analizăm profilul</p>
             <p className="m-0 text-sm text-body">Notăm skillurile pe dovezi și căutăm direcțiile potrivite. Poate dura până la un minut.</p>

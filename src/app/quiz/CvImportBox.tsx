@@ -54,7 +54,7 @@ export function CvImportBox({ draft, onApply }: { draft: Draft; onApply: (next: 
   const asks = hasExperiences(draft);
 
   return (
-    <section aria-label="Completează din CV" className="neu-in flex flex-col gap-3 rounded-2xl p-5">
+    <section aria-label="Completează din CV" className="neu-in flex flex-col gap-3 rounded-none p-5">
       {!data ? (
         <>
           <div>
@@ -112,7 +112,7 @@ export function CvImportBox({ draft, onApply }: { draft: Draft; onApply: (next: 
           )}
           {data.skills.length > 0 && <p className="m-0 text-sm text-body">Skilluri: {data.skills.map((s) => s.name).join(", ")}</p>}
           {data.notes.map((n) => (
-            <p key={n} className="m-0 rounded-xl bg-warn-soft px-4 py-2 text-sm text-ink">
+            <p key={n} className="m-0 rounded-none bg-warn-soft px-4 py-2 text-sm text-ink">
               {n}
             </p>
           ))}
@@ -142,7 +142,7 @@ export function CvImportBox({ draft, onApply }: { draft: Draft; onApply: (next: 
         </>
       )}
       {error && (
-        <p role="alert" className="m-0 rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">
+        <p role="alert" className="m-0 rounded-none bg-danger-soft px-4 py-3 text-sm text-danger">
           {error}
         </p>
       )}

@@ -26,7 +26,7 @@ export function DirectionCard({ direction }: { direction: Direction }) {
     });
 
   return (
-    <article className={`flex flex-col gap-3 rounded-[22px] p-[22px] ${d.confirmed ? "neu-in" : "neu"}`}>
+    <article className={`flex flex-col gap-3 rounded-none p-[22px] ${d.confirmed ? "neu-in" : "neu"}`}>
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="m-0 text-[17px]">{d.role}</h3>
@@ -57,7 +57,7 @@ export function DirectionCard({ direction }: { direction: Direction }) {
         aria-pressed={d.confirmed}
         disabled={pending}
         onClick={() => update({ confirmed: !d.confirmed })}
-        className={`min-h-11 cursor-pointer rounded-[10px] border-0 px-4 text-sm ${
+        className={`min-h-11 cursor-pointer rounded-none border-0 px-4 text-sm ${
           d.confirmed ? "neu-in font-semibold text-accent-ink" : "neu-sm text-body"
         }`}
       >
