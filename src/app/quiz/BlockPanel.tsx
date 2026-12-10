@@ -5,7 +5,7 @@ import { laneName } from "@/lib/cv/lanes";
 import type { Field } from "@/lib/cv/rules";
 import type { Source, SourceEntry } from "@/lib/cv/entry";
 import { AskCards, FollowUp, OverlapCard } from "./AskCards";
-import { KIND_LABELS } from "./ExperienceCard";
+import { KIND_LABELS } from "./ExperienceRow";
 import type { DraftExperience, EditedField } from "./draft";
 import { isTextSource, periodLabel } from "./master";
 

@@ -4,12 +4,12 @@ import { useEffect, useState, useTransition } from "react";
 import { submitQuiz } from "@/app/actions";
 import { repeatedError } from "@/lib/quiz/repeated";
 import { tidySkills } from "./skills";
-import { Pills, Rating } from "@/components/controls";
+import { Rating } from "@/components/controls";
 import { AboutStep } from "./AboutStep";
 import { ProfileStep } from "./ProfileStep";
 import { adoptSaved, answerAsk, confirmBlock, editedBy, markParallel, newBlock, overlapsFor, resolveConflict } from "./master";
 import { AskCards, FollowUp, OverlapCard } from "./AskCards";
-import { ExperienceRow, HistoryIssues, type FocusField } from "./ExperienceCard";
+import { ExperienceRow, HistoryIssues } from "./ExperienceRow";
 import { SpecSheet } from "./SpecSheet";
 import { Deck } from "./Deck";
 import { langOf } from "@/lib/cv/activities";
@@ -37,7 +37,6 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
   const [draft, setDraft] = useState<Draft>(() => initial ?? emptyDraft());
   const [step, setStep] = useState(0);
   const [openExp, setOpenExp] = useState(() => (initial ?? emptyDraft()).experiences[0]?.id ?? "");
-  const [, setFocus] = useState<FocusField>(null);
   const [openDone, setOpenDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -224,9 +223,10 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
               experiences={draft.experiences}
               onDismiss={dismissIssue}
               onFocus={(id, field) => {
+                // Open the block's Spec sheet at the tile the question is about.
                 setOpenExp(id);
-                setFocus(null);
-                requestAnimationFrame(() => setFocus(field));
+                const tile = field === "period" ? "Când" : "Ce ai făcut";
+                requestAnimationFrame(() => document.querySelector(`section[aria-label="${tile}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
               }}
             />
             {current ? (
