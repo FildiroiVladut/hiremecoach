@@ -7,6 +7,7 @@ import type { Draft, DraftExperience } from "./draft";
 import { ActivityChips, durationLabel, firstYear, gains, KINDS, LIKED, LikedBars, periodLabel, Quote, quoteOf, RangeTrack } from "./editor";
 import { OverlapCard } from "./AskCards";
 import { markParallel, overlapsFor } from "./master";
+import { LockIn } from "./LockIn";
 
 /**
  * The Deck: a new experience, one question per card. Enter or an answer moves
@@ -26,6 +27,7 @@ const NAMES: Record<Step, string> = { role: "Rolul", type: "Tipul", company: "Fi
 
 export function Deck({
   draft,
+  before,
   id,
   kicker,
   lang,
@@ -37,6 +39,8 @@ export function Deck({
   now = new Date(),
 }: {
   draft: Draft;
+  /** The draft before this experience was added: the lock-in counts up from it. */
+  before?: Draft;
   id: string;
   /** "din ce ai scris", "de mână", "umpli un gol" */
   kicker: string;
@@ -44,21 +48,23 @@ export function Deck({
   /** The type was read with ≥ 0.8 confidence: its card is skipped and shown done. */
   skipType?: boolean;
   onChange: (next: Draft) => void;
-  /** Lock it in: confirm the block. */
+  /** Lock it in: confirm the block. The Deck then shows the lock-in screen. */
   onLock: () => void;
+  /** Close: from a card, or "Înapoi la linie" after locking. */
   onCancel: () => void;
   /** "+ Încă o experiență" on the lock-in screen. */
   onAnother?: () => void;
   now?: Date;
 }) {
   const exp = draft.experiences.find((e) => e.id === id);
-  const [opened] = useState(() => ({ strength: draft, hadRole: !!exp?.role.trim() }));
+  const [opened] = useState(() => ({ strength: before ?? draft, hadRole: !!exp?.role.trim() }));
   const steps: Step[] = [...(opened.hadRole ? [] : (["role"] as Step[])), ...(skipType ? [] : (["type"] as Step[])), "company", "when", "what", "liked"];
   const [at, setAt] = useState(0);
   const [skipped, setSkipped] = useState<Set<Step>>(new Set());
   const [changing, setChanging] = useState(false);
   const [locked, setLocked] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const step = steps[at];
 
   const patch = (p: Partial<DraftExperience>) => {
@@ -101,7 +107,9 @@ export function Deck({
   });
 
   useEffect(() => {
+    // Focus moves into the Deck: keys typed into the page behind must not count.
     if (step === "role" || changing || (step === "company" && !exp?.organization)) input.current?.focus();
+    else box.current?.focus();
   }, [step, changing, exp?.organization]);
 
   if (!exp) return null;
@@ -124,10 +132,10 @@ export function Deck({
   const big = "display m-0 text-[clamp(3rem,8vw,7rem)] leading-[0.9]";
   const inputBig = "display w-full border-0 border-b-2 border-bone bg-transparent p-0 pb-2 text-[clamp(2.5rem,6vw,5.5rem)] leading-none text-bone outline-none placeholder:text-[#4a4844]";
 
-  if (locked) return null;
+  if (locked) return <LockIn draft={draft} before={opened.strength} id={id} onAnother={onAnother} onBack={onCancel} now={now} />;
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Experiență nouă" className="fixed inset-0 z-40 overflow-y-auto bg-[#0a0a0a]/97 px-6 py-8 backdrop-blur-sm md:px-12">
+    <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Experiență nouă" className="outline-none fixed inset-0 z-40 overflow-y-auto bg-[#0a0a0a]/97 px-6 py-8 backdrop-blur-sm md:px-12">
       <div className="mx-auto flex max-w-[80rem] flex-col gap-8">
         <header className="flex flex-wrap items-end justify-between gap-6">
           <div className="min-w-0">

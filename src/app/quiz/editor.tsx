@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { activityHits, suggestActivities, summaryFrom } from "@/lib/cv/activities";
 import type { Lang } from "@/lib/cv/freetext";
 import { laneName } from "@/lib/cv/lanes";
@@ -288,7 +288,7 @@ export function MiniTimeline({ draft, focus, label, from, now = new Date(), drop
                     className={`absolute inset-y-1 overflow-hidden border-r-[3px] border-[#121211] px-1.5 ${on ? `z-10 bg-bone text-[#0a0a0a] ${drop ? "lock-drop" : ""}` : "bg-[#2b2a27] text-bone/70"}`}
                     style={{ left: `${pct(a)}%`, width: `${Math.max(pct(b + 1) - pct(a), 0.8)}%` }}
                   >
-                    {on && <span className="display block truncate pt-1 text-[12px]">{label ?? e.organization ?? e.role}</span>}
+                    {on && <span className="display block truncate pt-1 text-[12px] !text-[#0a0a0a]">{label ?? e.organization ?? e.role}</span>}
                   </div>
                 );
               })}
@@ -343,3 +343,28 @@ export function sharperTitles(exp: DraftExperience): string[] {
 }
 
 export { periodLabel };
+
+/**
+ * A number that counts up to its value over 0.6 s (at once when motion is
+ * reduced). Given `start`, it counts from there on mount: "74 → 82".
+ */
+export function useCountUp(value: number, start?: number) {
+  const [shown, setShown] = useState(start ?? value);
+  const from = useRef(start ?? value);
+  useEffect(() => {
+    if (from.current === value) return;
+    const a = from.current;
+    from.current = value;
+    const instant = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = (t: number) => {
+      const k = instant ? 1 : Math.min(1, (t - t0) / 600);
+      setShown(a + (value - a) * (1 - (1 - k) ** 3));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return shown;
+}

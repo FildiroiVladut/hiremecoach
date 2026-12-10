@@ -75,6 +75,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
 
   // A block being added in the Deck, from "+ Adaugă experiență".
   const [deck, setDeck] = useState<string | null>(null);
+  const [deckBefore, setDeckBefore] = useState<Draft>(draft);
 
   function addExperience(preset: Partial<DraftExperience> = {}, base: Draft = draft) {
     const n = Math.max(0, ...base.experiences.map((e) => Number(e.id.slice(1)) || 0)) + 1;
@@ -326,6 +327,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
               className="btn self-start"
               onClick={() => {
                 const [next, id] = newBlock(draft);
+                setDeckBefore(draft);
                 setDraft(next);
                 setDeck(id);
               }}
@@ -338,11 +340,15 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
                 draft={draft}
                 id={deck}
                 kicker="de mână"
+                before={deckBefore}
                 lang={lang}
                 onChange={setDraft}
-                onLock={() => {
-                  setDraft(confirmBlock(draft, deck));
-                  setDeck(null);
+                onLock={() => setDraft(confirmBlock(draft, deck))}
+                onAnother={() => {
+                  const [next, id] = newBlock(draft);
+                  setDeckBefore(draft);
+                  setDraft(next);
+                  setDeck(id);
                 }}
                 onCancel={() => {
                   const e = draft.experiences.find((x) => x.id === deck);

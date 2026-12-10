@@ -7,6 +7,7 @@ import type { Source } from "@/lib/cv/entry";
 import { laneName, laneOrder, OTHER_LANE, STUDY_LANE } from "@/lib/cv/lanes";
 import { BlockPanel } from "./BlockPanel";
 import { SpecSheet } from "./SpecSheet";
+import { useCountUp } from "./editor";
 import { Deck } from "./Deck";
 import { langOf } from "@/lib/cv/activities";
 import { TimelineTall, TimelineWide } from "./Timeline";
@@ -69,28 +70,6 @@ const shortFile = (name: string) => {
   return base.length > 22 ? `${base.slice(0, 21)}…` : base;
 };
 
-/** A number that counts up to its value over 0.6 s (at once when motion is reduced). */
-function useCountUp(value: number) {
-  const [shown, setShown] = useState(value);
-  const from = useRef(value);
-  useEffect(() => {
-    if (from.current === value) return;
-    const start = from.current;
-    from.current = value;
-    const instant = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const t0 = performance.now();
-    let raf = 0;
-    const tick = (t: number) => {
-      const k = instant ? 1 : Math.min(1, (t - t0) / 600);
-      setShown(start + (value - start) * (1 - (1 - k) ** 3));
-      if (k < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [value]);
-  return shown;
-}
-
 function StatTile({ value, label, decimals = 0, first }: { value: number; label: string; decimals?: number; first?: boolean }) {
   const shown = useCountUp(value);
   const [initial] = useState(value);
@@ -128,7 +107,7 @@ export function ProfileStep({
   const now = useMemo(() => new Date(), []);
   const [selected, setSelected] = useState<string | null>(null);
   // A new block being added one question at a time.
-  const [deck, setDeck] = useState<{ id: string; kicker: string; skipType: boolean } | null>(null);
+  const [deck, setDeck] = useState<{ id: string; kicker: string; skipType: boolean; before: Draft } | null>(null);
   const [editing, setEditing] = useState(false);
   const [reading, setReading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -265,7 +244,7 @@ export function ProfileStep({
     const fresh = next.experiences.find((e) => e.id === added.fresh[0]);
     if (fresh) {
       const read = items.find((it) => fresh.mergedFrom?.includes(it.id)) ?? items[0];
-      setDeck({ id: fresh.id, kicker: "din ce ai scris", skipType: read.kindSure >= 0.8 });
+      setDeck({ id: fresh.id, kicker: "din ce ai scris", skipType: read.kindSure >= 0.8, before: draft });
       return;
     }
     // A sentence that adds to a block already there opens its panel.
@@ -282,18 +261,19 @@ export function ProfileStep({
   function onGap(g: Gap) {
     const [next, id] = newBlock(draft, gapPeriod(g));
     onChange(next);
-    setDeck({ id, kicker: `umpli golul ${monthLabel(g.from)} – ${monthLabel(g.to)}`, skipType: false });
+    setDeck({ id, kicker: `umpli golul ${monthLabel(g.from)} – ${monthLabel(g.to)}`, skipType: false, before: draft });
   }
 
   function addByHand() {
     const [next, id] = newBlock(draft);
     onChange(next);
-    setDeck({ id, kicker: "de mână", skipType: false });
+    setDeck({ id, kicker: "de mână", skipType: false, before: draft });
   }
 
   const closeDeck = () => {
     const e = deck && draft.experiences.find((x) => x.id === deck.id);
     if (e && isBlank(e)) onChange({ ...draft, experiences: draft.experiences.filter((x) => x.id !== e.id) });
+    else if (e) setSelected(e.id);
     setDeck(null);
   };
 
@@ -612,13 +592,11 @@ export function ProfileStep({
           id={deck.id}
           kicker={deck.kicker}
           skipType={deck.skipType}
+          before={deck.before}
           lang={langOf(draft.cv.text || command)}
           onChange={onChange}
-          onLock={() => {
-            onChange(confirmBlock(draft, deck.id));
-            setSelected(deck.id);
-            setDeck(null);
-          }}
+          onLock={() => onChange(confirmBlock(draft, deck.id))}
+          onAnother={addByHand}
           onCancel={closeDeck}
           now={now}
         />

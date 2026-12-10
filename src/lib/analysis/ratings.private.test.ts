@@ -12,7 +12,9 @@ import { tidySkills } from "@/app/quiz/skills";
 import { suggestActivities } from "@/lib/cv/activities";
 import { cardScore, gapMonths, profileStrength } from "@/app/quiz/strength";
 import { gains, quoteOf } from "@/app/quiz/editor";
-import { addSource } from "@/app/quiz/master";
+import { addSource, confirmBlock } from "@/app/quiz/master";
+import { opensLane } from "@/app/quiz/LockIn";
+import { laneName } from "@/lib/cv/lanes";
 import { readFreeText } from "@/lib/cv/freetext";
 import { checkSkills, FRAGMENTS } from "../../../test/skills-check";
 
@@ -195,5 +197,18 @@ describe.skipIf(!NEW || !existsSync(NEW) || !existsSync(OLD))("skill levels on b
     expect(e).toMatchObject({ kind: "job", organization: "Soare Energy" });
     const q = quoteOf(added.draft, e)!;
     expect(q.text.slice(q.at, q.at + q.len)).toBe("Soare energy");
+  });
+  it("task 14: a CRM block with Liked = 4 lands in a new Sales · CRM lane and the strength goes up", async () => {
+    const { merged: d } = await drafts();
+    expect(d.experiences.some((e) => e.lane === "sales")).toBe(false);
+    const items = readFreeText("CRM Analyst la Soare Energy, 2023 - 2024", { source: "txt1", lang: "ro", now: NOW });
+    const added = addSource(d, { id: "txt1", kind: "text", label: "CRM", addedAt: 0, entries: items }, NOW);
+    const id = added.fresh[0];
+    const liked = { ...added.draft, experiences: added.draft.experiences.map((e) => (e.id === id ? { ...e, enjoyment: 4 } : e)) };
+    const locked = confirmBlock(liked, id);
+    const lane = opensLane(added.draft, locked, id);
+    expect(lane && laneName(lane)).toBe("Vânzări · CRM");
+    // The lock-in counts from the draft before the sentence.
+    expect(profileStrength(locked, NOW).percent).toBeGreaterThan(profileStrength(d, NOW).percent);
   });
 });
