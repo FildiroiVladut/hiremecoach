@@ -1,6 +1,7 @@
 import type { ExperienceKind, QuizAnswers } from "@/lib/quiz/schema";
-import type { CvImport, Field } from "@/lib/cv/rules";
-import { NO_SALARY, parseLanguages, type About } from "@/lib/quiz/about";
+import type { Field } from "@/lib/cv/rules";
+import type { Source } from "@/lib/cv/entry";
+import { NO_SALARY, type About } from "@/lib/quiz/about";
 import { DOMAINS, type DomainId } from "@/lib/quiz/domains";
 
 /**
@@ -23,6 +24,44 @@ export interface DraftExperience {
   fromCv?: boolean;
   /** How sure the CV reading was, per field; a field leaves this once the person edits it. */
   check?: ExperienceCheck;
+  // ---- the timeline (Profil complet) ----
+  /** Months (1–12) when known; a year-only period has none. */
+  startMonth?: number | null;
+  endMonth?: number | null;
+  location?: string;
+  /** What kind of firm, when its name isn't known yet: "fotovoltaice". */
+  sector?: string;
+  /** The domain lane on the timeline; laneLocked when the person moved it. */
+  lane?: string;
+  laneLocked?: boolean;
+  /** Source ids, and the source entries this block was built from (several when merged). */
+  sources?: string[];
+  mergedFrom?: string[];
+  /** new: from a sentence, not looked at yet · check: something to confirm · confirmed. */
+  state?: "new" | "check" | "confirmed";
+  recognitions?: string[];
+  /** Fields the person set: they win over every source. */
+  edited?: EditedField[];
+  /** The source each field came from. */
+  from?: Partial<Record<EditedField, string>>;
+  /** Yes/no questions: a period read from clues, a stage, the same job as another block. */
+  asks?: Ask[];
+  /** Questions already answered, so a rebuild doesn't ask again. */
+  answered?: string[];
+}
+
+export type EditedField = "kind" | "role" | "organization" | "location" | "period" | "description";
+
+export interface Ask {
+  id: string;
+  type: "period" | "kind" | "same";
+  question: string;
+  /** The words in the CV the question comes from. */
+  why?: string;
+  yes?: Partial<DraftExperience>;
+  no?: Partial<DraftExperience>;
+  /** For "same": the other block. */
+  other?: string;
 }
 
 export interface ExperienceCheck {
@@ -46,6 +85,10 @@ export interface DraftSkill {
 
 export interface Draft {
   domains: string[];
+  /** Everything loaded on the timeline: CVs, LinkedIn exports, sentences. */
+  sources: Source[];
+  /** Gaps the person said were nothing to add ("from|to" in months). */
+  dismissedGaps: string[];
   about: About;
   experiences: DraftExperience[];
   skills: DraftSkill[];
@@ -63,7 +106,7 @@ export const STORAGE_KEY = "hiremecoach.quiz.v1";
 export const STEPS = [
   { key: "domenii", label: "Domenii" },
   { key: "despre", label: "Despre tine" },
-  { key: "cv", label: "CV" },
+  { key: "profil", label: "Profil complet" },
   { key: "experiente", label: "Experiențe" },
   { key: "skilluri", label: "Skilluri" },
   { key: "obiective", label: "Obiective" },
@@ -85,6 +128,8 @@ export const emptyExperience = (id: string): DraftExperience => ({
 
 export const emptyDraft = (): Draft => ({
   domains: [],
+  sources: [],
+  dismissedGaps: [],
   about: {
     locations: [],
     relocate: false,
@@ -114,6 +159,8 @@ export const emptyDraft = (): Draft => ({
 /** Example profile (the one from the mockup), so a visitor can try the app in one click. */
 export const exampleDraft = (): Draft => ({
   domains: ["sales", "software", "design"],
+  sources: [],
+  dismissedGaps: [],
   about: {
     locations: [
       { name: "Chișinău", countryCode: "MD", lat: 47.005, lng: 28.858, type: "city" },
@@ -197,6 +244,7 @@ export function stepError(step: StepKey, d: Draft): string | null {
   const now = new Date().getFullYear();
   if (step === "domenii" && d.domains.length === 0) return "Alege cel puțin un domeniu pe roată.";
   if (step === "despre" && d.about.locations.length === 0) return "Alege din listă cel puțin un loc unde vrei să lucrezi.";
+  if (step === "profil" && d.experiences.length === 0) return "Pune cel puțin o experiență pe linie: încarcă un CV sau scrie una în linia de comandă.";
   if (step === "experiente") {
     if (d.experiences.length === 0) return "Adaugă cel puțin o experiență.";
     for (const [i, e] of d.experiences.entries()) {
@@ -225,10 +273,14 @@ export function toAnswers(d: Draft): QuizAnswers {
       id: e.id,
       kind: e.kind,
       role: e.role.trim(),
-      organization: e.organization.trim(),
+      // The place goes with the name, as CVs write it ("Grano, Bucharest").
+      organization: [e.organization.trim(), e.location?.trim() && !e.organization.includes(e.location.trim()) ? e.location.trim() : ""].filter(Boolean).join(", "),
       startYear: Number(e.startYear),
       endYear: e.ongoing ? null : Number(e.endYear),
-      description: e.description.trim(),
+      startMonth: e.startMonth ?? null,
+      endMonth: e.ongoing ? null : (e.endMonth ?? null),
+      // The guides and awards a kitchen carries are evidence too: they go to the analysis with the description.
+      description: [e.description.trim(), e.recognitions?.length ? `Recunoașteri: ${e.recognitions.join(", ")}.` : ""].filter(Boolean).join(" "),
       result: e.result.trim(),
       enjoyment: e.enjoyment,
     })),
@@ -241,49 +293,6 @@ export function toAnswers(d: Draft): QuizAnswers {
 }
 
 const isBlank = (e: DraftExperience) => !e.role.trim() && !e.description.trim() && !e.organization.trim();
-
-/**
- * Puts what was read from a CV into the draft. "replace" swaps the experiences,
- * "add" keeps the ones already written. Skills are only ever added, the
- * languages only fill an empty field: nothing the person typed is lost.
- */
-export function applyCvImport(
-  d: Draft,
-  data: CvImport,
-  mode: "replace" | "add",
-  pdf: { name: string; base64: string } | null,
-): Draft {
-  const kept = mode === "add" ? d.experiences.filter((e) => !isBlank(e)) : [];
-  let n = Math.max(0, ...d.experiences.map((e) => Number(e.id.slice(1)) || 0));
-  const imported: DraftExperience[] = data.experiences.map(({ check, ...e }) => ({
-    ...emptyExperience(`e${++n}`),
-    ...e,
-    fromCv: true,
-    check,
-  }));
-  const idOf = (i: number) => imported[i]?.id;
-  const cvIssues: DraftIssue[] = data.issues.flatMap((issue): DraftIssue[] => {
-    if (issue.type === "gap") return [issue];
-    if (issue.type === "overlap") return idOf(issue.a) && idOf(issue.b) ? [{ type: "overlap", a: idOf(issue.a)!, b: idOf(issue.b)! }] : [];
-    return idOf(issue.entry) ? [{ type: "no-summary", id: idOf(issue.entry)! }] : [];
-  });
-  const have = new Set(d.skills.map((s) => s.name.trim().toLowerCase()));
-  const newSkills = data.skills
-    .filter((s) => !have.has(s.name.trim().toLowerCase()))
-    .map((s) => ({ name: s.name, years: s.years, selfRating: 3 }));
-  return {
-    ...d,
-    // Languages from the CV only fill an empty list: what the person picked stays.
-    about: { ...d.about, languages: d.about.languages.length ? d.about.languages : parseLanguages(data.languages) },
-    experiences: imported.length ? [...kept, ...imported] : d.experiences,
-    skills: [...d.skills, ...newSkills],
-    cv: pdf
-      ? { ...d.cv, pdfName: pdf.name, pdfBase64: pdf.base64 }
-      : { ...d.cv, text: d.cv.text.trim() || data.text },
-    cvIssues: imported.length ? (mode === "add" ? [...d.cvIssues, ...cvIssues] : cvIssues) : d.cvIssues,
-    cvSource: data.source,
-  };
-}
 
 /** True when the draft already has filled-in experiences, so importing should ask before replacing them. */
 export const hasExperiences = (d: Draft) => d.experiences.some((e) => !isBlank(e));

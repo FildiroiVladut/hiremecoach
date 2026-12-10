@@ -129,6 +129,26 @@ export function findSinglePoint(line: string, now = new Date()): PeriodHit | nul
   };
 }
 
+const ANY_POINT = new RegExp(`(${POINT})`, "u");
+
+/** The first date anywhere in a sentence ("în 2023", "in martie 2021"), as a one-point period. */
+export function findAnyPoint(line: string, now = new Date()): PeriodHit | null {
+  const folded = fold(line);
+  const m = folded.match(ANY_POINT);
+  if (!m || m.index === undefined) return null;
+  const p = readPoint(m[1]);
+  if (!p || p.y < 1970 || ym(p, false) > nowYm(now)) return null;
+  return {
+    text: line.slice(m.index, m.index + m[0].length),
+    index: m.index,
+    start: ym(p, false),
+    end: ym(p, true),
+    ongoing: false,
+    yearOnly: p.m === null,
+    confidence: p.m === null ? 0.7 : 0.9,
+  };
+}
+
 /** Months from a to b ("YYYY-MM"). */
 export const monthsBetween = (a: string, b: string) => {
   const [ay, am] = a.split("-").map(Number);

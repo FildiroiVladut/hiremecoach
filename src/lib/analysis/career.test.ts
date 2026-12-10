@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { applyCvImport, emptyDraft, toAnswers } from "@/app/quiz/draft";
+import { emptyDraft, toAnswers } from "@/app/quiz/draft";
+import { applyCvImport } from "@/app/quiz/master";
 import { parseCvText, parseDocument, toCvImport, type ParsedCv } from "@/lib/cv/rules";
 import { readPdf } from "@/lib/cv/rules/reader";
 import { QuizAnswersSchema } from "@/lib/quiz/schema";

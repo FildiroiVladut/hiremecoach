@@ -234,20 +234,19 @@ export function ExperienceRow({ exp, onOpen }: { exp: DraftExperience; onOpen: (
 export function HistoryIssues({
   issues,
   experiences,
-  onAddGap,
   onFocus,
   onDismiss,
 }: {
   issues: DraftIssue[];
   experiences: DraftExperience[];
-  onAddGap: (from: string, to: string) => void;
   onFocus: (id: string, field: FocusField) => void;
   onDismiss: (issue: DraftIssue) => void;
 }) {
   const byId = new Map(experiences.map((e) => [e.id, e]));
   const name = (id: string) => byId.get(id)?.role || byId.get(id)?.organization || "experiența fără titlu";
+  // Gaps show on the timeline (step "Profil complet").
   const open = issues.filter((i) =>
-    i.type === "gap" ? true : i.type === "overlap" ? byId.has(i.a) && byId.has(i.b) : byId.has(i.id) && !byId.get(i.id)!.description.trim(),
+    i.type === "gap" ? false : i.type === "overlap" ? byId.has(i.a) && byId.has(i.b) : byId.has(i.id) && !byId.get(i.id)!.description.trim(),
   );
   if (!open.length) return null;
   return (
@@ -255,21 +254,6 @@ export function HistoryIssues({
       <p className="caption m-0">Întrebări despre istoric</p>
       {open.map((issue) => (
         <div key={JSON.stringify(issue)} className="neu-in flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-ink">
-          {issue.type === "gap" && (
-            <>
-              <span>
-                Ce ai făcut între {ymLabel(issue.from)} și {ymLabel(issue.to)}?
-              </span>
-              <span className="flex flex-wrap gap-2">
-                <button type="button" className="chip" onClick={() => onAddGap(issue.from, issue.to)}>
-                  Adaug experiența
-                </button>
-                <button type="button" className="chip" onClick={() => onDismiss(issue)}>
-                  Nimic de adăugat
-                </button>
-              </span>
-            </>
-          )}
           {issue.type === "overlap" && (
             <>
               <span>

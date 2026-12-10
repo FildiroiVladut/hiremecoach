@@ -1,0 +1,109 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { readFreeText } from "@/lib/cv/freetext";
+import { parseCvText, toCvImport } from "@/lib/cv/rules";
+import { emptyDraft, toAnswers, type Draft } from "./draft";
+import { addCv, addSource, answerAsk, confirmBlock, gapsOf, moveToLane, packRows, removeSource, sourceId, statsOf, undoMerge } from "./master";
+
+const NOW = new Date(2026, 11, 10);
+const cvText = readFileSync(join(process.cwd(), "test/fixtures/cv/two-careers-anon.txt"), "utf8");
+const cvData = toCvImport(parseCvText(cvText, {}, NOW), NOW);
+const withCv = (d: Draft = { ...emptyDraft(), experiences: [] }) => addCv(d, cvData, { label: "CV · Chef", now: NOW });
+const say = (d: Draft, text: string) => {
+  const id = sourceId(d, "txt");
+  return addSource(d, { id, kind: "text", label: "Text", addedAt: 0, entries: readFreeText(text, { source: id, lang: "en", now: NOW }) }, NOW);
+};
+const lanes = (d: Draft) => {
+  const out: Record<string, number> = {};
+  for (const e of d.experiences) out[e.lane!] = (out[e.lane!] ?? 0) + 1;
+  return out;
+};
+const find = (d: Draft, org: string) => d.experiences.find((e) => e.organization.startsWith(org))!;
+
+describe("Profil complet: a two-career CV on the timeline", () => {
+  const { draft } = withCv();
+
+  it("13 jobs in 2 domains, plus the degree on its own lane", () => {
+    expect(statsOf(draft.experiences, NOW)).toMatchObject({ experiences: 13, domains: 2, merged: 0 });
+    expect(lanes(draft)).toEqual({ hospitality: 11, software: 2, studii: 1 });
+  });
+
+  it("reads the stages and the clues, as questions to confirm", () => {
+    const marea = find(draft, "Casa Marea");
+    expect(marea).toMatchObject({ kind: "stagiu", location: "Vieste, Puglia", recognitions: ["Gambero Rosso", "JRE", "Jeunes Restaurateurs"] });
+    expect(marea.asks?.map((a) => a.question)).toContain("Perioada a fost iun 2026 – sep 2026?");
+    const weblane = find(draft, "Weblane");
+    expect(weblane.state).toBe("check");
+    const ask = weblane.asks!.find((a) => a.type === "period")!;
+    expect(ask.question).toBe("Perioada a fost sep 2019 – mar 2020?");
+    const after = answerAsk(draft, weblane.id, ask.id, true);
+    expect(find(after, "Weblane")).toMatchObject({ startYear: "2019", startMonth: 9, endYear: "2020", endMonth: 3, edited: ["period"] });
+    const pixel = find(draft, "Pixel Works");
+    expect(pixel.asks?.[0]?.question).toBe("Perioada a fost 2016 – iun 2018?");
+    expect(find(draft, "Tavola").asks?.[0]?.question).toBe("Perioada a fost iul 2018 – 2019?");
+  });
+
+  it("a sentence drops a block on a new lane, asking for the company", () => {
+    const { draft: d, fresh } = say(draft, "analist și operator CRM la o firmă de fotovoltaice, 2023");
+    const crm = d.experiences.find((e) => e.id === fresh[0])!;
+    expect(crm).toMatchObject({ role: "CRM Analyst & Operator", organization: "", sector: "fotovoltaice", lane: "sales", state: "new", startYear: "2023" });
+    expect(crm.check?.organization?.confidence).toBe(0);
+    expect(statsOf(d.experiences, NOW)).toMatchObject({ experiences: 14, domains: 3 });
+  });
+
+  it("the same CV again adds nothing: every block is told twice, and removing it goes back", () => {
+    const twice = addCv(draft, cvData, { label: "CV again", now: NOW });
+    expect(twice.fresh).toEqual([]);
+    expect(twice.draft.experiences).toHaveLength(draft.experiences.length);
+    expect(statsOf(twice.draft.experiences, NOW).merged).toBe(14);
+    expect(twice.draft.experiences.every((e) => e.sources?.length === 2)).toBe(true);
+    const back = removeSource(twice.draft, twice.draft.sources[1].id);
+    expect(back.experiences.map((e) => [e.id, e.role, e.organization, e.startYear])).toEqual(draft.experiences.map((e) => [e.id, e.role, e.organization, e.startYear]));
+    expect(removeSource(back, back.sources[0].id).experiences).toEqual([]);
+  });
+
+  it("a LinkedIn line merges into its block; one with no match is new; undo splits it out", () => {
+    const li = { id: "li-9", kind: "linkedin" as const, label: "LinkedIn", addedAt: 0, entries: [] as ReturnType<typeof readFreeText> };
+    li.entries = readFreeText("Sous Chef at Forno Verde, 2025 - 2026; Waiter at Hotel Lido, 2015 - 2016", { source: "li-9", lang: "en", now: NOW });
+    const { draft: d, merged, fresh } = addSource(draft, li, NOW);
+    expect(merged).toHaveLength(1);
+    expect(find(d, "Forno Verde")).toMatchObject({ sources: ["cv-1", "li-9"] });
+    expect(fresh).toHaveLength(1);
+    const undone = undoMerge(d, merged[0].id, merged[0].entry);
+    expect(undone.experiences.filter((e) => e.organization.startsWith("Forno Verde"))).toHaveLength(2);
+  });
+
+  it("asks 'same as …?' when a company is missing, and merges on yes", () => {
+    const { draft: d, fresh } = say(draft, "head chef, 2024 - 2025");
+    const block = d.experiences.find((e) => e.id === fresh[0])!;
+    const ask = block.asks!.find((a) => a.type === "same")!;
+    expect(ask.question).toBe("E același job ca Head Chef · Pescaria?");
+    const yes = answerAsk(d, block.id, ask.id, true);
+    expect(yes.experiences).toHaveLength(draft.experiences.length);
+    expect(find(yes, "Pescaria").sources).toEqual(["cv-1", "txt-2"]);
+    const no = answerAsk(d, block.id, ask.id, false);
+    expect(no.experiences).toHaveLength(draft.experiences.length + 1);
+  });
+
+  it("what the person set survives a rebuild", () => {
+    const grano = find(draft, "Forno Verde");
+    const edited = { ...draft, experiences: draft.experiences.map((e) => (e.id === grano.id ? { ...e, role: "Sous Chef (pasta)", edited: ["role" as const] } : e)) };
+    const moved = confirmBlock(moveToLane(edited, grano.id, "operations"), grano.id);
+    const twice = addCv(moved, cvData, { label: "again", now: NOW }).draft;
+    expect(find(twice, "Forno Verde")).toMatchObject({ role: "Sous Chef (pasta)", lane: "operations", state: "confirmed" });
+  });
+
+  it("overlaps get sub-rows, gaps over 6 months show, answers carry months", () => {
+    const kitchen = draft.experiences.filter((e) => e.lane === "hospitality");
+    const rows = packRows(kitchen, NOW);
+    // The two summer stages share 2026 with Forno Verde and the private work.
+    expect(Math.max(...rows.values())).toBeGreaterThanOrEqual(2);
+    expect(gapsOf(draft.experiences, [], NOW)).toEqual([]);
+    const sparse = { ...draft, experiences: draft.experiences.filter((e) => Number(e.startYear) < 2019 || Number(e.startYear) > 2022) };
+    expect(gapsOf(sparse.experiences, [], NOW).length).toBe(1);
+    const answers = toAnswers(answerAsk(draft, find(draft, "Weblane").id, find(draft, "Weblane").asks![0].id, true));
+    expect(answers.experiences.find((e) => e.organization === "Weblane")).toMatchObject({ startMonth: 9, endMonth: 3 });
+    expect(answers.experiences.find((e) => e.organization.startsWith("Casa Marea"))?.description).toContain("Recunoașteri: Gambero Rosso");
+  });
+});

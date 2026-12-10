@@ -330,3 +330,85 @@
     border-radius: 0;
   }
 }
+
+/* ---------- Profil complet: the timeline's motion (the "game" part) ---------- */
+.tl-drop {
+  animation: tl-drop 0.45s cubic-bezier(0.2, 0.7, 0, 1) both;
+}
+@keyframes tl-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-24px);
+  }
+}
+.tl-pop {
+  display: inline-block;
+  animation: tl-pop 0.25s ease-out both;
+}
+@keyframes tl-pop {
+  from {
+    transform: scale(1.25);
+  }
+}
+/* A block that took in another source: a short bone pulse around it. */
+.tl-absorb {
+  animation: tl-absorb 0.6s ease-out both;
+}
+@keyframes tl-absorb {
+  from {
+    box-shadow: 0 0 0 6px rgb(235 232 225 / 0.55);
+  }
+  to {
+    box-shadow: 0 0 0 0 rgb(235 232 225 / 0);
+  }
+}
+.tl-flash {
+  animation: tl-flash 0.3s ease-out;
+}
+@keyframes tl-flash {
+  from {
+    background: var(--color-bone);
+    color: #0a0a0a;
+  }
+}
+.tl-lane-in {
+  animation: tl-lane-in 0.4s cubic-bezier(0.2, 0.7, 0, 1) both;
+  transform-origin: top;
+}
+@keyframes tl-lane-in {
+  from {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+}
+.tl-caret {
+  animation: tl-caret 1.05s steps(1) infinite;
+}
+@keyframes tl-caret {
+  50% {
+    opacity: 0;
+  }
+}
+.tl-gap {
+  background: repeating-linear-gradient(135deg, #1f1e1c 0 2px, transparent 2px 8px);
+}
+.tl-toast {
+  animation: tl-toast 0.35s cubic-bezier(0.2, 0.7, 0, 1) both;
+}
+@keyframes tl-toast {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tl-drop,
+  .tl-pop,
+  .tl-absorb,
+  .tl-flash,
+  .tl-lane-in,
+  .tl-caret,
+  .tl-toast {
+    animation: none !important;
+  }
+}
