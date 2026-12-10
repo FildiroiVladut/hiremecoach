@@ -1,0 +1,24 @@
+{
+ "type": "JOBS",
+ "hits": 2,
+ "jobs": [
+  {
+   "title": "Key Account Manager HoReCa",
+   "company": "Distribuție (anonim)",
+   "locations": "Timișoara",
+   "url": "https://jobviewtrack.com/ro-ro/job-abc",
+   "description": "Vânzări B2B către restaurante și hoteluri. Minim 3 ani experiență.",
+   "salary": "7000 lei",
+   "date": "Mon, 08 Dec 2026 10:00:00 GMT"
+  },
+  {
+   "title": "Ospătar",
+   "company": "Hotel (anonim)",
+   "locations": "Brașov",
+   "url": "https://jobviewtrack.com/ro-ro/job-def",
+   "description": "Ospătar pentru restaurantul hotelului.",
+   "salary": "",
+   "date": "Sun, 07 Dec 2026 10:00:00 GMT"
+  }
+ ]
+}

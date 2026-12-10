@@ -1,0 +1,61 @@
+{
+ "_note": "Cover letter paragraphs, 2–3 variants each. Slots: {company} {role} {hook} {title1} {at1} {proof1} {title2} {at2} {proof2} {fact} {gap} {adjacent} {gapYears} {years} {domain} {availability} {place}. RO uses the formal Dumneavoastră. Templates frame the person's own lines; they never state a fact about the person.",
+ "ro": {
+  "salutation": [
+   "Stimată echipă {company},",
+   "Bună ziua,"
+  ],
+  "opener": [
+   "Vă scriu în legătură cu postul de {role} de la {company}.{hook} Cred că cei {years} de experiență în {domain} se potrivesc cu ce căutați.",
+   "Am citit cu interes anunțul pentru {role} la {company}.{hook} Vă propun {years} de experiență în {domain}.",
+   "Postul de {role} de la {company} mi-a atras atenția imediat.{hook} Aduc {years} de experiență în {domain}."
+  ],
+  "proof": [
+   "Ca {title1} {at1}: {proof1}. Ca {title2} {at2}: {proof2}.",
+   "Câteva lucruri concrete din ultimii ani. Ca {title1} {at1}: {proof1}. Ca {title2} {at2}: {proof2}.",
+   "Rezultatele vorbesc cel mai bine. Ca {title1} {at1}: {proof1}. Apoi, ca {title2} {at2}: {proof2}."
+  ],
+  "gap": [
+   "Nu am lucrat încă profesional cu {gap}; am lucrat însă cu {adjacent} timp de {gapYears} și învăț repede ce îmi lipsește.",
+   "Spun deschis că {gap} nu am folosit încă la un loc de muncă; vin în schimb cu {gapYears} de {adjacent}."
+  ],
+  "close": [
+   "Pot începe {availability} și {place}. Vă mulțumesc pentru timpul acordat și aștept cu interes o discuție.",
+   "Vă stau la dispoziție pentru o discuție oricând vă este comod; pot începe {availability} și {place}. Vă mulțumesc.",
+   "Mi-ar face plăcere să vă povestesc mai multe într-un interviu. Pot începe {availability} și {place}. Vă mulțumesc pentru atenție."
+  ],
+  "signoff": [
+   "Cu stimă,",
+   "Cu respect,"
+  ]
+ },
+ "en": {
+  "salutation": [
+   "Dear {company} team,",
+   "Dear Hiring Manager,"
+  ],
+  "opener": [
+   "I am writing about the {role} position at {company}.{hook} I believe my {years} in {domain} fit what you are looking for.",
+   "I read your {role} opening at {company} with real interest.{hook} I would like to offer my {years} in {domain}.",
+   "The {role} role at {company} caught my attention right away.{hook} I bring {years} of experience in {domain}."
+  ],
+  "proof": [
+   "As {title1} {at1}: {proof1}. As {title2} {at2}: {proof2}.",
+   "A few concrete things from recent years. As {title1} {at1}: {proof1}. As {title2} {at2}: {proof2}.",
+   "Results say it best. As {title1} {at1}: {proof1}. Then, as {title2} {at2}: {proof2}."
+  ],
+  "gap": [
+   "I haven't used {gap} professionally yet; I've done {adjacent} for {gapYears} and pick up new tools quickly.",
+   "To be upfront: {gap} is new to me at work, but I bring {gapYears} of {adjacent}."
+  ],
+  "close": [
+   "I can start {availability} and {place}. Thank you for your time; I would welcome a conversation.",
+   "I am happy to talk whenever suits you; I can start {availability} and {place}. Thank you.",
+   "I would be glad to tell you more in an interview. I can start {availability} and {place}. Thank you for your consideration."
+  ],
+  "signoff": [
+   "Kind regards,",
+   "Best regards,"
+  ]
+ }
+}

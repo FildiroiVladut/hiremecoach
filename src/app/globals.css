@@ -466,3 +466,26 @@
 @media (prefers-reduced-motion: reduce) {
   .map-marker.ghost-drag, [data-intro] .map-marker.ghost-drag { animation: none; }
 }
+
+/* ---------- Tailor screen: one clean, ATS-friendly column on paper ---------- */
+@media print {
+  .print-ats {
+    padding: 0 !important;
+    background: #fff !important;
+    font-family: Arial, Helvetica, sans-serif !important;
+    font-size: 11pt;
+    color: #000 !important;
+  }
+  .print-ats * {
+    color: #000 !important;
+    background: transparent !important;
+    font-family: Arial, Helvetica, sans-serif !important;
+  }
+  .print-ats input {
+    border: 0 !important;
+  }
+  .print-ats ~ *,
+  main > div > div.grid {
+    display: block !important;
+  }
+}

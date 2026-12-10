@@ -1,0 +1,44 @@
+[
+ {
+  "id": "it-en-1",
+  "title": "Senior Software Engineer (m/f/d)",
+  "company": "Northwind Labs",
+  "location": "Cluj-Napoca, Romania (Hybrid)",
+  "text": "About us\nNorthwind Labs builds payment software for European banks.\n\nResponsibilities\n- Design and build backend services in TypeScript and Node.js\n- Own features end to end, from design to production\n- Review code and mentor other developers\n\nRequirements\n- 3+ years of professional experience as a software engineer\n- Strong TypeScript and Node.js\n- Experience with PostgreSQL and REST APIs\n- Docker and Kubernetes in production\n- CI/CD pipelines (GitHub Actions or GitLab CI)\n- Git\n- Fluent English (C1), written and spoken\n\nNice to have\n- React\n- AWS\n- Kafka\n\nWhat we offer\n- 12.000 - 16.000 RON net/month\n- Private health insurance, gym membership"
+ },
+ {
+  "id": "it-en-2",
+  "title": "QA Automation Engineer",
+  "company": "Bluefin Software",
+  "location": "Remote (Romania)",
+  "text": "We are looking for a QA Automation Engineer to join our product team. Fully remote.\n\nWhat you'll do\nWrite and maintain automated tests for our web app. Work with developers in Scrum.\n\nMust have\n- At least two years of test automation experience\n- Cypress or Playwright, JavaScript\n- API testing with Postman\n- Jira\n- English B2\n\nBonus\n- ISTQB certification\n- Jenkins\n\nSalary: 2,500 - 3,200 EUR gross per month."
+ },
+ {
+  "id": "it-ro-1",
+  "title": "Programator PHP (Junior)",
+  "company": "Atelier Web SRL",
+  "location": "Iași",
+  "text": "Descriere\nCăutăm un programator PHP junior pentru proiecte de magazine online.\n\nCerințe\n- Minim 1 an experiență cu PHP și Laravel\n- MySQL, HTML, CSS, JavaScript\n- Git\n- Limba engleză nivel mediu\n\nConstituie avantaj\n- WordPress\n- Vue.js\n\nOferim\nSalariu 4.500 - 6.000 lei net/lună, program flexibil, hibrid."
+ },
+ {
+  "id": "chef-ro-1",
+  "title": "Bucătar-șef restaurant italian",
+  "company": "Trattoria (anonim)",
+  "location": "București",
+  "text": "Restaurant italian din centrul Bucureștiului, 80 de locuri, angajează bucătar-șef.\n\nCe așteptăm de la tine\n- Experiență minimă 3 ani ca bucătar-șef sau sous chef\n- Cunoștințe de bucătărie italiană, paste proaspete\n- Conducerea unei brigăzi de 8 persoane\n- Food cost, gestiune stoc și relația cu furnizorii\n- Certificat HACCP obligatoriu\n- Carnet de sănătate\n\nConstituie avantaj\n- Limba italiană conversațional\n- Experiență în fine dining\n\nOferim salariu 9.000 - 11.000 lei net/lună și masă."
+ },
+ {
+  "id": "sales-ro-1",
+  "title": "Key Account Manager HoReCa",
+  "company": "Distribuție alimentară (anonim)",
+  "location": "Timișoara",
+  "text": "Distribuitor de produse alimentare premium pentru restaurante și hoteluri.\n\nProfilul candidatului\n- Minim 3 ani experiență în vânzări B2B sau în relația cu clienții\n- Relații cu clienții și comunicare excelentă\n- Key account management și negociere\n- Experiență cu un CRM (Salesforce sau HubSpot)\n- Limba engleză avansat\n- Permis auto categoria B\n\nConstituie avantaj\n- Experiență în HoReCa sau în bucătărie profesională\n- Prospectare și raportare\n\nResponsabilități\nDezvoltarea portofoliului de clienți HoReCa, degustări și prezentări de produs.\n\nPachet salarial: 7.000 lei net/lună + bonusuri."
+ },
+ {
+  "id": "driver-ro-1",
+  "title": "Șofer camion internațional",
+  "company": "Transport (anonim)",
+  "location": "Arad",
+  "text": "Angajăm șofer profesionist pentru transport internațional, curse UE.\nCerințe: permis categoria CE, atestat profesional, card tahograf.\nSalariu 3.000 EUR net/lună."
+ }
+]

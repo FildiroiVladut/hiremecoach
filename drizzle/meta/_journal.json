@@ -29,6 +29,34 @@
       "when": 1796918306132,
       "tag": "0003_placere",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796935642344,
+      "tag": "0004_jobs_cache",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796935791083,
+      "tag": "0005_pipeline",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796937465803,
+      "tag": "0006_tailored",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796938014579,
+      "tag": "0007_applications",
+      "breakpoints": true
     }
   ]
 }

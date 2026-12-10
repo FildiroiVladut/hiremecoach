@@ -1,6 +1,20 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { todayCount } from "@/lib/jobs/applications";
+import { getUserId } from "@/lib/session";
 import { NavLinks, NavLinksFallback } from "./NavLinks";
+
+/** The nav, with the pipeline's "today" count as a badge (follow-ups, interviews, unsent). */
+async function Nav() {
+  let badge = 0;
+  try {
+    const userId = await getUserId();
+    if (userId) badge = await todayCount(userId);
+  } catch {
+    badge = 0;
+  }
+  return <NavLinks badge={badge} />;
+}
 
 export function SiteHeader() {
   return (
@@ -10,7 +24,7 @@ export function SiteHeader() {
         HireMeCoach
       </Link>
       <Suspense fallback={<NavLinksFallback />}>
-        <NavLinks />
+        <Nav />
       </Suspense>
     </header>
   );

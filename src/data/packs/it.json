@@ -1,0 +1,525 @@
+{
+ "id": "it",
+ "name": "Software și IT",
+ "domains": [
+  "software",
+  "data",
+  "design"
+ ],
+ "isco": [
+  "25",
+  "133",
+  "351",
+  "352",
+  "2166",
+  "2434"
+ ],
+ "skillAliases": {
+  "js": "JavaScript",
+  "javascript": "JavaScript",
+  "es6": "JavaScript",
+  "ecmascript": "JavaScript",
+  "ts": "TypeScript",
+  "typescript": "TypeScript",
+  "py": "Python",
+  "python3": "Python",
+  "python": "Python",
+  "java": "Java",
+  "jvm": "Java",
+  "kotlin": "Kotlin",
+  "c#": "C#",
+  "csharp": "C#",
+  "c sharp": "C#",
+  ".net": ".NET",
+  ".net core": ".NET",
+  "dotnet": ".NET",
+  "asp.net": ".NET",
+  "c++": "C++",
+  "cpp": "C++",
+  "golang": "Go",
+  "go": "Go",
+  "rust": "Rust",
+  "php": "PHP",
+  "ruby": "Ruby",
+  "rails": "Ruby on Rails",
+  "ruby on rails": "Ruby on Rails",
+  "scala": "Scala",
+  "swift": "Swift",
+  "objective-c": "Objective-C",
+  "r": "R",
+  "matlab": "MATLAB",
+  "bash": "Shell scripting",
+  "shell": "Shell scripting",
+  "powershell": "PowerShell",
+  "perl": "Perl",
+  "dart": "Dart",
+  "sql": "SQL",
+  "t-sql": "SQL",
+  "pl/sql": "SQL",
+  "plsql": "SQL",
+  "nosql": "NoSQL",
+  "react": "React",
+  "react.js": "React",
+  "reactjs": "React",
+  "react native": "React Native",
+  "next.js": "Next.js",
+  "nextjs": "Next.js",
+  "vue": "Vue.js",
+  "vue.js": "Vue.js",
+  "vuejs": "Vue.js",
+  "nuxt": "Nuxt",
+  "angular": "Angular",
+  "angularjs": "AngularJS",
+  "svelte": "Svelte",
+  "redux": "Redux",
+  "html": "HTML",
+  "html5": "HTML",
+  "css": "CSS",
+  "css3": "CSS",
+  "sass": "Sass",
+  "scss": "Sass",
+  "tailwind": "Tailwind CSS",
+  "tailwindcss": "Tailwind CSS",
+  "bootstrap": "Bootstrap",
+  "jquery": "jQuery",
+  "webpack": "Webpack",
+  "vite": "Vite",
+  "storybook": "Storybook",
+  "wordpress": "WordPress",
+  "wp": "WordPress",
+  "shopify": "Shopify",
+  "flutter": "Flutter",
+  "node": "Node.js",
+  "node.js": "Node.js",
+  "nodejs": "Node.js",
+  "express": "Express",
+  "express.js": "Express",
+  "nestjs": "NestJS",
+  "nest.js": "NestJS",
+  "django": "Django",
+  "flask": "Flask",
+  "fastapi": "FastAPI",
+  "spring": "Spring",
+  "spring boot": "Spring Boot",
+  "springboot": "Spring Boot",
+  "hibernate": "Hibernate",
+  "laravel": "Laravel",
+  "symfony": "Symfony",
+  "graphql": "GraphQL",
+  "rest": "REST APIs",
+  "rest api": "REST APIs",
+  "restful": "REST APIs",
+  "grpc": "gRPC",
+  "microservices": "Microservices",
+  "kafka": "Apache Kafka",
+  "rabbitmq": "RabbitMQ",
+  "postgres": "PostgreSQL",
+  "postgresql": "PostgreSQL",
+  "psql": "PostgreSQL",
+  "mysql": "MySQL",
+  "mariadb": "MariaDB",
+  "mssql": "SQL Server",
+  "sql server": "SQL Server",
+  "oracle db": "Oracle Database",
+  "mongo": "MongoDB",
+  "mongodb": "MongoDB",
+  "redis": "Redis",
+  "elasticsearch": "Elasticsearch",
+  "elastic": "Elasticsearch",
+  "dynamodb": "DynamoDB",
+  "cassandra": "Cassandra",
+  "sqlite": "SQLite",
+  "aws": "AWS",
+  "amazon web services": "AWS",
+  "ec2": "AWS",
+  "s3": "AWS",
+  "lambda": "AWS Lambda",
+  "gcp": "Google Cloud",
+  "google cloud": "Google Cloud",
+  "azure": "Microsoft Azure",
+  "ms azure": "Microsoft Azure",
+  "k8s": "Kubernetes",
+  "kubernetes": "Kubernetes",
+  "docker": "Docker",
+  "containers": "Docker",
+  "helm": "Helm",
+  "terraform": "Terraform",
+  "iac": "Infrastructure as code",
+  "ansible": "Ansible",
+  "jenkins": "Jenkins",
+  "gitlab ci": "GitLab CI",
+  "github actions": "GitHub Actions",
+  "ci/cd": "CI/CD",
+  "cicd": "CI/CD",
+  "ci cd": "CI/CD",
+  "linux": "Linux",
+  "unix": "Linux",
+  "nginx": "Nginx",
+  "prometheus": "Prometheus",
+  "grafana": "Grafana",
+  "datadog": "Datadog",
+  "sre": "Site reliability engineering",
+  "git": "Git",
+  "github": "Git",
+  "gitlab": "Git",
+  "pandas": "pandas",
+  "numpy": "NumPy",
+  "spark": "Apache Spark",
+  "pyspark": "Apache Spark",
+  "airflow": "Apache Airflow",
+  "dbt": "dbt",
+  "snowflake": "Snowflake",
+  "bigquery": "BigQuery",
+  "databricks": "Databricks",
+  "etl": "ETL",
+  "elt": "ETL",
+  "power bi": "Power BI",
+  "powerbi": "Power BI",
+  "tableau": "Tableau",
+  "looker": "Looker",
+  "excel": "Excel",
+  "ml": "Machine learning",
+  "machine learning": "Machine learning",
+  "ai": "Artificial intelligence",
+  "tensorflow": "TensorFlow",
+  "pytorch": "PyTorch",
+  "scikit-learn": "scikit-learn",
+  "sklearn": "scikit-learn",
+  "nlp": "Natural language processing",
+  "llm": "Large language models",
+  "llms": "Large language models",
+  "qa": "Quality assurance",
+  "testare": "Software testing",
+  "testing": "Software testing",
+  "manual testing": "Manual testing",
+  "automation testing": "Test automation",
+  "test automation": "Test automation",
+  "selenium": "Selenium",
+  "cypress": "Cypress",
+  "playwright": "Playwright",
+  "jest": "Jest",
+  "junit": "JUnit",
+  "pytest": "pytest",
+  "postman": "Postman",
+  "jmeter": "JMeter",
+  "istqb": "ISTQB",
+  "jira": "Jira",
+  "confluence": "Confluence",
+  "figma": "Figma",
+  "sketch": "Sketch",
+  "miro": "Miro",
+  "notion": "Notion",
+  "trello": "Trello",
+  "scrum": "Scrum",
+  "agile": "Agile",
+  "kanban": "Kanban",
+  "safe": "SAFe",
+  "ux": "UX design",
+  "ui": "UI design",
+  "ui/ux": "UX design",
+  "cybersecurity": "Cybersecurity",
+  "owasp": "Application security",
+  "pentest": "Penetration testing",
+  "siem": "SIEM",
+  "networking": "Computer networks",
+  "tcp/ip": "Computer networks",
+  "active directory": "Active Directory",
+  "itil": "ITIL",
+  "sap": "SAP",
+  "salesforce": "Salesforce"
+ },
+ "titleAliases": {
+  "sde": "software developer",
+  "sde i": "software developer",
+  "sde ii": "software developer",
+  "sde iii": "software developer",
+  "swe": "software developer",
+  "software engineer": "software developer",
+  "inginer software": "software developer",
+  "programator": "software developer",
+  "developer": "software developer",
+  "dezvoltator software": "software developer",
+  "fe": "user interface developer",
+  "front-end developer": "user interface developer",
+  "front end developer": "user interface developer",
+  "frontend engineer": "user interface developer",
+  "ui developer": "user interface developer",
+  "be": "software developer",
+  "back-end developer": "software developer",
+  "backend engineer": "software developer",
+  "full-stack developer": "software developer",
+  "fullstack developer": "software developer",
+  "full stack engineer": "software developer",
+  "web developer": "web developer",
+  "mobile developer": "mobile application developer",
+  "ios developer": "mobile application developer",
+  "android developer": "mobile application developer",
+  "qa": "software tester",
+  "qa engineer": "software tester",
+  "tester": "software tester",
+  "sdet": "software tester",
+  "test engineer": "software tester",
+  "qa automation": "software tester",
+  "devops": "devops engineer",
+  "devops engineer": "devops engineer",
+  "sre": "devops engineer",
+  "site reliability engineer": "devops engineer",
+  "platform engineer": "devops engineer",
+  "cloud engineer": "cloud engineer",
+  "data engineer": "data engineer",
+  "data analyst": "data analyst",
+  "analist date": "data analyst",
+  "bi analyst": "data analyst",
+  "bi developer": "data analyst",
+  "data scientist": "data scientist",
+  "ml engineer": "machine learning engineer",
+  "po": "ict product manager",
+  "product owner": "ict product manager",
+  "pm": "project manager",
+  "product manager": "product manager",
+  "technical project manager": "ict project manager",
+  "it project manager": "ict project manager",
+  "scrum master": "scrum master",
+  "agile coach": "scrum master",
+  "business analyst": "business analyst",
+  "ba": "business analyst",
+  "it support": "ict help desk agent",
+  "helpdesk": "ict help desk agent",
+  "help desk": "ict help desk agent",
+  "service desk": "ict help desk agent",
+  "suport it": "ict help desk agent",
+  "sysadmin": "ict system administrator",
+  "system administrator": "ict system administrator",
+  "administrator de sistem": "ict system administrator",
+  "network engineer": "network engineer",
+  "security engineer": "ict security engineer",
+  "ux designer": "user experience designer",
+  "ui designer": "user interface designer",
+  "ux/ui designer": "user interface designer",
+  "solutions architect": "ict system architect",
+  "software architect": "software architect",
+  "tech lead": "software developer"
+ },
+ "seniority": {
+  "junior": [
+   "intern",
+   "internship",
+   "stagiar",
+   "entry level",
+   "graduate",
+   "trainee",
+   "junior",
+   "jr"
+  ],
+  "mid": [
+   "medior",
+   "mid",
+   "mid-level",
+   "intermediate",
+   "regular"
+  ],
+  "senior": [
+   "senior",
+   "sr",
+   "staff",
+   "principal",
+   "expert"
+  ],
+  "lead": [
+   "lead",
+   "tech lead",
+   "team lead",
+   "architect",
+   "head of",
+   "engineering manager",
+   "manager",
+   "director"
+  ]
+ },
+ "mustHaveCues": [
+  "tech stack",
+  "technical requirements",
+  "must have",
+  "you have",
+  "cerinte tehnice",
+  "stack"
+ ],
+ "certificates": [
+  "AWS Certified",
+  "Azure Fundamentals",
+  "Azure Administrator",
+  "Google Cloud Certified",
+  "CKA",
+  "CKAD",
+  "ISTQB",
+  "PMP",
+  "PSM I",
+  "CSM",
+  "CISSP",
+  "CompTIA Security+",
+  "CCNA",
+  "ITIL Foundation",
+  "Oracle Certified"
+ ],
+ "weightBoost": {
+  "TypeScript": 1.2,
+  "React": 1.2,
+  "Kubernetes": 1.2,
+  "AWS": 1.2,
+  "SQL": 1.2
+ },
+ "adjacent": {
+  "Vue.js": [
+   "React",
+   "Angular"
+  ],
+  "React": [
+   "Vue.js",
+   "Angular"
+  ],
+  "Angular": [
+   "React",
+   "Vue.js"
+  ],
+  "PostgreSQL": [
+   "MySQL",
+   "SQL Server"
+  ],
+  "MySQL": [
+   "PostgreSQL",
+   "MariaDB"
+  ],
+  "AWS": [
+   "Google Cloud",
+   "Microsoft Azure"
+  ],
+  "Microsoft Azure": [
+   "AWS",
+   "Google Cloud"
+  ],
+  "Jest": [
+   "Cypress",
+   "Playwright"
+  ],
+  "Cypress": [
+   "Playwright",
+   "Selenium"
+  ],
+  "Django": [
+   "Flask",
+   "FastAPI"
+  ],
+  "Kotlin": [
+   "Java"
+  ],
+  "Java": [
+   "Kotlin"
+  ]
+ },
+ "sources": {
+  "feeds": [
+   {
+    "id": "jooble",
+    "scope": "ro"
+   },
+   {
+    "id": "careerjet",
+    "scope": "ro"
+   },
+   {
+    "id": "ats",
+    "scope": "ro"
+   },
+   {
+    "id": "himalayas",
+    "scope": "remote"
+   },
+   {
+    "id": "remotive",
+    "scope": "remote"
+   },
+   {
+    "id": "jobicy",
+    "scope": "remote"
+   },
+   {
+    "id": "adzuna",
+    "scope": "abroad"
+   },
+   {
+    "id": "arbeitnow",
+    "scope": "abroad"
+   }
+  ],
+  "atsBoards": [
+   {
+    "kind": "smartrecruiters",
+    "slug": "Endava"
+   },
+   {
+    "kind": "smartrecruiters",
+    "slug": "Continental"
+   },
+   {
+    "kind": "smartrecruiters",
+    "slug": "Accesa"
+   },
+   {
+    "kind": "smartrecruiters",
+    "slug": "BoschGroup"
+   },
+   {
+    "kind": "greenhouse",
+    "slug": "wolt"
+   },
+   {
+    "kind": "greenhouse",
+    "slug": "elastic"
+   },
+   {
+    "kind": "greenhouse",
+    "slug": "stripe"
+   },
+   {
+    "kind": "greenhouse",
+    "slug": "cloudflare"
+   },
+   {
+    "kind": "ashby",
+    "slug": "n8n"
+   }
+  ]
+ },
+ "searchLinks": [
+  {
+   "label": "eJobs",
+   "url": "https://www.ejobs.ro/locuri-de-munca/{city}/{q}",
+   "scope": "ro"
+  },
+  {
+   "label": "BestJobs",
+   "url": "https://www.bestjobs.eu/ro/locuri-de-munca?keyword={q}&location={city}",
+   "scope": "ro"
+  },
+  {
+   "label": "OLX Locuri de muncă",
+   "url": "https://www.olx.ro/locuri-de-munca/q-{q}/",
+   "scope": "ro"
+  },
+  {
+   "label": "LinkedIn Jobs",
+   "url": "https://www.linkedin.com/jobs/search/?keywords={q}&location={city}%2C%20Romania",
+   "scope": "ro"
+  },
+  {
+   "label": "Hipo",
+   "url": "https://www.hipo.ro/locuri-de-munca/cautajob/{q}/{city}",
+   "scope": "ro"
+  },
+  {
+   "label": "EURES",
+   "url": "https://europa.eu/eures/portal/jv-se/search?keywordsEverywhere={q}",
+   "scope": "abroad"
+  }
+ ]
+}

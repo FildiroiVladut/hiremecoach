@@ -1,0 +1,104 @@
+{
+ "offset": 0,
+ "limit": 3,
+ "totalFound": 76,
+ "content": [
+  {
+   "id": "744000166226475",
+   "name": "Finance Trainee",
+   "uuid": "9dcc113a-31e7-410d-bcc7-33c082d156e3",
+   "jobAdId": "a666fbfc-7993-4828-bdb2-f57d1aa961d3",
+   "defaultJobAd": true,
+   "refNumber": "REF3758R",
+   "company": {
+    "identifier": "Endava",
+    "name": "Endava"
+   },
+   "releasedDate": "2026-12-09T13:38:58.315Z",
+   "location": {
+    "city": "Cluj-Napoca",
+    "region": "CJ",
+    "country": "ro",
+    "remote": false,
+    "hybrid": true,
+    "fullLocation": "Cluj-Napoca, CJ, Romania"
+   },
+   "industry": {
+    "id": "it_and_services",
+    "label": "Information Technology And Services"
+   },
+   "department": {
+    "id": "10579311",
+    "label": "Business Support"
+   },
+   "function": {
+    "id": "administrative",
+    "label": "Administrative"
+   },
+   "typeOfEmployment": {
+    "id": "permanent",
+    "label": "Full-time"
+   },
+   "experienceLevel": {
+    "id": "entry_level",
+    "label": "Entry Level"
+   },
+   "visibility": "PUBLIC",
+   "ref": "https://api.smartrecruiters.com/v1/companies/Endava/postings/744000166226475",
+   "language": {
+    "code": "en",
+    "label": "English",
+    "labelNative": "English (US)"
+   }
+  },
+  {
+   "id": "744000165926249",
+   "name": "Network Security Engineer",
+   "uuid": "40dbc4c6-72ea-4ba6-83f6-76d580c7e470",
+   "jobAdId": "6635c85f-5c54-4f6b-9ef6-e832c108c072",
+   "defaultJobAd": true,
+   "refNumber": "REF3561A",
+   "company": {
+    "identifier": "Endava",
+    "name": "Endava"
+   },
+   "releasedDate": "2026-12-08T08:23:20.902Z",
+   "location": {
+    "city": "Bucharest",
+    "region": "Bucharest",
+    "country": "ro",
+    "remote": false,
+    "hybrid": true,
+    "hybridDescription": "2 days per week in the office",
+    "fullLocation": "Bucharest, Bucharest, Romania"
+   },
+   "industry": {
+    "id": "it_and_services",
+    "label": "Information Technology And Services"
+   },
+   "department": {
+    "id": "10579005",
+    "label": "Client Delivery"
+   },
+   "function": {
+    "id": "customer_service",
+    "label": "Customer Service"
+   },
+   "typeOfEmployment": {
+    "id": "permanent",
+    "label": "Full-time"
+   },
+   "experienceLevel": {
+    "id": "mid_senior_level",
+    "label": "Mid-Senior Level"
+   },
+   "visibility": "PUBLIC",
+   "ref": "https://api.smartrecruiters.com/v1/companies/Endava/postings/744000165926249",
+   "language": {
+    "code": "en",
+    "label": "English",
+    "labelNative": "English (US)"
+   }
+  }
+ ]
+}

@@ -1,3 +1,5 @@
+import type { CvDraft } from "@/lib/tailor/cv";
+import type { Letter } from "@/lib/tailor/letter";
 import {
   boolean,
   index,
@@ -7,10 +9,13 @@ import {
   serial,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import type { QuizAnswers } from "@/lib/quiz/schema";
 import type { FitParts, RequiredSkill } from "@/lib/scoring/fit";
+import type { ParsedJob } from "@/lib/jobs/parse";
+import type { SourcedJob } from "@/lib/jobs/sources/types";
 
 /** The entities from the spec's data model. */
 
@@ -218,3 +223,103 @@ export const emailMessages = pgTable("email_messages", {
   note: text("note"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Jobs fetched from a source or pasted, shared by every user: one row per
+ * (source, externalId). `parsed` is the local reading of the ad (parseJob).
+ */
+export const jobs = pgTable(
+  "jobs",
+  {
+    id: serial("id").primaryKey(),
+    source: text("source").notNull(),
+    externalId: text("external_id").notNull(),
+    url: text("url").notNull(),
+    title: text("title").notNull(),
+    company: text("company").notNull(),
+    location: text("location").notNull(),
+    remote: boolean("remote").notNull().default(false),
+    postedAt: timestamp("posted_at", { withTimezone: true }),
+    raw: jsonb("raw").$type<SourcedJob>().notNull(),
+    parsed: jsonb("parsed").$type<ParsedJob>(),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("jobs_source_external_idx").on(t.source, t.externalId)],
+);
+
+/** One row per call to a source: the cache window and Jooble's daily count read it. */
+export const jobFetches = pgTable(
+  "job_fetches",
+  {
+    id: serial("id").primaryKey(),
+    source: text("source").notNull(),
+    queryKey: text("query_key").notNull(),
+    jobIds: jsonb("job_ids").$type<number[]>().notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("job_fetches_source_at_idx").on(t.source, t.at)],
+);
+
+export const PIPELINE = ["saved", "tailored", "applied", "replied", "interview", "offer", "closed"] as const;
+export type PipelineStatus = (typeof PIPELINE)[number] | "skipped";
+export const SKIP_REASONS = ["too-junior", "too-far", "salary", "not-my-field"] as const;
+export type SkipReason = (typeof SKIP_REASONS)[number];
+export const CHANNELS = ["gmail", "email-manual", "site", "other"] as const;
+export type Channel = (typeof CHANNELS)[number];
+export const OUTCOMES = ["interview", "rejected", "offer", "ghosted"] as const;
+export type Outcome = (typeof OUTCOMES)[number];
+
+/**
+ * What the person did with a job from the board: skipped it (with an optional
+ * reason) or put it on the pipeline. Each move adds a dated line to history.
+ */
+export const pipeline = pgTable(
+  "pipeline",
+  {
+    id: serial("id").primaryKey(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    jobId: integer("job_id").notNull().references(() => jobs.id, { onDelete: "cascade" }),
+    status: text("status").$type<PipelineStatus>().notNull(),
+    skipReason: text("skip_reason").$type<SkipReason>(),
+    /** The match when it was saved: score and pull, so the map can show it without re-matching. */
+    score: integer("score"),
+    pull: integer("pull"),
+    notes: text("notes").notNull().default(""),
+    history: jsonb("history").$type<{ status: PipelineStatus; at: string }[]>().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    // ---- chapter 4: the application itself ----
+    channel: text("channel").$type<Channel>(),
+    contactEmail: text("contact_email"),
+    appliedAt: timestamp("applied_at", { withTimezone: true }),
+    /** Gmail thread of the sent application (G2). */
+    threadId: text("thread_id"),
+    lastActivityAt: timestamp("last_activity_at", { withTimezone: true }),
+    nextFollowUpAt: timestamp("next_follow_up_at", { withTimezone: true }),
+    followUps: integer("follow_ups").notNull().default(0),
+    outcome: text("outcome").$type<Outcome>(),
+    tailoredId: integer("tailored_id"),
+    /** The interview's date and time, when the card moved to Interview. */
+    interviewAt: timestamp("interview_at", { withTimezone: true }),
+    /** "Not yet" on "Mark as ghosted?": ask again after this. */
+    ghostSnoozeUntil: timestamp("ghost_snooze_until", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("pipeline_user_job_idx").on(t.userId, t.jobId)],
+);
+
+/**
+ * A CV and letter locked in for one job. Each lock is a new version; the
+ * newest is what the tailor page shows read-only until "New version".
+ */
+export const tailored = pgTable(
+  "tailored",
+  {
+    id: serial("id").primaryKey(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    jobId: integer("job_id").notNull().references(() => jobs.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    cv: jsonb("cv").$type<CvDraft>().notNull(),
+    letter: jsonb("letter").$type<Letter>().notNull(),
+    lockedAt: timestamp("locked_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("tailored_user_job_version_idx").on(t.userId, t.jobId, t.version), index("tailored_user_locked_idx").on(t.userId, t.lockedAt)],
+);

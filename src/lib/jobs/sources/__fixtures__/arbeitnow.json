@@ -1,0 +1,48 @@
+{
+ "links": {
+  "first": "https://www.arbeitnow.com/api/job-board-api?page=1",
+  "last": null,
+  "prev": null,
+  "next": "https://www.arbeitnow.com/api/job-board-api?page=2"
+ },
+ "meta": {
+  "current_page": 1,
+  "current_page_url": "https://www.arbeitnow.com/api/job-board-api?page=1",
+  "from": 1,
+  "path": "https://www.arbeitnow.com/api/job-board-api",
+  "per_page": 300,
+  "to": 300,
+  "terms": "This is a free public API for jobs, please do not abuse. I would appreciate linking back to the site. By using the API, you agree to the terms of service present on Arbeitnow.com. For commercial use, please get in touch and propose a monthly fee in €. In general, donations are welcome: https://paypal.me/adithyasri",
+  "info": "Jobs are updated every hour and order by the `created_at` timestamp. Use `?page=` to paginate. Read more information here: https://www.arbeitnow.com/blog/job-board-api"
+ },
+ "data": [
+  {
+   "slug": "product-owner-enterprise-applications-berlin-394430",
+   "company_name": "dkbcodefactory",
+   "title": "Product Owner - Enterprise Applications (x/f/m)",
+   "description": "&lt;p&gt;&lt;strong&gt;&lt;span data-contrast=&quot;auto&quot;&gt;Welcome&amp;nbsp;to&amp;nbsp;DKB&amp;nbsp;AG….&amp;nbsp;&lt;/span&gt;&lt;/strong&gt;&lt;span data-ccp-props=&quot;{&amp;quot;335559738&amp;quot;:240,&amp;quot;335559739&amp;quot;:240}&quot;&gt;&amp;nbsp;&lt;/span&gt;&lt;/p&gt;\n&lt;p&gt;As a Product Owner, you will be responsible for DKB’s enterprise chat solution—a key product in our AI and data transformation initiative serving approximately 4,000 employees. You will drive the product’s strategic and technological development, integrate new knowledge sources, improve the quality of responses, and thereby contribute to connected and efficient collaboration.&lt;/p&gt;\n&lt;p&gt;&lt;strong&gt;&lt;span data-contrast=&quot;none&quot;&gt;&lt;span data-ccp-parastyle=&quot;heading 4&quot;&gt;{&amp;nbsp;&lt;/span&gt;&lt;span data-ccp-parastyle=&quot;heading 4&quot;&gt;your_responsibilities&lt;/span&gt;&lt;span data-ccp-parastyle=&quot;heading 4&quot;&gt;: [&lt;/span&gt;&lt;/span&gt;&lt;/strong&gt;&lt;span data-ccp-props=&quot;{&amp;quot;134245418&amp;quot;:true,&amp;quot;134245529&amp;quot;:true,&amp;quot;335559738&amp;quot;:319,&amp;quot;335559739&amp;quot;:319}&quot;&gt;&amp;nbsp;&lt;/span&gt;&lt;/p&gt;\n&lt;ul&gt;\n&lt;li&gt;Develop the vision and roadmap for DKB Enterprise Chat (OpenAI / ChatGPT) and lead an interdisciplinary team based on strategic goals in coordination with the business owner and the tech lead.&lt;/li&gt;\n&lt;li&gt;Continue to develop the product in",
+   "remote": false,
+   "url": "https://www.arbeitnow.com/jobs/companies/dkbcodefactory/product-owner-enterprise-applications-berlin-394430",
+   "tags": [
+    "Product & Design"
+   ],
+   "job_types": [],
+   "location": "Berlin",
+   "created_at": 1796928921
+  },
+  {
+   "slug": "product-owner-card-management-berlin-359346",
+   "company_name": "dkbcodefactory",
+   "title": "Product Owner - Card Management (x/f/m)",
+   "description": "&lt;p&gt;&lt;strong&gt;&lt;span data-contrast=&quot;auto&quot;&gt;Welcome&amp;nbsp;to&amp;nbsp;DKB&amp;nbsp;AG….&amp;nbsp;&lt;/span&gt;&lt;/strong&gt;&lt;span data-ccp-props=&quot;{&amp;quot;335559738&amp;quot;:240,&amp;quot;335559739&amp;quot;:240}&quot;&gt;&amp;nbsp;&lt;/span&gt;&lt;/p&gt;\n&lt;p&gt;You’ll be responsible for the vision, roadmap, and success of our card management backend. Together with your agile team, you’ll develop features for the entire card lifecycle—from the initial idea to reliable operation. In doing so, you’ll align customer needs, regulatory requirements, and technical specifications, and measure progress using clear metrics.&lt;/p&gt;\n&lt;p&gt;&lt;strong&gt;&lt;span data-contrast=&quot;none&quot;&gt;&lt;span data-ccp-parastyle=&quot;heading 4&quot;&gt;{&amp;nbsp;&lt;/span&gt;&lt;span data-ccp-parastyle=&quot;heading 4&quot;&gt;your_responsibilities&lt;/span&gt;&lt;span data-ccp-parastyle=&quot;heading 4&quot;&gt;: [&lt;/span&gt;&lt;/span&gt;&lt;/strong&gt;&lt;span data-ccp-props=&quot;{&amp;quot;134245418&amp;quot;:true,&amp;quot;134245529&amp;quot;:true,&amp;quot;335559738&amp;quot;:319,&amp;quot;335559739&amp;quot;:319}&quot;&gt;&amp;nbsp;&lt;/span&gt;&lt;/p&gt;\n&lt;ul class=&quot;ul1&quot;&gt;\n&lt;li class=&quot;li1&quot;&gt;&lt;span class=&quot;s1&quot;&gt;You develop the vision, strategy and roadmap for our Card Management backend, ensuring that all decisions are driven by outcomes and customer value.&lt;/span&gt;&lt;/li&gt;\n&lt;li class=&quo",
+   "remote": false,
+   "url": "https://www.arbeitnow.com/jobs/companies/dkbcodefactory/product-owner-card-management-berlin-359346",
+   "tags": [
+    "Product & Design"
+   ],
+   "job_types": [],
+   "location": "Berlin",
+   "created_at": 1796928921
+  }
+ ]
+}

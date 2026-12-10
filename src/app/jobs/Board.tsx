@@ -1,0 +1,467 @@
+"use client";
+
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
+import type { Board, Card } from "@/lib/jobs/board";
+import type { JobScope } from "@/lib/jobs/sources/types";
+import { ScopeChips } from "@/components/ScopeChips";
+import { confirmAction, decideAction, drawAction, pasteAction } from "./actions";
+import { FILTERS_KEY, hiddenBy, proposal, readJson, REASONS, SKIPS_KEY, type Filters, type Proposal, type Reason, type SkipLog } from "./filters";
+
+/**
+ * The board: one job at a time, scored against the profile. → saves it to the
+ * pipeline, ← skips it (a reason is optional), Enter opens the ad. The paste
+ * bar takes any link or ad, from any site.
+ */
+
+const VERDICT: Record<string, string> = { "Strong shot": "Șansă mare", "Worth a try": "Merită încercat", Stretch: "La limită", "Long shot": "Șansă mică" };
+const SOURCE_LINK: Record<string, string> = { remotive: "https://remotive.com", jobicy: "https://jobicy.com", himalayas: "https://himalayas.app" };
+
+const noSubscribe = () => () => {};
+/** A fetched job whose skill part is under this barely touches the profile: out of the deck until asked for. */
+const LOW = 15;
+const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+export function JobBoard({ initial }: { initial: Board }) {
+  const [board, setBoard] = useState(initial);
+  const [cards, setCards] = useState(initial.cards);
+  const [index, setIndex] = useState(0);
+  const [view, setView] = useState<"deck" | "list">("deck");
+  const [pending, start] = useTransition();
+  const [note, setNote] = useState<string | null>(null);
+  const [lastSkip, setLastSkip] = useState<Card | null>(null);
+  const [offer, setOffer] = useState<Proposal | null>(null);
+  const [filtersState, setFilters] = useState<Filters | null>(null);
+  const stored = useSyncExternalStore(noSubscribe, () => localStorage.getItem(FILTERS_KEY) ?? "{}", () => "{}");
+  const filters: Filters = filtersState ?? (JSON.parse(stored) as Filters);
+  const paste = useRef<HTMLTextAreaElement>(null);
+  const [showLow, setShowLow] = useState(false);
+
+  // Fetched jobs that barely touch the profile stay out of the deck unless asked for; pasted ones always show.
+  const shown = cards.filter((c) => !hiddenBy(c, filters));
+  const low = shown.filter((c) => c.source !== "paste" && c.match.parts.skills < LOW);
+  const visible = showLow ? shown : shown.filter((c) => !low.includes(c));
+  const current = visible[Math.min(index, visible.length - 1)];
+
+  const draw = (scope: JobScope) =>
+    start(async () => {
+      const next = await drawAction(scope);
+      if (!next) return;
+      setBoard(next);
+      setCards(next.cards);
+      setIndex(0);
+      setNote(next.cards.length ? null : "Niciun job nou acum. Lipește unul găsit pe un site de mai jos.");
+    });
+
+  const move = (c: Card, status: "saved" | "skipped", reason?: Reason) => {
+    setCards((all) => all.filter((x) => x.jobId !== c.jobId));
+    if (status === "skipped") setLastSkip(c);
+    else setLastSkip(null);
+    void decideAction({ jobId: c.jobId, status, reason, score: c.match.score, pull: c.match.pull });
+  };
+
+  const skipReason = (c: Card, reason: Reason) => {
+    void decideAction({ jobId: c.jobId, status: "skipped", reason });
+    const log = [...readJson<SkipLog[]>(localStorage, SKIPS_KEY, []), { reason, group: c.group, occupation: c.occupation }].slice(-20);
+    localStorage.setItem(SKIPS_KEY, JSON.stringify(log));
+    setLastSkip(null);
+    setOffer(proposal(log, filters, board.city));
+  };
+
+  const acceptOffer = (p: Proposal) => {
+    localStorage.setItem(FILTERS_KEY, JSON.stringify(p.filters));
+    setFilters(p.filters);
+    setOffer(null);
+    setIndex(0);
+  };
+  const clearFilters = () => {
+    localStorage.removeItem(FILTERS_KEY);
+    setFilters({});
+  };
+
+  const confirm = (c: Card, label: string, from: string) =>
+    start(async () => {
+      const next = await confirmAction(c.jobId, label, from);
+      if (next) setCards((all) => all.map((x) => (x.jobId === c.jobId ? next : x)));
+    });
+
+  const submitPaste = (e?: FormEvent<HTMLFormElement>) => {
+    e?.preventDefault();
+    const input = paste.current?.value ?? "";
+    if (!input.trim()) return;
+    start(async () => {
+      const r = await pasteAction(input);
+      if (r.state === "ok") {
+        setCards((all) => [r.card, ...all.filter((x) => x.jobId !== r.card.jobId)]);
+        setIndex(0);
+        setView("deck");
+        setNote(null);
+        if (paste.current) {
+          paste.current.value = "";
+          paste.current.style.height = "";
+        }
+      } else setNote(r.state === "blocked" ? "Site-ul ăsta nu ne lasă să-l citim. Lipește textul anunțului." : "Lipește un link sau tot textul anunțului.");
+    });
+  };
+
+  // ← skip, → save, Enter open: only when no field has focus.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (view !== "deck" || !current || e.metaKey || e.ctrlKey || e.altKey) return;
+      if ((e.target as HTMLElement).closest("input, textarea, select, button, a, [contenteditable]")) return;
+      if (e.key === "ArrowRight") move(current, "saved");
+      else if (e.key === "ArrowLeft") move(current, "skipped");
+      else if (e.key === "Enter" && current.url) window.open(current.url, "_blank", "noopener");
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  return (
+    <div className="flex flex-col gap-8">
+      <form onSubmit={submitPaste} className="flex flex-col gap-2 sm:flex-row sm:items-start">
+        <label htmlFor="paste" className="sr-only">
+          Lipește un link de job sau tot anunțul
+        </label>
+        <textarea
+          id="paste"
+          ref={paste}
+          rows={1}
+          className="field max-h-64 min-h-14 flex-1 resize-none !text-lg"
+          onInput={(e) => {
+            // Grows with the ad, up to 16rem: a pasted ad stays readable, and nothing jumps on blur.
+            const el = e.currentTarget;
+            el.style.height = "auto";
+            el.style.height = `${Math.min(el.scrollHeight, 256)}px`;
+          }}
+          placeholder="Lipește un link de job sau tot anunțul"
+          autoComplete="off"
+          onKeyDown={(e) => {
+            // Ctrl/⌘+Enter sends; Enter alone is a new line in a pasted ad.
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+              e.preventDefault();
+              submitPaste();
+            }
+          }}
+          onPaste={(e) => {
+            // A pasted link goes straight in: no extra click.
+            const t = e.clipboardData.getData("text").trim();
+            const form = e.currentTarget.form;
+            if (/^https?:\/\/\S+$/.test(t)) setTimeout(() => form?.requestSubmit(), 0);
+          }}
+        />
+        <button type="submit" className="btn-primary min-h-14 shrink-0 px-8" disabled={pending}>
+          {pending ? "Citesc…" : "Potrivește"}
+        </button>
+      </form>
+      {note && (
+        <p role="status" className="label m-0 -mt-6 !text-bone">
+          {note}
+        </p>
+      )}
+
+      <div className="flex flex-col gap-4 border-b border-line pb-6">
+        <ScopeChips scope={board.scope} onChange={draw} />
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="label !text-[9px]">Caută și pe:</span>
+          {board.searchLinks.map((l) => (
+            <a key={l.label} href={l.url} target="_blank" rel="noopener noreferrer" className="border border-line px-3 py-1.5 font-mono text-[11px] text-body no-underline hover:text-ink">
+              {l.label} ↗
+            </a>
+          ))}
+          <button type="button" className="label !text-[9px] underline" onClick={() => paste.current?.focus()}>
+            Ai găsit unul? Lipește-l aici
+          </button>
+        </div>
+        {board.skipped.length > 0 && (
+          <p className="label m-0 !text-[9px]">
+            Neinterogate: {board.skipped.map((s) => `${s.source} (${s.reason === "no key" ? "fără cheie" : "limita zilnică"})`).join(", ")}
+          </p>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <p className="label m-0 min-w-0 flex-1 basis-64">
+          {visible.length} {visible.length === 1 ? "job" : "joburi"}
+          {board.topRole ? ` · pentru „${board.topRole}”` : ""}
+          {cards.length > shown.length && (
+            <>
+              {" "}
+              · {cards.length - shown.length} ascunse de filtrele tale{" "}
+              <button type="button" className="underline" onClick={clearFilters}>
+                scoate filtrele
+              </button>
+            </>
+          )}
+          {low.length > 0 && (
+            <>
+              {" "}
+              ·{" "}
+              <button type="button" className="underline" aria-pressed={showLow} onClick={() => setShowLow((v) => !v)}>
+                {showLow ? "ascunde-le pe cele fără skillurile tale" : `+${low.length} fără skillurile tale`}
+              </button>
+            </>
+          )}
+        </p>
+        <div className="flex shrink-0 gap-1" role="group" aria-label="Vizualizare">
+          {(["deck", "list"] as const).map((v) => (
+            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={`min-h-9 px-3 font-mono text-[11px] uppercase tracking-[0.14em] ${view === v ? "bg-bone text-[#0a0a0a]" : "text-muted"}`}>
+              {v === "deck" ? "Pe rând" : "Listă"}
+            </button>
+          ))}
+          <button type="button" className="btn ml-2 min-h-9" disabled={pending} onClick={() => draw(board.scope)}>
+            Trage mai multe
+          </button>
+        </div>
+      </div>
+
+      {lastSkip && (
+        <div className="tl-toast flex flex-wrap items-center gap-2" role="group" aria-label="De ce l-ai sărit?">
+          <span className="label !text-[9px]">De ce? (opțional)</span>
+          {REASONS.map(([r, label]) => (
+            <button key={r} type="button" className="chip" onClick={() => skipReason(lastSkip, r)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {offer && (
+        <div className="flex flex-wrap items-center gap-3 bg-bone p-3 text-[#0a0a0a]" role="alertdialog" aria-label="Filtru propus">
+          <span className="font-medium">{offer.text}</span>
+          <button type="button" className="bg-[#0a0a0a] px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-bone" onClick={() => acceptOffer(offer)}>
+            Da, ascunde
+          </button>
+          <button type="button" className="px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em]" onClick={() => setOffer(null)}>
+            Nu
+          </button>
+        </div>
+      )}
+
+      {view === "deck" ? (
+        current ? (
+          <JobCard key={current.jobId} c={current} position={`${visible.indexOf(current) + 1} / ${visible.length}`} onSave={() => move(current, "saved")} onSkip={() => move(current, "skipped")} onConfirm={(label, from) => confirm(current, label, from)} />
+        ) : (
+          <Empty />
+        )
+      ) : (
+        <JobList cards={visible} onPick={(i) => { setIndex(i); setView("deck"); }} />
+      )}
+
+      {board.filtered.length > 0 && (
+        <details className="border-t border-line pt-4">
+          <summary className="label cursor-pointer">Filtrate ({board.filtered.length})</summary>
+          <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
+            {board.filtered.map((c) => (
+              <li key={c.jobId} className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+                <a href={c.url} target="_blank" rel="noopener noreferrer" className="text-body">
+                  {c.title} · {c.company}
+                </a>
+                <span className="label !text-[9px]">{c.match.hidden}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {board.errors.length > 0 && <p className="label m-0 !text-[9px]">Nu au răspuns acum: {board.errors.map((e) => e.source).join(", ")}</p>}
+    </div>
+  );
+}
+
+function Empty() {
+  return (
+    <div className="flex min-h-64 flex-col items-start justify-center gap-3 bg-[#1a1918] p-8">
+      <p className="display m-0 text-4xl">Gata cu ce era aici.</p>
+      <p className="m-0 text-body">Trage mai multe, schimbă unde cauți sau lipește un anunț găsit pe alt site.</p>
+    </div>
+  );
+}
+
+function CountUp({ to }: { to: number }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let raf = 0;
+    if (reduced()) {
+      raf = requestAnimationFrame(() => setN(to));
+      return () => cancelAnimationFrame(raf);
+    }
+    const t0 = performance.now();
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - t0) / 700);
+      setN(Math.round(to * (1 - (1 - k) ** 3)));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [to]);
+  return <>{n}</>;
+}
+
+function Meter({ score }: { score: number }) {
+  const on = Math.round(score / 10);
+  return (
+    <div className="flex h-8 items-end gap-1" aria-hidden="true">
+      {Array.from({ length: 10 }, (_, i) => (
+        <span key={i} className={`w-2.5 ${i < on ? "bg-bone" : "bg-[#3a3835]"}`} style={{ height: `${40 + i * 6}%` }} />
+      ))}
+    </div>
+  );
+}
+
+const PART_NAMES: Record<string, string> = { skills: "Skilluri", years: "Ani", level: "Nivel", lang: "Limbi", place: "Loc" };
+
+function JobCard({ c, position, onSave, onSkip, onConfirm }: { c: Card; position: string; onSave: () => void; onSkip: () => void; onConfirm: (label: string, from: string) => void }) {
+  const [dx, setDx] = useState(0);
+  const [declined, setDeclined] = useState<string[]>([]);
+  const startX = useRef<number | null>(null);
+  // Swipe on touch: past 90 px it counts.
+  const down = (e: ReactPointerEvent) => {
+    if (e.pointerType !== "touch" || (e.target as HTMLElement).closest("button, a")) return;
+    startX.current = e.clientX;
+  };
+  const moveP = (e: ReactPointerEvent) => startX.current !== null && setDx(e.clientX - startX.current);
+  const up = () => {
+    if (startX.current === null) return;
+    startX.current = null;
+    if (dx > 90) onSave();
+    else if (dx < -90) onSkip();
+    setDx(0);
+  };
+  const m = c.match;
+  const sourceHref = SOURCE_LINK[c.source];
+  return (
+    <article
+      className="deck-in grid touch-pan-y gap-8 bg-[#1a1918] p-6 sm:p-10 md:grid-cols-[16rem_minmax(0,1fr)]"
+      style={{ transform: dx ? `translateX(${dx}px) rotate(${dx / 40}deg)` : undefined, transition: dx ? "none" : "transform 200ms" }}
+      onPointerDown={down}
+      onPointerMove={moveP}
+      onPointerUp={up}
+      onPointerCancel={up}
+      aria-label={`${c.title}, ${c.company}: ${m.score} din 100`}
+    >
+      <div className="flex flex-col gap-3">
+        <span className="label !text-[9px]">{position}</span>
+        <p className="display m-0 text-7xl leading-none tabular-nums">
+          <CountUp to={m.score} />
+        </p>
+        <Meter score={m.score} />
+        <p className="label m-0 !text-bone">{VERDICT[m.verdict] ?? m.verdict}</p>
+        {m.thin && <p className="label m-0 !text-[9px]">Anunț sumar: scorul e prudent</p>}
+        <dl className="m-0 mt-2 grid grid-cols-[5rem_1fr] gap-y-1 font-mono text-[10px] text-muted">
+          {Object.entries(m.parts).map(([k, v]) => (
+            <div key={k} className="contents">
+              <dt>{PART_NAMES[k]}</dt>
+              <dd className="m-0 tabular-nums">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-5">
+        <div>
+          <h2 className="display m-0 text-3xl leading-tight sm:text-4xl">{c.title}</h2>
+          <p className="m-0 mt-1 text-body">
+            {[c.company, c.location, c.salary].filter(Boolean).join(" · ")}
+          </p>
+          <p className="label m-0 mt-1 !text-[9px]">
+            {c.credit ? (
+              <>
+                via{" "}
+                {sourceHref ? (
+                  <a href={sourceHref} target="_blank" rel="noopener noreferrer" className="underline">
+                    {c.credit}
+                  </a>
+                ) : (
+                  c.credit
+                )}
+              </>
+            ) : (
+              "lipit de tine"
+            )}
+            {c.occupation ? ` · ${c.occupation}` : ""}
+          </p>
+        </div>
+
+        {m.why.length > 0 && (
+          <div>
+            <p className="label m-0 mb-2">De ce tu</p>
+            <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+              {m.why.map((w, i) => (
+                <li key={i} className={i === 3 ? "text-sm text-muted italic" : "text-sm text-body"}>
+                  {w}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {m.missing.length > 0 && (
+          <div>
+            <p className="label m-0 mb-2">Ce lipsește</p>
+            <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+              {m.missing.map((x) =>
+                x.maybe && !declined.includes(x.label) ? (
+                  <li key={x.skillId} className="flex flex-wrap items-center gap-2 border border-dashed border-bone px-3 py-1.5 text-sm">
+                    <span>
+                      Poate îl ai: ai lucrat cu {x.maybe}. Confirmi {x.label}?
+                    </span>
+                    <button type="button" className="bg-bone px-2 py-0.5 font-mono text-[10px] uppercase text-[#0a0a0a]" onClick={() => onConfirm(x.label, x.maybe!)}>
+                      Da
+                    </button>
+                    <button type="button" className="px-2 py-0.5 font-mono text-[10px] uppercase text-muted" onClick={() => setDeclined((d) => [...d, x.label])}>
+                      Nu
+                    </button>
+                  </li>
+                ) : (
+                  <li key={x.skillId} className={`px-3 py-1.5 text-sm ${x.must ? "border border-line text-body" : "text-muted"}`}>
+                    Nicio dovadă: {x.label}
+                  </li>
+                ),
+              )}
+            </ul>
+          </div>
+        )}
+
+        <div className="mt-auto flex flex-wrap gap-2 pt-2">
+          <button type="button" className="btn min-h-11 flex-1 sm:flex-none" onClick={onSkip}>
+            ← Sari
+          </button>
+          {c.url && (
+            <a href={c.url} target="_blank" rel="noopener noreferrer" className="btn min-h-11 flex-1 no-underline sm:flex-none">
+              Deschide ↵
+            </a>
+          )}
+          <a href={`/jobs/${c.jobId}/tailor`} className="btn min-h-11 flex-1 no-underline sm:flex-none" title="Un CV și o scrisoare pentru acest job">
+            Adaptează CV
+          </a>
+          <button type="button" className="btn-primary min-h-11 flex-1 sm:flex-none" onClick={onSave}>
+            Salvează →
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function JobList({ cards, onPick }: { cards: Card[]; onPick: (i: number) => void }) {
+  if (!cards.length) return <Empty />;
+  return (
+    <ol className="m-0 flex list-none flex-col p-0">
+      {cards.map((c, i) => (
+        <li key={c.jobId} className="border-b border-line">
+          <button type="button" onClick={() => onPick(i)} className="grid w-full grid-cols-[2rem_minmax(0,1fr)_3rem] items-center gap-4 py-3 text-left sm:grid-cols-[2rem_minmax(0,1fr)_10rem_3rem]">
+            <span className="label">{i + 1}</span>
+            <span className="min-w-0">
+              <span className="block truncate text-ink">{c.title}</span>
+              <span className="block truncate text-sm text-muted">{[c.company, c.location].filter(Boolean).join(" · ")}</span>
+            </span>
+            <span className="hidden h-1.5 bg-[#3a3835] sm:block">
+              <span className="block h-full bg-bone" style={{ width: `${c.match.score}%` }} />
+            </span>
+            <span className="display text-right text-2xl tabular-nums">{c.match.score}</span>
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+}

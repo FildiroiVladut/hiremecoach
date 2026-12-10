@@ -1,0 +1,81 @@
+{
+ "id": "generic",
+ "name": "Orice meserie (ESCO)",
+ "domains": [],
+ "isco": [],
+ "skillAliases": {},
+ "titleAliases": {
+  "sofer camion": "lorry driver",
+  "sofer tir": "lorry driver",
+  "sofer de tir": "lorry driver",
+  "sofer profesionist": "lorry driver",
+  "sofer international": "lorry driver",
+  "sofer categoria ce": "lorry driver",
+  "sofer c+e": "lorry driver",
+  "sofer livrator": "car and van delivery driver",
+  "curier": "car and van delivery driver",
+  "stivuitorist": "forklift operator",
+  "manipulant marfa": "warehouse worker",
+  "lucrator comercial": "shop assistant",
+  "casier": "cashier",
+  "agent de paza": "security guard",
+  "femeie de serviciu": "building cleaner",
+  "ingrijitor": "building cleaner",
+  "sudor": "welder",
+  "electrician": "electrician",
+  "instalator": "plumber",
+  "zidar": "bricklayer",
+  "mecanic auto": "motor vehicle technician",
+  "operator productie": "automated assembly line operator"
+ },
+ "seniority": {
+  "junior": [],
+  "mid": [],
+  "senior": [],
+  "lead": []
+ },
+ "sources": {
+  "feeds": [
+   {
+    "id": "jooble",
+    "scope": "ro"
+   },
+   {
+    "id": "careerjet",
+    "scope": "ro"
+   }
+  ]
+ },
+ "searchLinks": [
+  {
+   "label": "eJobs",
+   "url": "https://www.ejobs.ro/locuri-de-munca/{city}/{q}",
+   "scope": "ro"
+  },
+  {
+   "label": "BestJobs",
+   "url": "https://www.bestjobs.eu/ro/locuri-de-munca?keyword={q}&location={city}",
+   "scope": "ro"
+  },
+  {
+   "label": "OLX Locuri de muncă",
+   "url": "https://www.olx.ro/locuri-de-munca/q-{q}/",
+   "scope": "ro"
+  },
+  {
+   "label": "LinkedIn Jobs",
+   "url": "https://www.linkedin.com/jobs/search/?keywords={q}&location={city}%2C%20Romania",
+   "scope": "ro"
+  },
+  {
+   "label": "Hipo",
+   "url": "https://www.hipo.ro/locuri-de-munca/cautajob/{q}/{city}",
+   "scope": "ro"
+  },
+  {
+   "label": "EURES",
+   "url": "https://europa.eu/eures/portal/jv-se/search?keywordsEverywhere={q}",
+   "scope": "abroad"
+  }
+ ]
+}

@@ -1,0 +1,507 @@
+{
+ "apiVersion": "1",
+ "jobs": [
+  {
+   "id": "92208273-951b-4388-935b-037624fe1725",
+   "title": "Senior Solutions Engineer (Remote Europe)",
+   "department": "Sales",
+   "team": "Solutions Engineering",
+   "employmentType": "FullTime",
+   "location": "Germany",
+   "secondaryLocations": [
+    {
+     "location": "Bosnia",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Bosnia"
+      }
+     }
+    },
+    {
+     "location": "Romania",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Romania"
+      }
+     }
+    },
+    {
+     "location": "Norway",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Norway"
+      }
+     }
+    },
+    {
+     "location": "Estonia",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Estonia"
+      }
+     }
+    },
+    {
+     "location": "Latvia",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Latvia"
+      }
+     }
+    },
+    {
+     "location": "Slovenia",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Slovenia"
+      }
+     }
+    },
+    {
+     "location": "Italy",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Italy"
+      }
+     }
+    },
+    {
+     "location": "Netherlands",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Netherlands"
+      }
+     }
+    },
+    {
+     "location": "Hungary",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Hungary"
+      }
+     }
+    },
+    {
+     "location": "Moldova",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Moldova"
+      }
+     }
+    },
+    {
+     "location": "Kosovo",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Kosovo"
+      }
+     }
+    },
+    {
+     "location": "Portugal",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Portugal"
+      }
+     }
+    },
+    {
+     "location": "France",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "France"
+      }
+     }
+    },
+    {
+     "location": "Poland",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Poland"
+      }
+     }
+    },
+    {
+     "location": "Serbia",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Serbia"
+      }
+     }
+    },
+    {
+     "location": "Austria",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Austria"
+      }
+     }
+    },
+    {
+     "location": "Finland",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Finland"
+      }
+     }
+    },
+    {
+     "location": "Montenegro",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Montenegro"
+      }
+     }
+    },
+    {
+     "location": "Albania",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Albania"
+      }
+     }
+    },
+    {
+     "location": "Lithuania",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Lithuania"
+      }
+     }
+    },
+    {
+     "location": "Slovakia",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Slovakia"
+      }
+     }
+    },
+    {
+     "location": "Ireland",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Ireland"
+      }
+     }
+    },
+    {
+     "location": "Bulgaria",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Bulgaria"
+      }
+     }
+    },
+    {
+     "location": "Denmark",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Denmark"
+      }
+     }
+    },
+    {
+     "location": "Belgium",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Belgium"
+      }
+     }
+    },
+    {
+     "location": "Czech Republic",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Czech Republic"
+      }
+     }
+    },
+    {
+     "location": "United Kingdom",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "United Kingdom"
+      }
+     }
+    },
+    {
+     "location": "Croatia",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Croatia"
+      }
+     }
+    },
+    {
+     "location": "Spain",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Spain"
+      }
+     }
+    },
+    {
+     "location": "Greece",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Greece"
+      }
+     }
+    },
+    {
+     "location": "Ukraine",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Ukraine"
+      }
+     }
+    },
+    {
+     "location": "Sweden",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Sweden"
+      }
+     }
+    }
+   ],
+   "publishedAt": "2026-11-26T16:16:41.328+00:00",
+   "isListed": true,
+   "isRemote": true,
+   "workplaceType": "Remote",
+   "address": {
+    "postalAddress": {
+     "addressCountry": "Germany"
+    }
+   },
+   "jobUrl": "https://jobs.ashbyhq.com/n8n/92208273-951b-4388-935b-037624fe1725",
+   "applyUrl": "https://jobs.ashbyhq.com/n8n/92208273-951b-4388-935b-037624fe1725/application",
+   "descriptionHtml": "<p style=\"min-height:1.5em\"><strong>The AI orchestration of your wildest imagination.</strong></p><p style=\"min-height:1.5em\">n8n is the open workflow orchestration platform built for the new era of AI. We give technical teams the freedom of code with the speed of no-code, so they can automate faster, smarter, and without limits. Backed by a fiercely inventive community and 500+ builder-approved integrations, we’re changing the way people bring systems together and scale ideas for impact.</p><p style=\"min-height:1.5em\"></p><p style=\"min-height:1.5em\">Since our founding in 2019, we’ve grown into a diverse team of over 450 - working across Europe and the US, connected by a shared builder spirit and with our centre of gravity in Berlin. Along the way, we’ve:</p><p style=\"min-height:1.5em\"></p><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Cultivated a community of more than 650,000 active developers and builders</p></li><li><p style=\"min-height:1.5em\">Earned 210K+ GitHub stars, making us one of the world’s Top 40 most popular projects</p></li><li><p style=\"min-height:1.5em\">Backed by top investors, from Sequoia’s first German seed to our SAP's recent strategic investment - bringing us to a $5.2bn valuation</p></li><li><p style=\"min-height:1.5em\">Built an awesome culture (check out our latest <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://www.youtube.com/watch?v=BepFjeYpV2k&amp;feature=youtu.be\">offsite</a>)</p></li></ul><p style=\"min-height:1.5",
+   "descriptionPlain": "The AI orchestration of your wildest imagination.\n\nn8n is the open workflow orchestration platform built for the new era of AI. We give technical teams the freedom of code with the speed of no-code, so they can automate faster, smarter, and without limits. Backed by a fiercely inventive community and 500+ builder-approved integrations, we’re changing the way people bring systems together and scale ideas for impact.\n\n\n\nSince our founding in 2019, we’ve grown into a diverse team of over 450 - working across Europe and the US, connected by a shared builder spirit and with our centre of gravity in Berlin. Along the way, we’ve:\n\n\n\n - Cultivated a community of more than 650,000 active developers and builders\n\n - Earned 210K+ GitHub stars, making us one of the world’s Top 40 most popular projects\n\n - Backed by top investors, from Sequoia’s first German seed to our SAP's recent strategic investment - bringing us to a $5.2bn valuation\n\n - Built an awesome culture (check out our latest offsite https://www.youtube.com/watch?v=BepFjeYpV2k&feature=youtu.be)\n\n\nThat’s the company we’ve built. Now we’d love to see what you can build. If you’re applying, try n8n out - whether you’re technical or not - and share a screenshot of your first workflow with us. The easiest place to start is here: app.n8n.cloud/register http://app.n8n.cloud/register.\n\n\n\nWe’re in a defining moment of an incredible journey. Come and build with us.\n\n\nABOUT THE ROLE\n\nAs a Solutions Engineer, you will be the primary tech"
+  },
+  {
+   "id": "49e569f0-503e-4e42-a1ba-7e63684e90d3",
+   "title": "Sr Security Engineer | Remote | Europe",
+   "department": "Engineering",
+   "team": "Security",
+   "employmentType": "FullTime",
+   "location": "Germany",
+   "secondaryLocations": [
+    {
+     "location": "Bosnia",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Bosnia"
+      }
+     }
+    },
+    {
+     "location": "Norway",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Norway"
+      }
+     }
+    },
+    {
+     "location": "Estonia",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Estonia"
+      }
+     }
+    },
+    {
+     "location": "Latvia",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Latvia"
+      }
+     }
+    },
+    {
+     "location": "Slovenia",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Slovenia"
+      }
+     }
+    },
+    {
+     "location": "Netherlands",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Netherlands"
+      }
+     }
+    },
+    {
+     "location": "Hungary",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Hungary"
+      }
+     }
+    },
+    {
+     "location": "Kosovo",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Kosovo"
+      }
+     }
+    },
+    {
+     "location": "Portugal",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Portugal"
+      }
+     }
+    },
+    {
+     "location": "Poland",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Poland"
+      }
+     }
+    },
+    {
+     "location": "Serbia",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Serbia"
+      }
+     }
+    },
+    {
+     "location": "Austria",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Austria"
+      }
+     }
+    },
+    {
+     "location": "Finland",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Finland"
+      }
+     }
+    },
+    {
+     "location": "Albania",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Albania"
+      }
+     }
+    },
+    {
+     "location": "Lithuania",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Lithuania"
+      }
+     }
+    },
+    {
+     "location": "Slovakia",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Slovakia"
+      }
+     }
+    },
+    {
+     "location": "Ireland",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Ireland"
+      }
+     }
+    },
+    {
+     "location": "Bulgaria",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Bulgaria"
+      }
+     }
+    },
+    {
+     "location": "Denmark",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Denmark"
+      }
+     }
+    },
+    {
+     "location": "Belgium",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Belgium"
+      }
+     }
+    },
+    {
+     "location": "Czech Republic",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Czech Republic"
+      }
+     }
+    },
+    {
+     "location": "United Kingdom",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "United Kingdom"
+      }
+     }
+    },
+    {
+     "location": "Croatia",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Croatia"
+      }
+     }
+    },
+    {
+     "location": "Spain",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Spain"
+      }
+     }
+    },
+    {
+     "location": "Greece",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Greece"
+      }
+     }
+    }
+   ],
+   "publishedAt": "2026-10-13T13:48:21.468+00:00",
+   "isListed": true,
+   "isRemote": true,
+   "workplaceType": "Remote",
+   "address": {
+    "postalAddress": {
+     "addressCountry": "Germany"
+    }
+   },
+   "jobUrl": "https://jobs.ashbyhq.com/n8n/49e569f0-503e-4e42-a1ba-7e63684e90d3",
+   "applyUrl": "https://jobs.ashbyhq.com/n8n/49e569f0-503e-4e42-a1ba-7e63684e90d3/application",
+   "descriptionHtml": "<p style=\"min-height:1.5em\"><strong>The AI orchestration of your wildest imagination.</strong></p><p style=\"min-height:1.5em\">n8n is the open workflow orchestration platform built for the new era of AI. We give technical teams the freedom of code with the speed of no-code, so they can automate faster, smarter, and without limits. Backed by a fiercely inventive community and 500+ builder-approved integrations, we’re changing the way people bring systems together and scale ideas for impact.</p><p style=\"min-height:1.5em\"></p><p style=\"min-height:1.5em\">Since our founding in 2019, we’ve grown into a diverse team of over 450 - working across Europe and the US, connected by a shared builder spirit and with our centre of gravity in Berlin. Along the way, we’ve:</p><p style=\"min-height:1.5em\"></p><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">Cultivated a community of more than 650,000 active developers and builders</p></li><li><p style=\"min-height:1.5em\">Earned 210K+ GitHub stars, making us one of the world’s Top 40 most popular projects</p></li><li><p style=\"min-height:1.5em\">Backed by top investors, from Sequoia’s first German seed to our SAP's recent strategic investment - bringing us to a $5.2bn valuation</p></li><li><p style=\"min-height:1.5em\">Built an awesome culture (check out our latest <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://www.youtube.com/watch?v=BepFjeYpV2k&amp;feature=youtu.be\">offsite</a>)</p></li></ul><p style=\"min-height:1.5",
+   "descriptionPlain": "The AI orchestration of your wildest imagination.\n\nn8n is the open workflow orchestration platform built for the new era of AI. We give technical teams the freedom of code with the speed of no-code, so they can automate faster, smarter, and without limits. Backed by a fiercely inventive community and 500+ builder-approved integrations, we’re changing the way people bring systems together and scale ideas for impact.\n\n\n\nSince our founding in 2019, we’ve grown into a diverse team of over 450 - working across Europe and the US, connected by a shared builder spirit and with our centre of gravity in Berlin. Along the way, we’ve:\n\n\n\n - Cultivated a community of more than 650,000 active developers and builders\n\n - Earned 210K+ GitHub stars, making us one of the world’s Top 40 most popular projects\n\n - Backed by top investors, from Sequoia’s first German seed to our SAP's recent strategic investment - bringing us to a $5.2bn valuation\n\n - Built an awesome culture (check out our latest offsite https://www.youtube.com/watch?v=BepFjeYpV2k&feature=youtu.be)\n\n\nThat’s the company we’ve built. Now we’d love to see what you can build. If you’re applying, try n8n out - whether you’re technical or not - and share a screenshot of your first workflow with us. The easiest place to start is here: app.n8n.cloud/register http://app.n8n.cloud/register.\n\n\n\nWe’re in a defining moment of an incredible journey. Come and build with us.\n\n🎯 Your main goal will be to strengthen n8n’s product and platform secu"
+  }
+ ]
+}
