@@ -43,8 +43,10 @@ function evenSplit(e: ParsedEntry, n: number): { start: number; end: number }[] 
 function grouped(e: ParsedEntry): ParsedEntry[] | null {
   const titled = GROUP_TITLE.test(e.title.value.trim());
   const joined = e.title.value.includes(GROUP_SEP);
-  const roles = titled || joined ? (groupedRoles(e.descriptionText) ?? groupedRoles(e.summary.value) ?? groupedRoles(e.result)) : null;
-  if (!roles || roles.length < 2) return null;
+  // "Earlier career" over one line is that one role; a joined title needs its list.
+  const min = titled ? 1 : 2;
+  const roles = titled || joined ? (groupedRoles(e.descriptionText, min) ?? groupedRoles(e.summary.value, min) ?? groupedRoles(e.result, min)) : null;
+  if (!roles || roles.length < min) return titled ? [{ ...e, container: true }] : null;
   const parts = evenSplit(e, roles.length);
   const label = `${e.title.value.includes(GROUP_SEP) ? "rolurile anterioare" : `„${e.title.value}”`} ${e.period.value}`;
   return roles.map((r, k) => {
@@ -70,8 +72,13 @@ function grouped(e: ParsedEntry): ParsedEntry[] | null {
 
 const VENUE = /^(.+?),\s*([\p{Lu}][\p{L}' -]+?)(?:\s+(.*))?$/u;
 
+const PLACEMENTS = /placements|stag(?:e|ii)\b|internships/i;
+
 function placements(e: ParsedEntry): ParsedEntry[] | null {
   if (!/placement|stag(?:e|ii|iu)|internship/i.test(`${e.organization.value} ${e.title.value}`)) return null;
+  // Several stages without their kitchens' names: one stage block that stands for them.
+  const many = PLACEMENTS.test(`${e.organization.value} ${e.title.value}`);
+  const unsplit: ParsedEntry = { ...e, kind: field("stagiu", 0.85), container: many };
   const segments = e.descriptionText.split(/\s+·\s+|\n/);
   const venues: { name: string; place: string; badges: string[] }[] = [];
   for (const seg of segments) {
@@ -83,7 +90,7 @@ function placements(e: ParsedEntry): ParsedEntry[] | null {
     } else if (venues.length && recognitionsIn(seg)) venues[venues.length - 1].badges.push(...recognitionsIn(seg)!);
     else if (venues.length) break;
   }
-  if (venues.length < 2) return null;
+  if (venues.length < 2) return [unsplit];
   const names = venues.map((v) => v.name);
   return venues.map((v) => ({
     ...e,
@@ -96,7 +103,30 @@ function placements(e: ParsedEntry): ParsedEntry[] | null {
   }));
 }
 
+const SCHOOL = /(?:University|Universitatea|Academy|Academia|College|Colegiul|Institute|Institutul|Polytechnic|Politehnica|School|Școala|Scoala)\b/u;
+
+/**
+ * "Bachelor's Degree, Faculty of … Informatics Bucharest University of Economic Studies"
+ * with no school read apart: the school is the tail from the place before
+ * "University" (or "University" itself) to the end.
+ */
+function school(e: ParsedEntry): ParsedEntry {
+  if (e.kind.value !== "curs" || e.organization.value.trim()) return e;
+  const t = e.title.value;
+  const m = t.match(SCHOOL);
+  if (!m || m.index === undefined || m.index === 0) return e;
+  let at = m.index;
+  // "Universitatea Babeș-Bolyai": the school's own name comes after; "Bucharest University": the place before it.
+  const before = t.slice(0, at).trim().split(/\s+/);
+  const last = before[before.length - 1]?.replace(/[,.]$/, "") ?? "";
+  if (last && isPlace(last)) at = t.lastIndexOf(last, at);
+  const title = t.slice(0, at).replace(/[\s,;–-]+$/, "").trim();
+  const org = t.slice(at).trim();
+  if (!title || org.split(/\s+/).length < 2) return e;
+  return { ...e, title: field(title, e.title.confidence), organization: field(org, 0.85) };
+}
+
 /** One entry, or the several jobs it holds. */
 export function splitEntry(e: ParsedEntry): ParsedEntry[] {
-  return grouped(e) ?? placements(e) ?? [e];
+  return (grouped(e) ?? placements(e) ?? [e]).map(school);
 }

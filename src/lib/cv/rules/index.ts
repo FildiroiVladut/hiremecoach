@@ -188,7 +188,7 @@ export function toCvImport(cv: ParsedCv, now = new Date()): CvImport {
       description: e.summary.value,
       result: e.result,
       // The quiz keeps years only, which a year-only period gives for sure.
-      check: { role, organization, period: field(e.period.value, e.start ? 0.95 : 0), description: e.summary },
+      check: { role, organization, period: field(e.period.value, !e.start ? 0 : e.period.confidence < 0.6 ? e.period.confidence : 0.95), description: e.summary },
     };
   });
   const yearsFor = (pattern: RegExp) => {
@@ -222,6 +222,7 @@ export function toCvImport(cv: ParsedCv, now = new Date()): CvImport {
     result: e.result,
     recognitions: e.recognitions,
     guess: e.guess,
+    container: e.container,
   }));
   return {
     experiences,

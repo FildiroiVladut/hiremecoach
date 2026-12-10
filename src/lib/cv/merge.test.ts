@@ -34,6 +34,10 @@ describe("the decision table", () => {
   it("asks when one side has no company but title and time agree", () => {
     expect(decide(at("Head Chef", "Barko", "2024-01", "2025-12"), at("Head Chef", "", "2024-01", "2025-12"), NOW)).toBe("ask");
   });
+  it("flags one job told with two periods that don't meet", () => {
+    expect(decide(at("IT Project Manager", "Nion", "2019-01", "2020-12"), at("IT Project Manager", "Nion SRL", "2022-01", "2024-12"), NOW)).toBe("conflict");
+    expect(normOrg("Barko · Râmnicu")).toBe(normOrg("Barko, Râmnicu Vâlcea"));
+  });
   it("keeps apart anything else", () => {
     expect(decide(at("Sous Chef", "Grano", "2025-01", "2026-12"), at("Head Chef", "Barko", "2024-01", "2025-12"), NOW)).toBe("new");
   });
@@ -52,6 +56,8 @@ describe("combine", () => {
     const c = combine([cv, li]);
     expect(c).toMatchObject({ role: "Sous Chef", organization: "Grano Restaurant", start: "2025-03", yearOnly: false, recognitions: ["Gambero Rosso"] });
     expect(c.from).toMatchObject({ role: "cv-1", organization: "li-2", period: "li-2" });
-    expect(c.description).toBe("Fresh pasta daily. Trained 4 cooks. Ran the pass on weekends.");
+    // The richest description, whole: the one with a number in it.
+    expect(c.description).toBe("Fresh pasta daily. Trained 4 cooks.");
+    expect(c.from.description).toBe("cv-1");
   });
 });

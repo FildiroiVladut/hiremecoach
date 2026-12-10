@@ -48,13 +48,15 @@ export interface DraftExperience {
   asks?: Ask[];
   /** Questions already answered, so a rebuild doesn't ask again. */
   answered?: string[];
+  /** Stands for several jobs ("Earlier career"): dropped once other blocks hold them. */
+  container?: boolean;
 }
 
 export type EditedField = "kind" | "role" | "organization" | "location" | "period" | "description";
 
 export interface Ask {
   id: string;
-  type: "period" | "kind" | "same";
+  type: "period" | "kind" | "same" | "conflict";
   question: string;
   /** The words in the CV the question comes from. */
   why?: string;
@@ -62,6 +64,10 @@ export interface Ask {
   no?: Partial<DraftExperience>;
   /** For "same": the other block. */
   other?: string;
+  /** For "conflict": the entry telling the job with the other period. */
+  entry?: string;
+  /** For "conflict": the two periods, as shown. */
+  periods?: [string, string];
 }
 
 export interface ExperienceCheck {

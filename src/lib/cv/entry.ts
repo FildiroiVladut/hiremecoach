@@ -34,9 +34,12 @@ export interface SourceEntry {
   guess?: PeriodGuess;
   /** "2 ani", with no dates: the length in months. */
   months?: number;
+  /** Stands for several jobs ("Earlier career", "placements"): dropped once other blocks hold them. */
+  container?: boolean;
 }
 
-export type SourceKind = "cv" | "linkedin" | "text";
+/** "saved": what was already in the profile before sources existed. */
+export type SourceKind = "cv" | "linkedin" | "text" | "saved";
 
 export interface Source {
   id: string;
@@ -48,4 +51,4 @@ export interface Source {
 }
 
 /** "CV", "LI", "TXT": the source line printed on a block. */
-export const SOURCE_TAG: Record<SourceKind, string> = { cv: "CV", linkedin: "LI", text: "TXT" };
+export const SOURCE_TAG: Record<SourceKind, string> = { cv: "CV", linkedin: "LI", text: "TXT", saved: "SALVAT" };

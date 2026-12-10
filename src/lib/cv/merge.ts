@@ -46,9 +46,12 @@ export function jaroWinkler(a: string, b: string): number {
 const LEGAL = /(?<![\p{L}\d])(?:s\.?r\.?l\.?|s\.?a\.?|ltd|gmbh|inc|llc|pfa|ii|sas|bv|plc)(?![\p{L}\d])/gu;
 const GENERIC = /(?<![\p{L}\d])(?:restaurant|bistro|the|company|compania|firma|cafe|bar|hotel|club|group|grup)(?![\p{L}\d])/gu;
 
-/** "Grano Restaurant S.R.L., Bucharest" → "grano". The place after a comma is not part of the name. */
+/**
+ * "Grano Restaurant S.R.L., Bucharest" → "grano", "Barko · Râmnicu" → "barko".
+ * The place after a comma or a "·" is not part of the name.
+ */
 export const normOrg = (s: string) =>
-  fold(s.split(/\s*,\s*/)[0] ?? "")
+  fold(s.split(/\s*,\s*|\s+·\s+/)[0] ?? "")
     .replace(/[’'`´]/g, "")
     .replace(LEGAL, " ")
     .replace(GENERIC, " ")
@@ -117,15 +120,20 @@ export function overlap(a: Span, b: Span, now = new Date()): number {
 
 // ---------- decision ----------
 
-export type Decision = "merge" | "ask" | "new";
+export type Decision = "merge" | "ask" | "conflict" | "new";
 
 type Comparable = Pick<SourceEntry, "role" | "organization" | "start" | "end" | "ongoing">;
 
 /**
- * | condition                                                     | action |
- * | org ≥ 0.88 and (overlap ≥ 0.5 or (title ≥ 0.85 and overlap > 0)) | merge  |
- * | one side has no organization, title ≥ 0.85, overlap ≥ 0.5       | ask    |
- * | anything else                                                   | new    |
+ * | condition                                                         | action   |
+ * | org ≥ 0.88 and (overlap ≥ 0.5 or (title ≥ 0.85 and overlap > 0))    | merge    |
+ * | one side has no organization, title ≥ 0.85, overlap ≥ 0.5           | ask      |
+ * | org ≥ 0.88, title ≥ 0.85, both dated, no shared month               | conflict |
+ * | anything else                                                       | new      |
+ *
+ * conflict: one job told with two periods ("Nion 2019–2020" and "Nion
+ * 2022–2024"). It stays one block and the person picks a period, or says it
+ * was two stints.
  */
 export function decide(a: Comparable, b: Comparable, now = new Date()): Decision {
   const org = orgScore(a.organization, b.organization);
@@ -133,6 +141,7 @@ export function decide(a: Comparable, b: Comparable, now = new Date()): Decision
   const time = overlap(a, b, now);
   if (org >= 0.88 && (time >= 0.5 || (title >= 0.85 && time > 0))) return "merge";
   if ((!normOrg(a.organization) || !normOrg(b.organization)) && title >= 0.85 && time >= 0.5) return "ask";
+  if (org >= 0.88 && title >= 0.85 && a.start && b.start && time === 0) return "conflict";
   return "new";
 }
 
@@ -147,7 +156,7 @@ export function bestMatch<T extends Comparable & { blocked?: boolean }>(
     if (b.blocked) return;
     const decision = decide(b, entry, now);
     if (decision === "new") return;
-    const score = (decision === "merge" ? 2 : 1) + orgScore(b.organization, entry.organization) + overlap(b, entry, now);
+    const score = (decision === "merge" ? 3 : decision === "conflict" ? 2 : 1) + orgScore(b.organization, entry.organization) + overlap(b, entry, now);
     if (score > best.score) best = { decision, index, score };
   });
   return { decision: best.decision, index: best.index };
@@ -164,8 +173,12 @@ export interface Combined extends Omit<SourceEntry, "id" | "source" | "roleOptio
   from: Partial<Record<MergedField, string>>;
 }
 
-const sentences = (s: string) => s.split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean);
-const MAX_SUMMARY = 420;
+/**
+ * How much a description says: facts with numbers count most, then sentences,
+ * then length. Merged blocks keep the richest one whole, never a patchwork.
+ */
+export const richness = (s: string) =>
+  (s.match(/\d+[\d.,%+–-]*/g)?.length ?? 0) * 3 + s.split(/(?<=[.!?;])\s+/).filter((x) => x.trim().length > 12).length * 2 + Math.min(s.length, 600) / 100;
 
 /** Picks the entry most sure of a field; on a tie the longer text, or the more precise period. */
 function pick(entries: SourceEntry[], sure: (e: SourceEntry) => number, tie: (e: SourceEntry) => number): SourceEntry {
@@ -178,17 +191,14 @@ export function combine(entries: SourceEntry[]): Combined {
   const role = pick(entries, (e) => (e.role ? e.roleSure : -1), (e) => e.role.length);
   const org = pick(entries, (e) => (e.organization ? e.orgSure : -1), (e) => e.organization.length);
   const place = pick(entries, (e) => (e.location ? 1 : 0), (e) => e.location.length);
-  const period = pick(entries, (e) => (e.start ? e.periodSure : -1), (e) => (e.yearOnly ? 0 : 1));
+  // On a tie, months beat years, then the narrower period: "2019 – 2020" over a shared "2017 – 2020".
+  const months = (e: SourceEntry) => monthsOf(e)?.reduce((a, b) => b - a) ?? 999;
+  const period = pick(entries, (e) => (e.start ? e.periodSure : -1), (e) => (e.yearOnly ? 0 : 1000) - months(e));
   const sector = entries.find((e) => e.sector)?.sector ?? "";
-  // The summary: every source's sentences, in the order the sources came, without near-repeats.
-  const bySure = entries.filter((e) => e.description);
-  const kept: string[] = [];
-  for (const s of bySure.flatMap((e) => sentences(e.description))) {
-    if (kept.some((k) => jaroWinkler(fold(k), fold(s)) >= 0.9)) continue;
-    if ([...kept, s].join(" ").length > MAX_SUMMARY && kept.length) break;
-    kept.push(s);
-  }
-  const description = kept.join(" ");
+  const richest = pick(entries, (e) => (e.description ? richness(e.description) : -1), (e) => e.description.length);
+  const description = richest.description;
+  const result = pick(entries, (e) => (e.result ? richness(e.result) : -1), () => 0).result;
+  const container = entries.every((e) => e.container);
   return {
     kind: kind.kind,
     kindSure: kind.kindSure,
@@ -206,7 +216,8 @@ export function combine(entries: SourceEntry[]): Combined {
     yearOnly: period.yearOnly,
     periodSure: period.start ? period.periodSure : 0,
     description,
-    result: entries.map((e) => e.result).find(Boolean) ?? "",
+    result,
+    container: container || undefined,
     recognitions: [...new Set(entries.flatMap((e) => e.recognitions))],
     guess: period.guess ?? entries.find((e) => e.guess)?.guess,
     months: entries.find((e) => e.months)?.months,
@@ -216,7 +227,7 @@ export function combine(entries: SourceEntry[]): Combined {
       organization: org.organization ? org.source : undefined,
       location: place.location ? place.source : undefined,
       period: period.start ? period.source : undefined,
-      description: bySure[0]?.description ? bySure[0].source : undefined,
+      description: description ? richest.source : undefined,
     },
   };
 }

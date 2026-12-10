@@ -4,6 +4,7 @@ import { useState } from "react";
 import { laneName } from "@/lib/cv/lanes";
 import type { Field } from "@/lib/cv/rules";
 import type { Source, SourceEntry } from "@/lib/cv/entry";
+import { AskCards, FollowUp } from "./AskCards";
 import { KIND_LABELS } from "./ExperienceCard";
 import type { DraftExperience, EditedField } from "./draft";
 import { isTextSource, periodLabel } from "./master";
@@ -108,6 +109,7 @@ export function BlockPanel({
   open,
   onPatch,
   onAnswer,
+  onResolve,
   onConfirm,
   onEdit,
   onRemove,
@@ -123,6 +125,7 @@ export function BlockPanel({
   open: number;
   onPatch: (patch: Partial<DraftExperience>) => void;
   onAnswer: (askId: string, yes: boolean) => void;
+  onResolve: (askId: string, choice: "a" | "b" | "both") => void;
   onConfirm: () => void;
   onEdit: () => void;
   onRemove: () => void;
@@ -146,7 +149,6 @@ export function BlockPanel({
   const check = exp.check ?? {};
   const from = (f: EditedField) => (exp.edited?.includes(f) ? "scris de tine" : fromLabel(exp.from?.[f], sources));
   const sure = [check.role, check.organization, check.period].filter((f) => !f || f.confidence >= PROBABLY).length;
-  const asks = exp.asks ?? [];
   const isNew = exp.state === "new";
   const period = periodLabel(exp);
   return (
@@ -174,43 +176,30 @@ export function BlockPanel({
         {(!exp.role || (check.role && check.role.confidence < PROBABLY)) && (
           <Tile label="Rol" value={exp.role} check={check.role} from={from("role")} question="ce rol aveai?" onSet={(role) => onPatch({ role })} />
         )}
-        <Tile
+        {/* A missing company or period is asked once, by the follow-up card below, not by its tile too. */}
+        {(exp.organization || exp.edited?.includes("organization")) && <Tile
           label="Firma"
           value={exp.organization || (exp.sector ? `o firmă de ${exp.sector}` : "")}
           check={exp.organization ? check.organization : { value: "", confidence: 0, candidates: check.organization?.candidates ?? [] }}
           from={from("organization")}
           question={exp.sector ? "cum se numea?" : "unde a fost?"}
           onSet={(organization) => onPatch({ organization })}
-        />
-        <Tile
-          label="Perioada"
-          value={period}
-          mono
-          check={check.period}
-          from={from("period")}
-          question="când a fost? · Editează"
-        />
+        />}
+        {exp.startYear && (
+          <Tile label="Perioada" value={period} mono check={check.period} from={from("period")} question="când a fost? · Editează" />
+        )}
         {exp.location && <Tile label="Locul" value={exp.location} from={from("location")} question="" />}
       </div>
 
-      {asks.map((a) => (
-        <div key={a.id} className="flex flex-col gap-2 bg-[rgb(235_232_225/0.06)] p-4 shadow-[inset_2px_0_0_var(--color-bone)]">
-          <p className="m-0 text-[15px] font-medium text-ink">{a.question}</p>
-          {a.why && <p className="m-0 text-[13px] italic text-muted">{a.why}</p>}
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="chip" aria-pressed="true" onClick={() => onAnswer(a.id, true)}>
-              {a.type === "same" ? "Același job" : "Da, așa e"}
-            </button>
-            <button type="button" className="chip" onClick={() => onAnswer(a.id, false)}>
-              {a.type === "same" ? "Sunt diferite" : "Nu"}
-            </button>
-          </div>
-        </div>
-      ))}
+      <FollowUp exp={exp} onPatch={onPatch} />
+      <AskCards exp={exp} onAnswer={onAnswer} onResolve={onResolve} />
 
       {(exp.mergedFrom?.length ?? 0) > 1 && (
         <div className="flex flex-col gap-1.5">
-          <p className="caption m-0">Unit din {exp.mergedFrom!.length} surse</p>
+          <p className="caption m-0 flex items-center gap-2">
+            <span className="tl-pop bg-bone px-1.5 py-0.5 font-semibold text-[#0a0a0a]">UNIT</span>
+            din {exp.mergedFrom!.length} surse · „Desparte” anulează
+          </p>
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
             {exp.mergedFrom!.map((id, i) => {
               const e = entries.get(id);

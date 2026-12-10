@@ -146,7 +146,8 @@ Studies, 2018`;
       // "Placements" is a stage, read without being told.
       ["stagiu", "Chef de Partie", "Fine-dining placements, Italy", "2026", "2026"],
       ["job", "Sous Chef", "Grano, Bucharest", "2025", "2026"],
-      ["job", "Earlier career", "", "2017", "2020"],
+      // "Earlier career" over one role is that role, keeping the group's years.
+      ["job", "Line Cook", "Hard Rock Cafe", "2017", "2020"],
       ["curs", "Bachelor's, Cybernetics, Statistics & Economic Informatics", "Bucharest University of Economic Studies", "2018", "2018"],
     ]);
   });

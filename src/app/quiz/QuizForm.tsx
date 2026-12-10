@@ -5,7 +5,8 @@ import { submitQuiz } from "@/app/actions";
 import { Pills, Rating } from "@/components/controls";
 import { AboutStep } from "./AboutStep";
 import { ProfileStep } from "./ProfileStep";
-import { editedBy } from "./master";
+import { adoptSaved, answerAsk, confirmBlock, editedBy, resolveConflict } from "./master";
+import { AskCards, FollowUp } from "./AskCards";
 import { ExperienceCard, ExperienceRow, HistoryIssues, type FocusField } from "./ExperienceCard";
 import { DomainDial } from "@/components/DomainDial";
 import { DOMAINS } from "@/lib/quiz/domains";
@@ -38,14 +39,14 @@ export function loadDraft(): Draft | null {
     const d = JSON.parse(saved) as Partial<Draft>;
     const empty = emptyDraft();
     // Drafts saved by an older version may lack newer fields: fill them from an empty draft.
-    return {
+    return adoptSaved({
       ...empty,
       ...d,
       // A draft from before "Despre tine" was structured: converted, or started over.
       about: aboutFrom(d),
       goals: { ...empty.goals, ...d.goals },
       cv: { ...empty.cv, ...d.cv, pdfBase64: null, pdfName: null },
-    };
+    });
   } catch {
     localStorage.removeItem(STORAGE_KEY);
     return null;
@@ -57,6 +58,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
   const [step, setStep] = useState(0);
   const [openExp, setOpenExp] = useState(() => (initial ?? emptyDraft()).experiences[0]?.id ?? "");
   const [focus, setFocus] = useState<FocusField>(null);
+  const [openDone, setOpenDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -83,6 +85,8 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
       }
     }
     setError(null);
+    // Cards typed by hand join the timeline as the saved profile, ready to merge with any CV.
+    if (STEPS[next].key === "profil") setDraft((d) => adoptSaved(d));
     setStep(next);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -118,7 +122,12 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
   const isLast = step === STEPS.length - 1;
   // The timeline needs the whole width: the steps go on one line above it.
   const wide = STEPS[step].key === "profil";
-  const toCheck = draft.experiences.filter((e) => e.state === "new" || e.state === "check");
+  // Step 4 is a queue: what still needs a yes (new, unsure, asked, undated) one card at a time; the rest folded away.
+  const needsYes = (e: DraftExperience) => e.state === "new" || e.state === "check" || !e.startYear || !e.role.trim();
+  const queue = draft.experiences.filter(needsYes);
+  const done = draft.experiences.filter((e) => !needsYes(e));
+  const total = draft.experiences.length;
+  const current = queue.find((e) => e.id === openExp) ?? queue[0];
 
   return (
     <div className={`mx-auto flex flex-wrap items-start gap-10 px-6 py-10 ${wide ? "max-w-[1480px] max-sm:px-4" : "max-w-[1120px]"}`}>
@@ -207,27 +216,18 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
 
         {step === 3 && (
           <>
-            <StepTitle title="Tot ce ai făcut până acum" lead="Joburi, freelance, proiecte personale, cursuri, voluntariat. Și lucrurile mici contează." />
-            {toCheck.length > 0 && (
-              <section aria-label="Blocuri de confirmat" className="flex flex-col gap-2 bg-[rgb(235_232_225/0.05)] p-4 shadow-[inset_2px_0_0_var(--color-bone)]">
-                <p className="caption m-0 !text-bone">
-                  {toCheck.length} {toCheck.length === 1 ? "bloc așteaptă" : "blocuri așteaptă"} o confirmare
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {toCheck.map((e) => (
-                    <button key={e.id} type="button" className="chip normal-case" onClick={() => { setFocus(null); setOpenExp(e.id); }}>
-                      {e.state === "new" ? "◌" : "●"} {e.role || "Rol de ales"}
-                      {e.organization ? ` · ${e.organization.split(",")[0]}` : ""}
-                    </button>
-                  ))}
-                  <button type="button" className="chip" onClick={() => setStep(stepOf("profil"))}>
-                    ← pe linia timpului
-                  </button>
-                </div>
-              </section>
-            )}
+            <StepTitle title="Confirmă ce am citit" lead="Câte un card pe rând: ce e sigur e deja strâns mai jos. Spune doar cât ți-a plăcut și apasă Confirmă." />
+            <div className="flex items-center gap-4">
+              <div className="neu-in h-1.5 flex-1" aria-hidden="true">
+                <div className="h-1.5 bg-bone transition-[width] duration-500" style={{ width: `${total ? (done.length / total) * 100 : 0}%` }} />
+              </div>
+              <p className="caption m-0 tabular-nums">
+                {done.length} din {total} confirmate
+              </p>
+            </div>
             <HistoryIssues
-              issues={draft.cvIssues.filter((i) => i.type !== "gap")}
+              // Gaps and overlaps show on the timeline itself; here only "what did you do there?" is asked.
+              issues={draft.cvIssues.filter((i) => i.type === "no-summary")}
               experiences={draft.experiences}
               onDismiss={dismissIssue}
               onFocus={(id, field) => {
@@ -236,23 +236,80 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
                 requestAnimationFrame(() => setFocus(field));
               }}
             />
-            {draft.experiences.map((e) =>
-              e.id === openExp ? (
+            {current ? (
+              <section aria-label="De confirmat" className="flex flex-col gap-3">
+                <p className="caption m-0 !text-bone">
+                  {queue.length === 1 ? "Ultimul de confirmat" : `De confirmat · ${queue.indexOf(current) + 1} din ${queue.length}`}
+                </p>
+                <FollowUp exp={current} onPatch={(p) => setExp(current.id, p)} />
+                <AskCards
+                  exp={current}
+                  onAnswer={(askId, yes) => setDraft(answerAsk(draft, current.id, askId, yes))}
+                  onResolve={(askId, choice) => setDraft(resolveConflict(draft, current.id, askId, choice))}
+                />
                 <ExperienceCard
-                  key={e.id}
-                  exp={e}
+                  key={current.id}
+                  exp={current}
                   focus={focus}
                   canRemove={draft.experiences.length > 1}
-                  onChange={(patch) => setExp(e.id, patch)}
+                  onChange={(patch) => setExp(current.id, patch)}
                   onRemove={() => {
-                    const rest = draft.experiences.filter((x) => x.id !== e.id);
-                    set("experiences", rest);
-                    setOpenExp(rest[0]?.id ?? "");
+                    set("experiences", draft.experiences.filter((x) => x.id !== current.id));
+                    setOpenExp("");
                   }}
                 />
-              ) : (
-                <ExperienceRow key={e.id} exp={e} onOpen={() => { setFocus(null); setOpenExp(e.id); }} />
-              ),
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    disabled={!current.startYear}
+                    onClick={() => {
+                      setDraft(confirmBlock(draft, current.id));
+                      setOpenExp(queue.find((e) => e.id !== current.id)?.id ?? "");
+                      setFocus(null);
+                    }}
+                  >
+                    Confirmă{queue.length > 1 ? " · următorul" : ""} <span aria-hidden="true" className="arrow">→</span>
+                  </button>
+                  {queue.length > 1 && (
+                    <button type="button" className="btn" onClick={() => setOpenExp(queue[(queue.indexOf(current) + 1) % queue.length].id)}>
+                      Sari peste
+                    </button>
+                  )}
+                  <button type="button" className="btn" onClick={() => setStep(stepOf("profil"))}>
+                    ← Linia timpului
+                  </button>
+                </div>
+              </section>
+            ) : (
+              queue.length === 0 &&
+              total > 0 && <p className="display m-0 text-[clamp(2rem,4vw,3rem)]">Totul e confirmat.</p>
+            )}
+            {done.length > 0 && (
+              <details className="group" open={queue.length === 0}>
+                <summary className="caption cursor-pointer list-none py-2 hover:text-bone">
+                  ✓ {done.length} confirmate · deschide ca să editezi
+                </summary>
+                <div className="mt-2 flex flex-col gap-2">
+                  {done.map((e) =>
+                    e.id === openDone ? (
+                      <ExperienceCard
+                        key={e.id}
+                        exp={e}
+                        focus={null}
+                        canRemove={draft.experiences.length > 1}
+                        onChange={(patch) => setExp(e.id, patch)}
+                        onRemove={() => {
+                          set("experiences", draft.experiences.filter((x) => x.id !== e.id));
+                          setOpenDone(null);
+                        }}
+                      />
+                    ) : (
+                      <ExperienceRow key={e.id} exp={e} onOpen={() => setOpenDone(e.id)} />
+                    ),
+                  )}
+                </div>
+              </details>
             )}
             <button type="button" className="btn self-start" onClick={() => addExperience()}>
               + Adaugă experiență
