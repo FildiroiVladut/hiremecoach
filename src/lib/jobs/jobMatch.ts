@@ -1,6 +1,6 @@
 import { fold } from "@/lib/cv/rules/text";
 import { findSkill, skillCoverage, type UserSkill } from "@/lib/scoring/fit";
-import type { Pack } from "./pack";
+import { packForIsco, type Pack } from "./pack";
 import type { Esco } from "./esco";
 import { occupationOf, type ParsedJob, type Seniority } from "./parse";
 
@@ -47,10 +47,14 @@ export interface ResolvedProfile extends JobProfile {
 }
 
 export type MatchPart = "skills" | "years" | "level" | "lang" | "place";
+/** Weights of the parts; a part the ad doesn't ask about is left out and the rest share its weight. */
+export const PART_WEIGHTS: Record<MatchPart, number> = { skills: 0.6, years: 0.15, level: 0.1, lang: 0.1, place: 0.05 };
+/** A part the ad doesn't ask about is null: the card shows "—", the score leaves it out. */
+export type MatchParts = { skills: number } & Record<Exclude<MatchPart, "skills">, number | null>;
 export interface JobMatch {
   jobId: string;
   score: number;
-  parts: Record<MatchPart, number>;
+  parts: MatchParts;
   pull: number;
   verdict: string;
   why: string[];
@@ -108,6 +112,18 @@ export function haveFor(req: ParsedJob["reqs"][number], p: ResolvedProfile): Pro
   return loose && p.skills.find((s) => s.name === loose.name);
 }
 
+/** The weighted mean of the parts the ad asks about; skills always count. */
+export function scoreOf(parts: MatchParts): number {
+  let sum = 0;
+  let w = 0;
+  for (const [k, v] of Object.entries(parts) as [MatchPart, number | null][]) {
+    if (v === null) continue;
+    sum += PART_WEIGHTS[k] * v;
+    w += PART_WEIGHTS[k];
+  }
+  return Math.round(sum / w);
+}
+
 const cefr = (l?: string) => (l ? CEFR.indexOf(l as (typeof CEFR)[number]) : -1);
 
 export const verdictOf = (score: number) => (score >= 80 ? "Strong shot" : score >= 65 ? "Worth a try" : score >= 50 ? "Stretch" : "Long shot");
@@ -126,6 +142,52 @@ function spelled(req: ParsedJob["reqs"][number]): string {
   return at >= 0 ? req.quote.slice(at, at + req.label.length) : req.label;
 }
 
+/** Words that carry a skill's meaning: "project management principles" → project, management, principles. */
+const STOP = new Set(["and", "of", "the", "for", "with", "in", "to", "a", "si", "de", "cu", "la", "in", "pe", "din"]);
+const rootsOf = (label: string) => new Set(norm(label).split(" ").filter((w) => w.length > 2 && !STOP.has(w)).map((w) => w.slice(0, 6)));
+
+/** Near-duplicates: two labels sharing ≥ 2/3 of the longer one's root words ("project management" ≈ "project management methodology"). */
+export function nearSame(a: string, b: string): boolean {
+  const [x, y] = [rootsOf(a), rootsOf(b)];
+  if (!x.size || !y.size) return norm(a) === norm(b);
+  const shared = [...x].filter((w) => y.has(w)).length;
+  return shared / Math.max(x.size, y.size) >= 2 / 3;
+}
+
+/** One line per idea: of near-duplicates, the one held at the highest level stays (first wins a tie). */
+export function dedupeNear<T>(items: readonly T[], label: (t: T) => string, level: (t: T) => number): T[] {
+  const out: T[] = [];
+  for (const it of items) {
+    const at = out.findIndex((o) => nearSame(label(o), label(it)));
+    if (at < 0) out.push(it);
+    else if (level(it) > level(out[at])) out[at] = it;
+  }
+  return out;
+}
+
+/**
+ * A short ad names no skills; the app guesses them from the occupation ("inferred").
+ * Those guesses are what the job's role needs, so having done that role answers
+ * them: same ISCO-4 counts in full, the same field (pack) at half. Three and a
+ * half years of it reach the full level.
+ */
+function roleEvidence(job: ParsedJob, p: ResolvedProfile, packs: readonly Pack[]): { level: number; exp?: ProfileExperience } {
+  const isco = job.occupation?.isco4;
+  if (!isco) return { level: 0 };
+  const field = job.packId !== "generic" ? job.packId : packForIsco(isco, packs).id;
+  let months = 0;
+  let exp: ProfileExperience | undefined;
+  for (const e of p.experiences) {
+    if (!e.isco4) continue;
+    const same = e.isco4 === isco;
+    const near = !same && field !== "generic" && packForIsco(e.isco4, packs).id === field;
+    if (!same && !near) continue;
+    months += same ? e.months : e.months / 2;
+    if (!exp || (same && exp.isco4 !== isco) || e.months > exp.months) exp = e;
+  }
+  return { level: Math.min(FULL_LEVEL, Math.round(((months / 12) * FULL_LEVEL) / 3.5)), exp };
+}
+
 export function matchJob(profile: ResolvedProfile, job: { id: string; parsed: ParsedJob; text?: string }, packs: readonly Pack[]): JobMatch {
   const { parsed } = job;
   const text = fold(`${job.text ?? ""}`);
@@ -137,19 +199,23 @@ export function matchJob(profile: ResolvedProfile, job: { id: string; parsed: Pa
 
   // ---- skills ----
   const reqs = parsed.reqs.map((r) => ({ r, have: haveFor(r, profile) }));
-  const skills = skillCoverage(reqs.map(({ r, have }) => ({ weight: r.weight, have: have?.level ?? 0, need: FULL_LEVEL })));
+  const role = parsed.reqs.some((r) => r.kind === "inferred") ? roleEvidence(parsed, profile, packs) : { level: 0 };
+  // A guessed requirement nobody names in the profile is answered by the role, if the person has done it.
+  const levelOf = ({ r, have }: (typeof reqs)[number]) => Math.max(have?.level ?? 0, r.kind === "inferred" ? role.level : 0);
+  const skills = skillCoverage(reqs.map((x) => ({ weight: x.r.weight, have: levelOf(x), need: FULL_LEVEL })));
 
   // ---- years in the job's ISCO group ----
   const group = parsed.occupation?.isco4.slice(0, 2);
   const months = group ? profile.experiences.filter((e) => e.isco4?.startsWith(group)).reduce((a, e) => a + e.months, 0) : 0;
-  const years = parsed.minYears ? 100 * Math.min(months / 12 / parsed.minYears, 1) : 100;
+  const years = parsed.minYears ? 100 * Math.min(months / 12 / parsed.minYears, 1) : null;
 
   // ---- level ----
-  const level = parsed.seniority && profile.seniority ? Math.max(0, 100 - 25 * Math.abs(RANK[parsed.seniority] - RANK[profile.seniority])) : 100;
+  const level = parsed.seniority && profile.seniority ? Math.max(0, 100 - 25 * Math.abs(RANK[parsed.seniority] - RANK[profile.seniority])) : null;
 
   // ---- languages ----
-  let lang = 100;
-  for (const l of parsed.languages.filter((x) => x.must)) {
+  const musts = parsed.languages.filter((x) => x.must);
+  let lang: number | null = musts.length ? 100 : null;
+  for (const l of musts) {
     const have = cefr(profile.languages.find((x) => x.lang === l.lang)?.level);
     const need = cefr(l.level ?? "B1");
     if (have >= need) continue;
@@ -161,30 +227,34 @@ export function matchJob(profile: ResolvedProfile, job: { id: string; parsed: Pa
   // ---- place ----
   const pl = parsed.place;
   const sameCity = !!pl.city && !!profile.place.city && norm(pl.city) === norm(profile.place.city);
-  const place = pl.remote === "yes" || sameCity || profile.place.relocate || (!pl.city && !pl.country) ? 100 : pl.country && pl.country === profile.place.country ? 60 : 30;
+  const place = !pl.city && !pl.country && pl.remote !== "yes" ? null : pl.remote === "yes" || sameCity || profile.place.relocate ? 100 : pl.country && pl.country === profile.place.country ? 60 : 30;
 
-  const parts = { skills: Math.round(skills), years: Math.round(years), level, lang, place };
+  const parts: MatchParts = { skills: Math.round(skills), years: years === null ? null : Math.round(years), level, lang, place };
   // One matched skill out of one named is not a 100% skill match: what the ad doesn't say is unproven.
   const named = parsed.reqs.reduce((a, r) => a + r.weight, 0);
   const sure = Math.min(1, named / SURE_WEIGHT);
-  const score = Math.round(0.6 * skills * sure + 0.15 * years + 0.1 * level + 0.1 * lang + 0.05 * place);
+  // Guessed requirements met only by the role: likely, not shown by the ad, so they count at 80%.
+  const guessed = parsed.reqs.length > 0 && parsed.reqs.every((r) => r.kind === "inferred") ? 0.8 : 1;
+  const score = scoreOf({ ...parts, skills: skills * sure * guessed });
 
   // ---- why you ----
   const matched = reqs.filter((x): x is { r: (typeof reqs)[number]["r"]; have: ProfileSkill } => !!x.have).sort((a, b) => b.r.weight * b.have.level - a.r.weight * a.have.level);
   const proof = (s: ProfileSkill) => profile.experiences.find((e) => e.skills?.some((k) => norm(k) === norm(s.name)));
   const why: string[] = [];
   let resultLine: string | undefined;
-  for (const { r, have } of matched.slice(0, 3)) {
+  for (const { r, have } of dedupeNear(matched, (x) => x.r.label, (x) => x.have.level).slice(0, 3)) {
     const e = proof(have);
     why.push(e ? `${r.label} · ${e.title} · ${e.org}` : `${r.label} · nivel ${have.level}/10`);
     resultLine ??= e?.result;
   }
+  // A short ad: the reason is the role itself.
+  if (!why.length && role.exp && role.level > 0) why.push(`Ai lucrat ca ${role.exp.title} · ${role.exp.org}`);
   if (resultLine && why.length) why.push(resultLine);
 
   // ---- what's missing ----
   const order = { must: 0, inferred: 1, nice: 2 } as const;
   const missing = reqs
-    .filter((x) => !x.have)
+    .filter((x) => !levelOf(x))
     .sort((a, b) => order[a.r.kind] - order[b.r.kind] || b.r.weight - a.r.weight)
     .slice(0, 4)
     .map(({ r }) => {

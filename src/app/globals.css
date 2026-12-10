@@ -438,8 +438,15 @@
 @keyframes deck-out { to { transform: translateX(-40px); opacity: 0; } }
 .deck-in { animation: deck-in 0.3s cubic-bezier(0.2, 0.7, 0, 1) both; }
 @keyframes deck-in { from { transform: translateY(12px); opacity: 0.6; } to { transform: translateY(0); opacity: 1; } }
+/* /jobs: a pasted ad being read, and cards still on their way. */
+.paste-progress { position: relative; height: 2px; overflow: hidden; background: #3a3835; }
+.paste-progress::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 35%; background: var(--color-bone); animation: paste-run 1.1s ease-in-out infinite; }
+@keyframes paste-run { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+.skeleton { animation: skeleton 1.4s ease-in-out infinite; }
+@keyframes skeleton { 50% { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) {
-  .lock-drop, .tl-lane-in, .deck-out, .deck-in { animation: none; }
+  .lock-drop, .tl-lane-in, .deck-out, .deck-in, .skeleton { animation: none; }
+  .paste-progress::after { animation: none; width: 100%; opacity: 0.5; }
   .lock-drop { outline: 2px solid var(--color-bone); outline-offset: 4px; }
 }
 

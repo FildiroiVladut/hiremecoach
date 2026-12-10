@@ -1,5 +1,6 @@
 import "server-only";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import type { PipelineStatus, SkipReason } from "@/lib/db/schema";
 import { getLatestProfile } from "@/lib/profiles";
@@ -11,7 +12,7 @@ import { dbCache, jobById, jobsByKeys, upsertJobs, type JobRow } from "./jobStor
 import { pickPacks } from "./pack";
 import { jobProfileOf } from "./profileFor";
 import { drawJobs, SOURCES, type Draw, type JobScope, type Query } from "./sources/index";
-import { atsAllowed, fieldGate, isTooFar, searchedSources, searchRoles, type Gate } from "./feed";
+import { askedSources, atsAllowed, fieldGate, isTooFar, searchedSources, searchRoles, type Gate } from "./feed";
 import { fetchPage, fromText } from "./sources/paste";
 import { DEFAULT_SCOPE } from "./sources/types";
 import { moveEntry } from "./pipeline";
@@ -50,11 +51,22 @@ export interface Board {
   /** "Jooble, 5 site-uri de firme": what was asked. */
   searched: string;
   searchLinks: { label: string; url: string; scope: "ro" | "abroad" }[];
+  /** The sources still to ask, in order: the page asks each and shows its cards as it answers. */
+  sources: { id: string; name: string }[];
   cards: Card[];
   filtered: Card[];
-  skipped: { source: string; reason: string }[];
-  errors: { source: string; message: string }[];
 }
+
+/** One source's answer for the board. */
+export interface SourceDraw {
+  source: string;
+  cards: Card[];
+  filtered: Card[];
+  error: string | null;
+}
+
+/** The feed for one profile is kept this long: a second visit is one lookup per source. */
+export const FEED_TTL_MS = 6 * 3600_000;
 
 const ATTRIBUTION = new Map(SOURCES.map((s) => [s.id, s.attribution]));
 const NAMES = new Map(SOURCES.map((s) => [s.id, s.name]));
@@ -100,26 +112,15 @@ export function cardOf(row: JobRow, profile: ResolvedProfile, gate: Gate): Card 
 
 const fill = (url: string, q: string, city: string) => url.replaceAll("{q}", encodeURIComponent(q)).replaceAll("{city}", encodeURIComponent(city));
 
-export async function loadBoard(userId: string, scopeIn?: JobScope, headers?: { ip?: string; ua?: string }): Promise<Board | null> {
+/** The board without its jobs: roles, scope, links and the sources to ask. Fast: no source is called. */
+export async function boardShell(userId: string, scopeIn?: JobScope): Promise<Board | null> {
   const p = await profileFor(userId);
   if (!p) return null;
   const scope = scopeIn ?? p.scope;
   const city = p.profile.place.city ?? null;
   const ats = atsAllowed(p.packs);
-  const boards = ats ? p.packs.flatMap((pk) => pk.sources.atsBoards ?? []) : [];
-  const base = { city: city ?? undefined, scope, atsBoards: [], userIp: headers?.ip, userAgent: headers?.ua } satisfies Omit<Query, "keywords">;
-  const ctx = { env: process.env, fetch };
-  // Each role goes to the keyword sources; the company boards (no keywords) run once, with the first.
-  const lists = p.searched.map((_, i) => SOURCES.filter((s) => s.id !== "ats" || (i === 0 && ats)));
-  const draws: Draw[] = await Promise.all(p.searched.map((role, i) => drawJobs({ ...base, keywords: role, atsBoards: i === 0 ? boards : [] }, { cache: dbCache(), ctx, sources: lists[i] })));
-  const draw = { jobs: draws.flatMap((d) => d.jobs), skipped: draws.flatMap((d) => d.skipped), errors: draws.flatMap((d) => d.errors) };
-  // Asked = in a draw's list and not skipped there, and it answered.
-  const errored = new Set(draw.errors.map((e) => e.source));
-  const ran = SOURCES.map((s) => s.id).filter((id) => !errored.has(id) && draws.some((d, i) => lists[i].some((s) => s.id === id) && !d.skipped.some((x) => x.source === id)));
-  const rows = await jobsByKeys(draw.jobs);
-  const db = await getDb();
-  const decided = new Set((await db.select({ jobId: schema.pipeline.jobId }).from(schema.pipeline).where(eq(schema.pipeline.userId, userId))).map((r) => r.jobId));
-  const cards = rows.filter((r) => r.parsed && !decided.has(r.id)).map((r) => cardOf(r, p.profile, p.gate)).sort((a, b) => b.match.score - a.match.score);
+  const asked = askedSources(SOURCES, scope, process.env, ats);
+  const boards = ats ? p.packs.flatMap((pk) => pk.sources.atsBoards ?? []).length : 0;
   const seen = new Set<string>();
   const links = p.packs.flatMap((pk) => pk.searchLinks).filter((l) => (l.scope === "ro" || scope.abroad) && !seen.has(l.label) && !!seen.add(l.label));
   return {
@@ -127,13 +128,57 @@ export async function loadBoard(userId: string, scopeIn?: JobScope, headers?: { 
     city,
     topRole: p.topRole,
     roles: p.searched,
-    searched: searchedSources(ran, NAMES, boards.length),
+    searched: searchedSources(asked.map((s) => s.id), NAMES, boards),
     searchLinks: links.map((l) => ({ ...l, url: fill(l.url, p.topRole ?? "", city ?? "") })),
-    cards: cards.filter((c) => !c.match.hidden),
-    filtered: cards.filter((c) => c.match.hidden),
-    skipped: draw.skipped.filter((s) => s.reason !== "scope"),
-    errors: draw.errors,
+    sources: asked.map((s) => ({ id: s.id, name: s.id === "ats" ? "Site-uri de firme" : s.name })),
+    cards: [],
+    filtered: [],
   };
+}
+
+/** What makes a feed: the roles asked, the city, the scope. A new profile or scope is a new feed. */
+export const feedHash = (roles: readonly string[], city: string | null, scope: JobScope) =>
+  createHash("sha1").update(JSON.stringify([roles.map((r) => r.toLowerCase()), city?.toLowerCase() ?? "", scope.remote, scope.abroad, [...scope.countries].sort()])).digest("hex").slice(0, 16);
+
+/**
+ * One source for the board: every searched role sent to it (company boards
+ * once), scored. The feed of a profile is kept 6 h; `fresh` ("Trage mai
+ * multe") skips it, and each source's own cache still saves calls.
+ */
+export async function drawSource(userId: string, sourceId: string, scopeIn: JobScope | undefined, opts: { ip?: string; ua?: string; fresh?: boolean } = {}): Promise<SourceDraw | null> {
+  const p = await profileFor(userId);
+  const source = SOURCES.find((s) => s.id === sourceId);
+  if (!p || !source) return null;
+  const scope = scopeIn ?? p.scope;
+  const city = p.profile.place.city ?? null;
+  const db = await getDb();
+  const feedKey = `feed:${feedHash(p.searched, city, scope)}`;
+  let rows: JobRow[] | null = null;
+  let error: string | null = null;
+  if (!opts.fresh) {
+    const [hit] = await db
+      .select()
+      .from(schema.jobFetches)
+      .where(and(eq(schema.jobFetches.source, sourceId), eq(schema.jobFetches.queryKey, feedKey), gte(schema.jobFetches.at, new Date(Date.now() - FEED_TTL_MS))))
+      .orderBy(desc(schema.jobFetches.at))
+      .limit(1);
+    if (hit) rows = hit.jobIds.length ? await db.select().from(schema.jobs).where(inArray(schema.jobs.id, hit.jobIds)) : [];
+  }
+  if (!rows) {
+    const ats = atsAllowed(p.packs);
+    const boards = ats ? p.packs.flatMap((pk) => pk.sources.atsBoards ?? []) : [];
+    const base = { city: city ?? undefined, scope, atsBoards: [], userIp: opts.ip, userAgent: opts.ua } satisfies Omit<Query, "keywords">;
+    const ctx = { env: process.env, fetch };
+    // Keyword sources get each role; the company boards (no keywords) run once.
+    const roles = sourceId === "ats" ? p.searched.slice(0, 1) : p.searched;
+    const draws: Draw[] = await Promise.all(roles.map((role) => drawJobs({ ...base, keywords: role, atsBoards: sourceId === "ats" ? boards : [] }, { cache: dbCache(), ctx, sources: [source] })));
+    error = draws.flatMap((d) => d.errors).map((e) => e.message)[0] ?? null;
+    rows = await jobsByKeys(draws.flatMap((d) => d.jobs));
+    if (!error) await db.insert(schema.jobFetches).values({ source: sourceId, queryKey: feedKey, jobIds: rows.map((r) => r.id), at: new Date() });
+  }
+  const decided = new Set((await db.select({ jobId: schema.pipeline.jobId }).from(schema.pipeline).where(eq(schema.pipeline.userId, userId))).map((r) => r.jobId));
+  const cards = rows.filter((r) => r.parsed && !decided.has(r.id)).map((r) => cardOf(r, p.profile, p.gate)).sort((a, b) => b.match.score - a.match.score);
+  return { source: sourceId, cards: cards.filter((c) => !c.match.hidden), filtered: cards.filter((c) => c.match.hidden), error };
 }
 
 export type PasteOutcome = { state: "ok"; card: Card } | { state: "blocked"; reason: string } | { state: "empty" };

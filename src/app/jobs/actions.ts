@@ -1,9 +1,8 @@
 "use server";
 
-import { headers } from "next/headers";
 import { z } from "zod";
 import { SKIP_REASONS } from "@/lib/db/schema";
-import { confirmAdjacent, decide, loadBoard, pasteJob, saveScope, type Board, type Card, type PasteOutcome } from "@/lib/jobs/board";
+import { boardShell, confirmAdjacent, decide, pasteJob, saveScope, type Board, type Card, type PasteOutcome } from "@/lib/jobs/board";
 import { getUserId } from "@/lib/session";
 
 async function requireUser() {
@@ -14,18 +13,15 @@ async function requireUser() {
 
 const ScopeSchema = z.object({ ro: z.literal(true), remote: z.boolean(), abroad: z.boolean(), countries: z.array(z.string().regex(/^[a-z]{2}$/)).max(10) });
 
-async function who() {
-  const h = await headers();
-  return { ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() || undefined, ua: h.get("user-agent") ?? undefined };
-}
 
-/** "Trage mai multe", or a new scope: the board drawn again (the cache keeps it cheap). */
+/** "Trage mai multe", or a new scope: the board's shell again; the page then asks each source. */
 export async function drawAction(scopeIn: unknown): Promise<Board | null> {
   const userId = await requireUser();
   const scope = ScopeSchema.parse(scopeIn);
   await saveScope(userId, scope);
-  return loadBoard(userId, scope, await who());
+  return boardShell(userId, scope);
 }
+
 
 export async function pasteAction(input: string): Promise<PasteOutcome> {
   const userId = await requireUser();

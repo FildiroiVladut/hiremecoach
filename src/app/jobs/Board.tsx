@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
-import type { Board, Card } from "@/lib/jobs/board";
+import type { Board, Card, SourceDraw } from "@/lib/jobs/board";
 import type { JobScope } from "@/lib/jobs/sources/types";
 import { ScopeChips } from "@/components/ScopeChips";
-import { splitDeck } from "@/lib/jobs/feed";
+import { mergeCards, placeLine, splitDeck, statusLine, type SourceState } from "@/lib/jobs/feed";
 import { confirmAction, decideAction, drawAction, pasteAction } from "./actions";
 import { FILTERS_KEY, hiddenBy, proposal, readJson, REASONS, SKIPS_KEY, type Filters, type Proposal, type Reason, type SkipLog } from "./filters";
 
@@ -25,6 +25,12 @@ const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefe
 export function JobBoard({ initial }: { initial: Board }) {
   const [board, setBoard] = useState(initial);
   const [cards, setCards] = useState(initial.cards);
+  const [filtered, setFiltered] = useState(initial.filtered);
+  const [states, setStates] = useState<Record<string, SourceState>>(() => Object.fromEntries(initial.sources.map((s) => [s.id, "wait" as const])));
+  const [pasting, setPasting] = useState(false);
+  const [pastedId, setPastedId] = useState<number | null>(null);
+  const run = useRef(0);
+  const deckRef = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const [view, setView] = useState<"deck" | "list">("deck");
   const [pending, start] = useTransition();
@@ -46,15 +52,43 @@ export function JobBoard({ initial }: { initial: Board }) {
     paste.current?.scrollIntoView({ block: "center", behavior: reduced() ? "auto" : "smooth" });
   };
 
+  // Every source is asked at once; each one's cards join the deck as it answers.
+  const fill = (b: Board, fresh: boolean) => {
+    const id = ++run.current;
+    return Promise.all(
+      b.sources.map(async (s) => {
+        const r = await fetch("/api/jobs/feed", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ source: s.id, scope: b.scope, fresh }) })
+          .then((res) => (res.ok ? (res.json() as Promise<SourceDraw | null>) : null))
+          .catch(() => null);
+        if (id !== run.current) return 0;
+        setStates((st) => ({ ...st, [s.id]: r && !r.error ? "ok" : "error" }));
+        if (!r) return 0;
+        setCards((all) => mergeCards(all, r.cards));
+        setFiltered((all) => mergeCards(all, r.filtered));
+        return r.cards.length;
+      }),
+    ).then((n) => (id === run.current ? n.reduce((a, b) => a + b, 0) : -1));
+  };
+  useEffect(() => {
+    // The first fill only; later ones come from draw(). States start at "wait".
+    void fill(initial, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const draw = (scope: JobScope) =>
     start(async () => {
       const next = await drawAction(scope);
       if (!next) return;
       setBoard(next);
       setCards(next.cards);
+      setFiltered(next.filtered);
       setIndex(0);
-      setNote(next.cards.length ? null : "Niciun job nou acum. Lipește unul găsit pe un site de mai jos.");
+      setNote(null);
+      setStates(Object.fromEntries(next.sources.map((s) => [s.id, "wait" as const])));
+      const n = await fill(next, true);
+      if (n === 0) setNote("Niciun job nou acum. Lipește unul găsit pe un site de mai jos.");
     });
+  const loading = board.sources.some((s) => states[s.id] === "wait");
 
   const move = (c: Card, status: "saved" | "skipped", reason?: Reason) => {
     setCards((all) => all.filter((x) => x.jobId !== c.jobId));
@@ -91,20 +125,33 @@ export function JobBoard({ initial }: { initial: Board }) {
   const submitPaste = (e?: FormEvent<HTMLFormElement>) => {
     e?.preventDefault();
     const input = paste.current?.value ?? "";
-    if (!input.trim()) return;
-    start(async () => {
-      const r = await pasteAction(input);
-      if (r.state === "ok") {
-        setCards((all) => [r.card, ...all.filter((x) => x.jobId !== r.card.jobId)]);
-        setIndex(0);
-        setView("deck");
-        setNote(null);
-        if (paste.current) {
-          paste.current.value = "";
-          paste.current.style.height = "";
-        }
-      } else setNote(r.state === "blocked" ? "Site-ul ăsta nu ne lasă să-l citim. Lipește textul anunțului." : "Lipește un link sau tot textul anunțului.");
-    });
+    if (!input.trim() || pasting) return;
+    setPasting(true);
+    setNote(null);
+    pasteAction(input)
+      .then((r) => {
+        if (r.state === "ok") {
+          setCards((all) => [r.card, ...all.filter((x) => x.jobId !== r.card.jobId)]);
+          setPastedId(r.card.jobId);
+          setIndex(0);
+          setView("deck");
+          if (paste.current) {
+            paste.current.value = "";
+            paste.current.style.height = "";
+          }
+          // On a phone the deck is below the fold: bring the new card up.
+          if (window.matchMedia("(max-width: 639px)").matches)
+            requestAnimationFrame(() => {
+              const el = deckRef.current;
+              if (!el) return;
+              // Below the sticky nav, not under it.
+              const nav = document.querySelector("header.site-header")?.getBoundingClientRect().bottom ?? 0;
+              window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - Math.max(0, nav) - 12, behavior: reduced() ? "auto" : "smooth" });
+            });
+        } else setNote(r.state === "blocked" ? "Site-ul ăsta nu ne lasă să-l citim. Lipește textul anunțului." : "Lipește un link sau tot textul anunțului.");
+      })
+      .catch(() => setNote("Nu l-am putut citi. Încearcă din nou."))
+      .finally(() => setPasting(false));
   };
 
   // ← skip, → save, Enter open: only when no field has focus.
@@ -155,10 +202,16 @@ export function JobBoard({ initial }: { initial: Board }) {
             if (/^https?:\/\/\S+$/.test(t)) setTimeout(() => form?.requestSubmit(), 0);
           }}
         />
-        <button type="submit" className="btn-primary min-h-14 shrink-0 px-8" disabled={pending}>
-          {pending ? "Citesc…" : "Potrivește"}
+        <button type="submit" className="btn-primary min-h-14 shrink-0 px-8" disabled={pasting}>
+          {pasting ? "Citesc…" : "Potrivește"}
         </button>
       </form>
+      {pasting && (
+        <div className="-mt-6 flex flex-col gap-1" role="status">
+          <div className="paste-progress" aria-hidden="true" />
+          <span className="label !text-[9px]">Citesc anunțul și îl potrivesc cu profilul tău…</span>
+        </div>
+      )}
       {note && (
         <p role="status" className="label m-0 -mt-6 !text-bone">
           {note}
@@ -182,8 +235,13 @@ export function JobBoard({ initial }: { initial: Board }) {
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <p className="label m-0 min-w-0 flex-1 basis-64">
-          {visible.length} {visible.length === 1 ? "job" : "joburi"}
+          {!visible.length && loading ? "Caut joburi" : `${visible.length} ${visible.length === 1 ? "job" : "joburi"}`}
           {board.roles.length > 0 ? ` pentru ${board.roles.join(", ")}` : ""}
+          {board.sources.length > 0 && (
+            <span className="mt-1 block !text-[9px]" aria-live="polite" data-feed-status>
+              {statusLine(board.sources.map((s) => ({ name: s.name, state: states[s.id] ?? "wait" })))}
+            </span>
+          )}
           {cards.length > shown.length && (
             <>
               {" "}
@@ -228,17 +286,21 @@ export function JobBoard({ initial }: { initial: Board }) {
         </div>
       )}
 
-      {view === "deck" ? (
-        current ? (
-          <JobCard key={current.jobId} c={current} position={`${visible.indexOf(current) + 1} / ${visible.length}`} onSave={() => move(current, "saved")} onSkip={() => move(current, "skipped")} onConfirm={(label, from) => confirm(current, label, from)} />
+      <div ref={deckRef} className="transition-opacity duration-200" style={{ opacity: pasting ? 0.4 : 1 }} aria-busy={pasting || loading}>
+        {!visible.length && loading ? (
+          <Skeletons />
+        ) : view === "deck" ? (
+          current ? (
+            <JobCard key={current.jobId} c={current} pasted={current.jobId === pastedId} position={`${visible.indexOf(current) + 1} / ${visible.length}`} onSave={() => move(current, "saved")} onSkip={() => move(current, "skipped")} onConfirm={(label, from) => confirm(current, label, from)} />
+          ) : (
+            <Empty roles={board.roles} searched={board.searched} ejobs={board.searchLinks.find((l) => l.label === "eJobs") ?? board.searchLinks[0]} onPaste={focusPaste} />
+          )
+        ) : visible.length ? (
+          <JobList cards={visible} onPick={(i) => { setIndex(i); setView("deck"); }} />
         ) : (
           <Empty roles={board.roles} searched={board.searched} ejobs={board.searchLinks.find((l) => l.label === "eJobs") ?? board.searchLinks[0]} onPaste={focusPaste} />
-        )
-      ) : visible.length ? (
-        <JobList cards={visible} onPick={(i) => { setIndex(i); setView("deck"); }} />
-      ) : (
-        <Empty roles={board.roles} searched={board.searched} ejobs={board.searchLinks.find((l) => l.label === "eJobs") ?? board.searchLinks[0]} onPaste={focusPaste} />
-      )}
+        )}
+      </div>
 
       {far.length + low.length > 0 && (
         <details className="border-t border-line pt-4" data-far>
@@ -262,11 +324,11 @@ export function JobBoard({ initial }: { initial: Board }) {
         </details>
       )}
 
-      {board.filtered.length > 0 && (
+      {filtered.length > 0 && (
         <details className="border-t border-line pt-4">
-          <summary className="label cursor-pointer">Filtrate ({board.filtered.length})</summary>
+          <summary className="label cursor-pointer">Filtrate ({filtered.length})</summary>
           <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
-            {board.filtered.map((c) => (
+            {filtered.map((c) => (
               <li key={c.jobId} className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
                 <a href={c.url} target="_blank" rel="noopener noreferrer" className="text-body">
                   {c.title} · {c.company}
@@ -277,6 +339,27 @@ export function JobBoard({ initial }: { initial: Board }) {
           </ul>
         </details>
       )}
+    </div>
+  );
+}
+
+/** Three grey cards while the sources answer: the page has a shape from the first paint. */
+export function Skeletons() {
+  return (
+    <div className="flex flex-col gap-3" aria-label="Caut joburi" role="status" data-skeleton>
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="skeleton grid gap-8 bg-[#1a1918] p-6 sm:p-10 md:grid-cols-[16rem_minmax(0,1fr)]" style={{ animationDelay: `${i * 150}ms` }}>
+          <div className="flex flex-col gap-3">
+            <span className="h-16 w-24 bg-[#2a2826]" />
+            <span className="h-3 w-32 bg-[#2a2826]" />
+          </div>
+          <div className="flex flex-col gap-3">
+            <span className="h-8 w-3/4 bg-[#2a2826]" />
+            <span className="h-3 w-1/2 bg-[#2a2826]" />
+            <span className="h-3 w-2/3 bg-[#2a2826]" />
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -338,7 +421,7 @@ function Meter({ score }: { score: number }) {
 
 const PART_NAMES: Record<string, string> = { skills: "Skilluri", years: "Ani", level: "Nivel", lang: "Limbi", place: "Loc" };
 
-function JobCard({ c, position, onSave, onSkip, onConfirm }: { c: Card; position: string; onSave: () => void; onSkip: () => void; onConfirm: (label: string, from: string) => void }) {
+function JobCard({ c, pasted, position, onSave, onSkip, onConfirm }: { c: Card; pasted: boolean; position: string; onSave: () => void; onSkip: () => void; onConfirm: (label: string, from: string) => void }) {
   const [dx, setDx] = useState(0);
   const [declined, setDeclined] = useState<string[]>([]);
   const startX = useRef<number | null>(null);
@@ -356,6 +439,7 @@ function JobCard({ c, position, onSave, onSkip, onConfirm }: { c: Card; position
     setDx(0);
   };
   const m = c.match;
+  const place = placeLine(c.location, c.remote);
   const sourceHref = SOURCE_LINK[c.source];
   return (
     <article
@@ -368,28 +452,37 @@ function JobCard({ c, position, onSave, onSkip, onConfirm }: { c: Card; position
       aria-label={`${c.title}, ${c.company}: ${m.score} din 100`}
     >
       <div className="flex flex-col gap-3">
-        <span className="label !text-[9px]">{position}</span>
+        <span className="label !text-[9px]">
+          {position}
+          {pasted && <span className="ml-2 bg-bone px-1.5 py-0.5 text-[#0a0a0a]">Lipit acum</span>}
+        </span>
         <p className="display m-0 text-7xl leading-none tabular-nums">
           <CountUp to={m.score} />
         </p>
         <Meter score={m.score} />
         <p className="label m-0 !text-bone">{VERDICT[m.verdict] ?? m.verdict}</p>
         {m.thin && <p className="label m-0 !text-[9px]">Anunț sumar: scorul e prudent</p>}
-        <dl className="m-0 mt-2 grid grid-cols-[5rem_1fr] gap-y-1 font-mono text-[10px] text-muted">
+        <dl className="m-0 mt-2 grid grid-cols-[5rem_1fr] gap-y-1 font-mono text-[10px] text-muted" title="— = anunțul nu cere">
           {Object.entries(m.parts).map(([k, v]) => (
             <div key={k} className="contents">
               <dt>{PART_NAMES[k]}</dt>
-              <dd className="m-0 tabular-nums">{v}</dd>
+              <dd className="m-0 tabular-nums">{v === null ? <span aria-label="anunțul nu cere">—</span> : v}</dd>
             </div>
           ))}
         </dl>
+        {Object.values(m.parts).includes(null) && <p className="label m-0 !text-[9px]">— = anunțul nu cere</p>}
       </div>
 
       <div className="flex min-w-0 flex-col gap-5">
         <div>
           <h2 className="display m-0 text-3xl leading-tight sm:text-4xl">{c.title}</h2>
           <p className="m-0 mt-1 text-body">
-            {[c.company, c.location, c.salary].filter(Boolean).join(" · ")}
+            {[c.company, place.text, c.salary].filter(Boolean).map((t, i) => (
+              <span key={i} title={t === place.text ? place.full : undefined}>
+                {i > 0 && " · "}
+                {t}
+              </span>
+            ))}
           </p>
           <p className="label m-0 mt-1 !text-[9px]">
             {c.credit ? (
@@ -480,7 +573,7 @@ function JobList({ cards, onPick }: { cards: Card[]; onPick: (i: number) => void
             <span className="label">{i + 1}</span>
             <span className="min-w-0">
               <span className="block truncate text-ink">{c.title}</span>
-              <span className="block truncate text-sm text-muted">{[c.company, c.location].filter(Boolean).join(" · ")}</span>
+              <span className="block truncate text-sm text-muted" title={placeLine(c.location, c.remote).full}>{[c.company, placeLine(c.location, c.remote).text].filter(Boolean).join(" · ")}</span>
             </span>
             <span className="hidden h-1.5 bg-[#3a3835] sm:block">
               <span className="block h-full bg-bone" style={{ width: `${c.match.score}%` }} />

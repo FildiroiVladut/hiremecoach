@@ -10,7 +10,7 @@ export const mapHimalayas = (json: unknown): SourcedJob[] =>
     url: j.applicationLink,
     title: j.title,
     company: j.companyName,
-    location: (j.locationRestrictions ?? []).length > 6 ? "Remote (many countries, Romania included)" : (j.locationRestrictions ?? []).join(", ") || "Remote",
+    location: (j.locationRestrictions ?? []).join(", ") || "Remote",
     text: toText(j.description ?? ""),
     postedAt: iso(j.pubDate),
     remote: true,
