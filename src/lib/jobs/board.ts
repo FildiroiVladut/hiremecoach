@@ -49,7 +49,7 @@ export interface Board {
 
 const ATTRIBUTION = new Map(SOURCES.map((s) => [s.id, s.attribution]));
 
-async function profileFor(userId: string) {
+export async function profileFor(userId: string) {
   const data = await getLatestProfile(userId);
   if (!data) return null;
   const esco = loadEsco();

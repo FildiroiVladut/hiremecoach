@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type DragEvent } from "react";
 import type { PipelineCard } from "@/lib/jobs/board";
 import { COLUMNS, moveEntry, since } from "@/lib/jobs/pipeline";
@@ -59,6 +60,11 @@ export function PipelineBoard({ initial }: { initial: PipelineCard[] }) {
                     {c.title}
                   </a>
                   <span className="truncate text-xs text-muted">{[c.company, c.location].filter(Boolean).join(" · ")}</span>
+                  {(c.status === "saved" || c.status === "tailored") && (
+                    <Link href={`/jobs/${c.jobId}/tailor`} className="font-mono text-[10px] uppercase tracking-wider text-body hover:text-ink">
+                      {c.status === "saved" ? "Adaptează CV →" : "CV-ul adaptat →"}
+                    </Link>
+                  )}
                   <div className="mt-1 flex items-center justify-between gap-2">
                     <span className="label !text-[9px]">
                       {c.score !== null ? `${c.score} · ` : ""}

@@ -50,9 +50,8 @@ export const MAX_WORDS = 220;
 
 const AVAILABILITY: Record<string, Record<Lang, string>> = {
   acum: { ro: "imediat", en: "right away" },
-  "2-saptamani": { ro: "în două săptămâni", en: "in two weeks" },
-  "1-luna": { ro: "într-o lună", en: "in a month" },
-  "3-luni": { ro: "în trei luni", en: "in three months" },
+  "1-luna": { ro: "în cel mult o lună", en: "within a month" },
+  "3-luni": { ro: "în cel mult trei luni", en: "within three months" },
 };
 
 const words = (s: string) => s.split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;

@@ -1,0 +1,38 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { hasClaudeCredentials } from "@/lib/analysis/claude";
+import { getUserId } from "@/lib/session";
+import { loadTailor } from "@/lib/tailor/store";
+import { TailorScreen } from "./TailorScreen";
+
+export const metadata: Metadata = { title: "Adaptează CV-ul" };
+
+export default function TailorPage({ params }: { params: Promise<{ id: string }> }) {
+  return (
+    <main className="mx-auto max-w-[1200px] px-4 pt-4 pb-24 sm:px-10">
+      <Suspense fallback={<p className="label">Pregătesc CV-ul…</p>}>
+        <TailorView params={params} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function TailorView({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const jobId = Number(id);
+  const userId = await getUserId();
+  const view = userId && Number.isInteger(jobId) && jobId > 0 ? await loadTailor(userId, jobId) : null;
+  if (!view) {
+    return (
+      <section className="flex max-w-xl flex-col items-start gap-4 bg-[#1a1918] p-8">
+        <h1 className="display m-0 text-4xl">Nu găsesc jobul</h1>
+        <p className="m-0 text-body">Alege un job de pe tablă sau din aplicări, apoi adaptează CV-ul pentru el.</p>
+        <Link href="/jobs" className="btn">
+          Înapoi la joburi
+        </Link>
+      </section>
+    );
+  }
+  return <TailorScreen view={view} ai={hasClaudeCredentials()} />;
+}

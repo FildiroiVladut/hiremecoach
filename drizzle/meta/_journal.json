@@ -43,6 +43,13 @@
       "when": 1796935791083,
       "tag": "0005_pipeline",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796937465803,
+      "tag": "0006_tailored",
+      "breakpoints": true
     }
   ]
 }

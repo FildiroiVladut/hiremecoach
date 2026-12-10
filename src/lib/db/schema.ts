@@ -1,3 +1,5 @@
+import type { CvDraft } from "@/lib/tailor/cv";
+import type { Letter } from "@/lib/tailor/letter";
 import {
   boolean,
   index,
@@ -283,4 +285,22 @@ export const pipeline = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("pipeline_user_job_idx").on(t.userId, t.jobId)],
+);
+
+/**
+ * A CV and letter locked in for one job. Each lock is a new version; the
+ * newest is what the tailor page shows read-only until "New version".
+ */
+export const tailored = pgTable(
+  "tailored",
+  {
+    id: serial("id").primaryKey(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    jobId: integer("job_id").notNull().references(() => jobs.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    cv: jsonb("cv").$type<CvDraft>().notNull(),
+    letter: jsonb("letter").$type<Letter>().notNull(),
+    lockedAt: timestamp("locked_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("tailored_user_job_version_idx").on(t.userId, t.jobId, t.version), index("tailored_user_locked_idx").on(t.userId, t.lockedAt)],
 );

@@ -431,6 +431,9 @@ function JobCard({ c, position, onSave, onSkip, onConfirm }: { c: Card; position
               Deschide ↵
             </a>
           )}
+          <a href={`/jobs/${c.jobId}/tailor`} className="btn min-h-11 flex-1 no-underline sm:flex-none" title="Un CV și o scrisoare pentru acest job">
+            Adaptează CV
+          </a>
           <button type="button" className="btn-primary min-h-11 flex-1 sm:flex-none" onClick={onSave}>
             Salvează →
           </button>

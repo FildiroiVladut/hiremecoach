@@ -1,0 +1,65 @@
+"use server";
+
+import { z } from "zod";
+import { hasClaudeCredentials } from "@/lib/analysis/claude";
+import { getUserId } from "@/lib/session";
+import type { CvDraft } from "@/lib/tailor/cv";
+import type { Letter } from "@/lib/tailor/letter";
+import { polishBullet } from "@/lib/tailor/polish";
+import { lockTailored, saveLineToProfile } from "@/lib/tailor/store";
+
+async function requireUser() {
+  const id = await getUserId();
+  if (!id) throw new Error("Fă întâi quizul.");
+  return id;
+}
+
+const Text = z.string().trim().min(1).max(600);
+const BulletS = z.object({ text: Text, reqIds: z.array(z.string().max(200)).max(40), hasFact: z.boolean(), alternatives: z.array(Text).max(10), altReqIds: z.array(z.array(z.string().max(200)).max(40)).max(10).optional(), state: z.enum(["proposed", "confirmed"]) });
+const Lines = z.array(z.string().max(300)).max(40);
+const CvS = z.object({
+  lang: z.enum(["ro", "en"]),
+  headline: z.string().max(300),
+  summary: z.string().max(1200),
+  years: z.number().int().min(0).max(80),
+  domain: z.string().max(120),
+  experiences: z
+    .array(z.object({ expId: z.string().max(40), title: z.string().max(200), org: z.string().max(200), kind: z.string().max(20), period: z.string().max(60), relevance: z.number(), bullets: z.array(BulletS).max(12), collapsed: z.boolean() }))
+    .max(40),
+  education: z.array(z.object({ title: z.string().max(200), org: z.string().max(200), period: z.string().max(60) })).max(20),
+  skills: Lines,
+  languages: Lines,
+  certificates: Lines,
+  recognitions: Lines,
+  coverage: z.array(z.object({ reqId: z.string().max(200), label: z.string().max(200), coveredBy: z.string().max(80).nullable() })).max(40),
+  proposals: z.array(z.object({ reqId: z.string().max(200), expId: z.string().max(40), text: Text, reqIds: z.array(z.string().max(200)).max(40), hasFact: z.boolean() })).max(40),
+});
+const LetterS = z.object({
+  lang: z.enum(["ro", "en"]),
+  salutation: z.string().max(200),
+  paragraphs: z.array(z.object({ id: z.enum(["opener", "proof", "gap", "close"]), text: z.string().max(1500), alternatives: z.array(z.string().max(1500)).max(5), variant: z.number().int().min(0).max(10), state: z.enum(["proposed", "confirmed"]) })).max(6),
+  signoff: z.string().max(80),
+  name: z.string().max(120),
+  words: z.number().int().min(0).max(2000),
+});
+
+export async function lockAction(jobId: number, cv: CvDraft, letter: Letter) {
+  const userId = await requireUser();
+  return lockTailored(userId, z.number().int().positive().parse(jobId), CvS.parse(cv), LetterS.parse(letter));
+}
+
+export async function saveLineAction(expId: string, text: string): Promise<boolean> {
+  const userId = await requireUser();
+  return saveLineToProfile(userId, z.string().min(1).max(40).parse(expId), Text.parse(text));
+}
+
+/** Only the bullet's text leaves; null when there's no key or nothing better came back. */
+export async function polishAction(text: string): Promise<string | null> {
+  await requireUser();
+  if (!hasClaudeCredentials()) return null;
+  try {
+    return await polishBullet(z.string().trim().min(3).max(400).parse(text));
+  } catch {
+    return null;
+  }
+}

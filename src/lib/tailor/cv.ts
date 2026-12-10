@@ -18,6 +18,8 @@ export interface Bullet {
   reqIds: string[];
   hasFact: boolean;
   alternatives: string[];
+  /** What each alternative proves, in the same order: ↻ keeps coverage honest. */
+  altReqIds?: string[][];
   state: "proposed" | "confirmed";
 }
 
@@ -35,6 +37,8 @@ export interface CvDraft {
   certificates: string[];
   recognitions: string[];
   coverage: { reqId: string; label: string; coveredBy: string | null }[];
+  /** For a must-have no bullet covers: the person's own line that proves it, from an experience, to propose on click. */
+  proposals: { reqId: string; expId: string; text: string; reqIds: string[]; hasFact: boolean }[];
 }
 
 export interface MasterProfile {
@@ -146,14 +150,18 @@ export function tailorCv(master: MasterProfile, resolved: ResolvedProfile, job: 
   const paid = master.experiences.filter(isPaid);
   const scored = paid.map((e) => ({ e, rel: relevance(e, reqs, terms, group, now) }));
   const top = new Set([...scored].sort((a, b) => b.rel - a.rel || byPeriod(a.e, b.e)).slice(0, TOP).map((x) => x.e.id));
+  const unused: { expId: string; rel: number; c: ReturnType<typeof candidatesOf>[number] }[] = [];
   const experiences = [...scored]
     .sort((a, b) => byPeriod(a.e, b.e))
     .map(({ e, rel }) => {
       const collapsed = rel === 0 && endedYearsAgo(e, now) > 10;
       const all = collapsed ? [] : candidatesOf(e, reqs, terms);
+      all.slice(top.has(e.id) ? BULLETS_TOP : BULLETS_REST).forEach((c) => unused.push({ expId: e.id, rel, c }));
       const k = top.has(e.id) ? BULLETS_TOP : BULLETS_REST;
       const chosen = all.slice(0, k);
-      const spare = all.slice(k, k + 2).map((c) => c.text);
+      const spareC = all.slice(k, k + 2);
+      const spare = spareC.map((c) => c.text);
+      const spareReqs = spareC.map((c) => c.reqIds);
       return {
         expId: e.id,
         title: e.role.split(/\s*,\s*/)[0],
@@ -162,7 +170,7 @@ export function tailorCv(master: MasterProfile, resolved: ResolvedProfile, job: 
         period: periodOf(e, lang),
         relevance: rel,
         collapsed,
-        bullets: chosen.map((c): Bullet => ({ text: c.text, reqIds: c.reqIds, hasFact: c.hasFact, alternatives: spare, state: "proposed" })),
+        bullets: chosen.map((c): Bullet => ({ text: c.text, reqIds: c.reqIds, hasFact: c.hasFact, alternatives: spare, altReqIds: spareReqs, state: "proposed" })),
       };
     });
 
@@ -226,5 +234,13 @@ export function tailorCv(master: MasterProfile, resolved: ResolvedProfile, job: 
     return { reqId: r.skillId, label: r.label, coveredBy: exp && i >= 0 ? `${exp.expId}:${i}` : bySkill };
   });
 
-  return { lang, headline, summary, years, domain, experiences, education, skills, languages, certificates, recognitions, coverage };
+  // ---- proposals: the best unused line for each must-have no bullet covers ----
+  const proposals = coverage
+    .filter((c) => !c.coveredBy?.includes(":"))
+    .flatMap((c) => {
+      const best = unused.filter((u) => u.c.reqIds.includes(c.reqId)).sort((a, b) => b.rel - a.rel || b.c.score - a.c.score)[0];
+      return best ? [{ reqId: c.reqId, expId: best.expId, text: best.c.text, reqIds: best.c.reqIds, hasFact: best.c.hasFact }] : [];
+    });
+
+  return { lang, headline, summary, years, domain, experiences, education, skills, languages, certificates, recognitions, coverage, proposals };
 }

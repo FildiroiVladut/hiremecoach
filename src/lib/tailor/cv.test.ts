@@ -90,4 +90,16 @@ describe("T1: tailored CV", () => {
     expect(shorten(long, long.indexOf("20"))).toContain("20%");
     expect(shorten(long, long.indexOf("20")).length).toBeLessThanOrEqual(160);
   });
+  it("T3: alternatives carry what they prove; proposals only for musts no bullet covers", () => {
+    for (const j of ["chef-ro-1", "sales-ro-1", "it-en-1"]) {
+      const { cv } = draft(j);
+      for (const b of cv.experiences.flatMap((e) => e.bullets)) expect(b.altReqIds?.length).toBe(b.alternatives.length);
+      const byBullet = new Set(cv.coverage.filter((c) => c.coveredBy?.includes(":")).map((c) => c.reqId));
+      for (const p of cv.proposals) {
+        expect(byBullet.has(p.reqId)).toBe(false);
+        expect(p.reqIds).toContain(p.reqId);
+        expect(cv.experiences.some((e) => e.expId === p.expId)).toBe(true);
+      }
+    }
+  });
 });
