@@ -221,7 +221,8 @@ function readItem(item: string, opts: Required<Omit<Options, "from">>, id: strin
     id,
     source: opts.source,
     kind,
-    kindSure: kind === "job" ? 0.7 : 0.85,
+    // A job with a known title ("analist") is surely a job; with an unknown one, maybe.
+    kindSure: kind === "job" ? (title && isRole(role) ? 0.85 : 0.7) : 0.85,
     role: title,
     roleSure: !title ? 0 : isRole(role) ? 0.85 : 0.6,
     roleOptions: [],

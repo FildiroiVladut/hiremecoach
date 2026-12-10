@@ -7,9 +7,10 @@ import type { Source } from "@/lib/cv/entry";
 import { laneName, laneOrder, OTHER_LANE, STUDY_LANE } from "@/lib/cv/lanes";
 import { BlockPanel } from "./BlockPanel";
 import { SpecSheet } from "./SpecSheet";
+import { Deck } from "./Deck";
 import { langOf } from "@/lib/cv/activities";
 import { TimelineTall, TimelineWide } from "./Timeline";
-import type { Draft, DraftExperience } from "./draft";
+import { isBlank, type Draft, type DraftExperience } from "./draft";
 import {
   addCv,
   addSource,
@@ -17,10 +18,12 @@ import {
   confirmBlock,
   editedBy,
   entryMap,
+  gapPeriod,
   gapsOf,
   markParallel,
   monthLabel,
   moveToLane,
+  newBlock,
   overlapsFor,
   removeSource,
   resolveConflict,
@@ -124,6 +127,8 @@ export function ProfileStep({
 }) {
   const now = useMemo(() => new Date(), []);
   const [selected, setSelected] = useState<string | null>(null);
+  // A new block being added one question at a time.
+  const [deck, setDeck] = useState<{ id: string; kicker: string; skipType: boolean } | null>(null);
   const [editing, setEditing] = useState(false);
   const [reading, setReading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -256,8 +261,15 @@ export function ProfileStep({
     play(draft, { ...added, draft: next });
     setCommand("");
     setTargetLane(null);
-    // The new block's panel opens on its own, so its questions are right there.
-    const target = added.fresh[0] ?? added.merged[0]?.id;
+    // A new block opens in the Deck; the type is skipped when the sentence said it plainly.
+    const fresh = next.experiences.find((e) => e.id === added.fresh[0]);
+    if (fresh) {
+      const read = items.find((it) => fresh.mergedFrom?.includes(it.id)) ?? items[0];
+      setDeck({ id: fresh.id, kicker: "din ce ai scris", skipType: read.kindSure >= 0.8 });
+      return;
+    }
+    // A sentence that adds to a block already there opens its panel.
+    const target = added.merged[0]?.id;
     if (target) {
       setSelected(target);
       setEditing(false);
@@ -268,12 +280,22 @@ export function ProfileStep({
     onChange({ ...draft, experiences: draft.experiences.map((e) => (e.id === id ? { ...e, ...editedBy(e, p) } : e)) });
 
   function onGap(g: Gap) {
-    setCommand(`între ${monthLabel(g.from)} și ${monthLabel(g.to)}: `);
-    requestAnimationFrame(() => {
-      commandRef.current?.focus();
-      commandRef.current?.setSelectionRange(9999, 9999);
-    });
+    const [next, id] = newBlock(draft, gapPeriod(g));
+    onChange(next);
+    setDeck({ id, kicker: `umpli golul ${monthLabel(g.from)} – ${monthLabel(g.to)}`, skipType: false });
   }
+
+  function addByHand() {
+    const [next, id] = newBlock(draft);
+    onChange(next);
+    setDeck({ id, kicker: "de mână", skipType: false });
+  }
+
+  const closeDeck = () => {
+    const e = deck && draft.experiences.find((x) => x.id === deck.id);
+    if (e && isBlank(e)) onChange({ ...draft, experiences: draft.experiences.filter((x) => x.id !== e.id) });
+    setDeck(null);
+  };
 
   function confirm(id: string) {
     onChange(confirmBlock(draft, id));
@@ -389,6 +411,9 @@ export function ProfileStep({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="caption m-0">{targetLane ? `Următorul bloc merge pe culoarul ${laneName(targetLane)}` : "Spune-o ca unui prieten"}</p>
             <p className="caption m-0">↵ pune un bloc pe linie · „;” pentru mai multe</p>
+            <button type="button" className="chip" onClick={addByHand}>
+              + Adaugă
+            </button>
           </div>
           <form
             onSubmit={(e) => {
@@ -579,6 +604,24 @@ export function ProfileStep({
             </button>
           )}
         </div>
+      )}
+      {deck && (
+        <Deck
+          key={deck.id}
+          draft={draft}
+          id={deck.id}
+          kicker={deck.kicker}
+          skipType={deck.skipType}
+          lang={langOf(draft.cv.text || command)}
+          onChange={onChange}
+          onLock={() => {
+            onChange(confirmBlock(draft, deck.id));
+            setSelected(deck.id);
+            setDeck(null);
+          }}
+          onCancel={closeDeck}
+          now={now}
+        />
       )}
     </div>
   );

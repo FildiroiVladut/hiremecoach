@@ -7,10 +7,11 @@ import { tidySkills } from "./skills";
 import { Pills, Rating } from "@/components/controls";
 import { AboutStep } from "./AboutStep";
 import { ProfileStep } from "./ProfileStep";
-import { adoptSaved, answerAsk, confirmBlock, editedBy, markParallel, overlapsFor, resolveConflict } from "./master";
+import { adoptSaved, answerAsk, confirmBlock, editedBy, markParallel, newBlock, overlapsFor, resolveConflict } from "./master";
 import { AskCards, FollowUp, OverlapCard } from "./AskCards";
 import { ExperienceRow, HistoryIssues, type FocusField } from "./ExperienceCard";
 import { SpecSheet } from "./SpecSheet";
+import { Deck } from "./Deck";
 import { langOf } from "@/lib/cv/activities";
 import { DomainDial } from "@/components/DomainDial";
 import { DOMAINS } from "@/lib/quiz/domains";
@@ -25,6 +26,7 @@ import {
   type Draft,
   type DraftExperience,
   type DraftIssue,
+  isBlank,
 } from "./draft";
 
 
@@ -70,6 +72,9 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
     setStep(next);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
+
+  // A block being added in the Deck, from "+ Adaugă experiență".
+  const [deck, setDeck] = useState<string | null>(null);
 
   function addExperience(preset: Partial<DraftExperience> = {}, base: Draft = draft) {
     const n = Math.max(0, ...base.experiences.map((e) => Number(e.id.slice(1)) || 0)) + 1;
@@ -316,9 +321,36 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
                 </div>
               </details>
             )}
-            <button type="button" className="btn self-start" onClick={() => addExperience()}>
+            <button
+              type="button"
+              className="btn self-start"
+              onClick={() => {
+                const [next, id] = newBlock(draft);
+                setDraft(next);
+                setDeck(id);
+              }}
+            >
               + Adaugă experiență
             </button>
+            {deck && (
+              <Deck
+                key={deck}
+                draft={draft}
+                id={deck}
+                kicker="de mână"
+                lang={lang}
+                onChange={setDraft}
+                onLock={() => {
+                  setDraft(confirmBlock(draft, deck));
+                  setDeck(null);
+                }}
+                onCancel={() => {
+                  const e = draft.experiences.find((x) => x.id === deck);
+                  if (e && isBlank(e)) set("experiences", draft.experiences.filter((x) => x.id !== deck));
+                  setDeck(null);
+                }}
+              />
+            )}
           </>
         )}
 

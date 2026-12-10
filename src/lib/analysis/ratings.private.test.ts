@@ -11,7 +11,9 @@ import { repeatedJobs } from "@/lib/quiz/repeated";
 import { tidySkills } from "@/app/quiz/skills";
 import { suggestActivities } from "@/lib/cv/activities";
 import { cardScore, gapMonths, profileStrength } from "@/app/quiz/strength";
-import { gains } from "@/app/quiz/editor";
+import { gains, quoteOf } from "@/app/quiz/editor";
+import { addSource } from "@/app/quiz/master";
+import { readFreeText } from "@/lib/cv/freetext";
 import { checkSkills, FRAGMENTS } from "../../../test/skills-check";
 
 /**
@@ -179,5 +181,19 @@ describe.skipIf(!NEW || !existsSync(NEW) || !existsSync(OLD))("skill levels on b
       const after = { ...d, experiences: d.experiences.map((x) => (x.id === e.id ? { ...x, result: "~400 de oferte pe lună" } : x)) };
       expect([e.role, profileStrength(after, NOW).percent - profileStrength(d, NOW).percent]).toEqual([e.role, g.metric]);
     }
+  });
+  it("task 13: the Soare Energy sentence opens the Deck with Type skipped and the company quoted", async () => {
+    const { merged: d } = await drafts();
+    const text = "Am lucrat ca analist la o firmă ce se numește Soare energy din 2023 până în 2024";
+    const items = readFreeText(text, { source: "txt1", lang: "ro", now: NOW });
+    expect(items).toHaveLength(1);
+    const source = { id: "txt1", kind: "text" as const, label: "Am lucrat…", addedAt: 0, entries: items };
+    const added = addSource(d, source, NOW);
+    expect(added.fresh).toHaveLength(1);
+    const e = added.draft.experiences.find((x) => x.id === added.fresh[0])!;
+    expect(items[0].kindSure).toBeGreaterThanOrEqual(0.8); // the Deck skips Type
+    expect(e).toMatchObject({ kind: "job", organization: "Soare Energy" });
+    const q = quoteOf(added.draft, e)!;
+    expect(q.text.slice(q.at, q.at + q.len)).toBe("Soare energy");
   });
 });

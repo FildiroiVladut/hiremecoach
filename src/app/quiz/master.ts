@@ -671,3 +671,16 @@ export function markParallel(d: Draft, a: string, b: string): Draft {
   const add = (e: DraftExperience, other: string) => ({ ...e, parallelWith: [...new Set([...(e.parallelWith ?? []), other])] });
   return { ...d, experiences: d.experiences.map((e) => (e.id === a ? add(e, b) : e.id === b ? add(e, a) : e)) };
 }
+
+/** A fresh block for the Deck: a gap's months, or nothing yet. Returns the draft and the new id. */
+export function newBlock(d: Draft, preset: Partial<DraftExperience> = {}): [Draft, string] {
+  const id = nextId(d.experiences)();
+  const e = { ...emptyExperience(id), state: "new" as const, ...preset };
+  return [{ ...d, experiences: [...d.experiences, { ...e, lane: e.lane ?? laneFor(e) }] }, id];
+}
+
+/** "Mon YYYY" month numbers of a gap as draft fields. */
+export function gapPeriod(g: Gap): Partial<DraftExperience> {
+  const ym = (n: number) => `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, "0")}`;
+  return periodPatch(ym(g.from), ym(g.to));
+}
