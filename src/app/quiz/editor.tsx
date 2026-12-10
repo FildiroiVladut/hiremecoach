@@ -1,5 +1,6 @@
 "use client";
 
+import { durationText, handleLabel } from "./periodText";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { activityHits, suggestActivities, summaryFrom } from "@/lib/cv/activities";
 import type { Lang } from "@/lib/cv/freetext";
@@ -162,16 +163,8 @@ export function LikedBars({ value, onChange, box = 144, step = 0.16, base = 0.2 
 const monthOf = (y: string | number, m?: number | null) => Number(y) * 12 + ((m ?? 1) - 1);
 const ym = (n: number) => `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, "0")}`;
 
-/** "3 ani 2 luni" */
-export function durationLabel(exp: DraftExperience, now = new Date()): string {
-  if (!exp.startYear) return "";
-  const a = monthOf(exp.startYear, exp.startMonth);
-  const b = exp.ongoing ? now.getFullYear() * 12 + now.getMonth() : monthOf(exp.endYear || exp.startYear, exp.endMonth ?? (exp.startMonth ? exp.startMonth : 12));
-  const n = Math.max(1, b - a + 1);
-  const y = Math.floor(n / 12);
-  const m = n % 12;
-  return [y ? `${y} ${y === 1 ? "an" : "ani"}` : "", m ? `${m} ${m === 1 ? "lună" : "luni"}` : ""].filter(Boolean).join(" ");
-}
+/** "3 ani 2 luni", "câteva luni" for a one-year role: see periodText. */
+export const durationLabel = durationText;
 
 /**
  * The period as a track with two handles. Handles snap to months; arrows move
@@ -187,9 +180,12 @@ export function RangeTrack({ exp, from, onChange, name, now = new Date() }: { ex
   const end = exp.ongoing ? hi : has ? monthOf(exp.endYear || exp.startYear, exp.endMonth ?? (exp.endYear ? 12 : (exp.startMonth ?? 12))) : hi;
   const pct = (m: number) => ((Math.min(Math.max(m, lo), hi) - lo) / span) * 100;
 
+  // The handle that didn't move keeps how it was written: a year-only start stays year-only, not January.
+  const startText = () => (exp.startMonth ? ym(start) : exp.startYear);
+  const endText = () => (exp.endMonth || !exp.endYear ? ym(end) : exp.endYear);
   const set = (s: number, e: number, ongoing = exp.ongoing && e >= hi) => {
     const [a, b] = [Math.max(lo, Math.min(s, e)), Math.min(hi, Math.max(s, e))];
-    onChange(periodPatch(ym(a), ongoing ? null : ym(b), ongoing));
+    onChange(periodPatch(a === start && has ? startText() : ym(a), ongoing ? null : b === end && has && !exp.ongoing ? endText() : ym(b), ongoing));
   };
   const at = (x: number) => {
     const r = track.current!.getBoundingClientRect();
@@ -227,7 +223,7 @@ export function RangeTrack({ exp, from, onChange, name, now = new Date() }: { ex
           <button
             key={w}
             type="button"
-            aria-label={w === "start" ? `Început: ${has ? ym(start) : "nesetat"}` : `Sfârșit: ${exp.ongoing ? "prezent" : ym(end)}`}
+            aria-label={handleLabel(exp, w)}
             onPointerDown={drag(w)}
             onKeyDown={keys(w)}
             className="absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize touch-none border-2 border-[#0a0a0a] bg-bone p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bone"
@@ -247,7 +243,7 @@ export function RangeTrack({ exp, from, onChange, name, now = new Date() }: { ex
         ))}
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="chip" aria-pressed={exp.ongoing} onClick={() => onChange(exp.ongoing ? periodPatch(ym(start), ym(hi), false) : periodPatch(ym(start), null, true))}>
+        <button type="button" className="chip" aria-pressed={exp.ongoing} onClick={() => onChange(exp.ongoing ? periodPatch(startText(), ym(hi), false) : periodPatch(startText(), null, true))}>
           {exp.ongoing ? "✓ Încă acolo" : "Încă acolo"}
         </button>
       </div>
