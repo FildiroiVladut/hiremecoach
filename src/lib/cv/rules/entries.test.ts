@@ -49,6 +49,13 @@ describe("classifyHeader", () => {
     expect(h.title.candidates).toContain("Beta");
   });
 
+  it("an occupations list (ESCO) makes an unknown title sure", () => {
+    const isOccupation = (f: string) => f === "lacatus mecanic";
+    const h = classifyHeader([{ text: "Lăcătuș mecanic — Beta", bold: false }], "experience", { isOccupation });
+    expect(h.title.value).toBe("Lăcătuș mecanic");
+    expect(h.title.confidence).toBeGreaterThanOrEqual(0.8);
+  });
+
   it("uses what this person corrected before", () => {
     const learned = new Map([["alpha", "company" as const]]);
     const h = classifyHeader([{ text: "Alpha — Beta", bold: false }], "experience", { learned });

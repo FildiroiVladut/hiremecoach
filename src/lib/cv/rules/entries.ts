@@ -48,7 +48,6 @@ const hasSeniority = wordsMatcher(ROLES.seniority);
 const isDegree = wordsMatcher(ROLES.degrees);
 const hasProjectWord = wordsMatcher(ROLES.projectWords);
 const PLACE_WORDS = [...PLACES.cities, ...PLACES.countries, ...PLACES.remote];
-const hasPlace = wordsMatcher(PLACE_WORDS);
 const placeSet = new Set(PLACE_WORDS.map(fold));
 const SELF = /^(freelance|freelancer|self[- ]employed|independent|pfa|contractor|colaborator|proiect personal|personal project)$/i;
 
@@ -83,7 +82,7 @@ function scoreFragment(f: Fragment, section: Section, know: Knowledge): Scores {
   if (f.afterConnector) s.company += 2;
   if (hasCompanyWord(t)) s.company += 1;
   if (SELF.test(t.trim())) s.company += 2;
-  if (school && isInstitution(t)) s.company += 4;
+  if (school && isInstitution(t) && !isDegree(t)) s.company += 4;
   if (school) {
     if (isDegree(t)) s.title += 4;
   } else {
@@ -92,8 +91,8 @@ function scoreFragment(f: Fragment, section: Section, know: Knowledge): Scores {
     if (hasSeniority(t)) s.title += 1;
   }
   if (section === "projects" && hasProjectWord(t)) s.title += 2;
+  // Only a fragment that is all places is a location: "Orange România" is a company.
   if (isOnlyPlace(t)) s.location += 4;
-  else if (hasPlace(t) && t.split(/\s+/).length <= 2) s.location += 1;
   if (f.bold && f.firstOfBlock) {
     s.company += 1;
     s.title += 1;
@@ -350,7 +349,8 @@ const isShortLine = (t: string) => t.length < 90 && !/[.;]$/.test(t);
 export function readEntries(doc: CvDocument, tagged: TaggedLine[], know: Knowledge = {}, now = new Date()): ParsedEntry[] {
   const isEntryLine = (t: TaggedLine) => !t.heading && t.section !== "header" && ENTRY_SECTIONS.has(t.section);
   const anchors: Anchor[] = [];
-  let dateFirst: boolean | null = null;
+  // Some CVs put the period above the title; each section decides for itself, on its first entry.
+  const dateFirstIn = new Map<Section, boolean>();
 
   for (const t of tagged) {
     if (!isEntryLine(t)) continue;
@@ -380,11 +380,11 @@ export function readEntries(doc: CvDocument, tagged: TaggedLine[], know: Knowled
   anchors.forEach((a, n) => {
     const prevEnd = n > 0 ? Math.max(anchors[n - 1].at, ...anchors[n - 1].below) : -1;
     const school = SCHOOL_SECTIONS.has(a.section);
-    if (dateFirst === null) {
+    if (!dateFirstIn.has(a.section)) {
       const prev = tagged[a.at - 1];
-      dateFirst = !a.rest && (!prev || !sameBlock(a.at - 1, a) || prev.heading);
+      dateFirstIn.set(a.section, !a.rest && (!prev || !sameBlock(a.at - 1, a) || prev.heading));
     }
-    if (!dateFirst) {
+    if (!dateFirstIn.get(a.section) || a.rest) {
       const max = school ? 4 : a.rest ? 1 : 2;
       for (let i = a.at - 1; i > prevEnd && a.above.length < max; i--) {
         if (!sameBlock(i, a) || usedLines.has(i)) break;

@@ -60,6 +60,8 @@ Everything runs in the browser, in [`src/lib/cv/rules`](src/lib/cv/rules), loade
 5. **Header fragments** ([`entries.ts`](src/lib/cv/rules/entries.ts)): the lines around a period split into fragments, each scored as company (legal suffix, known employer, "at"/"la"), position (role words, seniority, degrees) or location (cities, countries, remote). The best assignment wins; how clearly it won is the confidence.
 6. **Summary**: the 2–3 sentences that best say what was done (action verbs and numbers up, generic phrases down), and the best result with numbers as written.
 
+Job titles are also matched against [ESCO](https://esco.ec.europa.eu), the EU's free list of occupations in Romanian and English, when its labels are built into the dictionary: download the occupations CSVs from the ESCO site, then `npm run cv:esco -- occupations_ro.csv occupations_en.csv`. Without them the role-word lists are used.
+
 `npm run cv:accuracy` measures it on CVs in `test/fixtures/cv` (per-field accuracy table). Real CVs go in `test/fixtures/cv/private/`, which git ignores.
 
 ## Stack

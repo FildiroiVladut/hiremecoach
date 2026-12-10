@@ -9,6 +9,7 @@ import { detectTemplate } from "./templates";
 import { wordsMatcher } from "./text";
 import { field, type CvDocument, type Field, type ParsedCv, type ParsedEntry } from "./types";
 import PLACES from "./dictionaries/places.json";
+import ESCO from "./dictionaries/esco-occupations.json";
 
 /**
  * Reads a CV with rules only: no API key and no server call. Every field
@@ -55,7 +56,23 @@ function lumpNote(entries: ParsedEntry[], doc: CvDocument): string | null {
   return "CV-ul pare așezat pe două coloane, așa că descrierile n-au putut fi legate de joburi. Completează „Ce ai făcut efectiv” de mână.";
 }
 
+/**
+ * ESCO occupation labels (built by `npm run cv:esco`), when present: a header
+ * fragment that is an occupation, or contains one of 2+ words, is a position.
+ */
+const occupations = new Set(ESCO as string[]);
+const isOccupation = (folded: string) => {
+  if (!occupations.size) return false;
+  const words = folded.replace(/[^\p{L}\d ]+/gu, " ").split(/\s+/).filter(Boolean);
+  if (occupations.has(words.join(" "))) return true;
+  for (let n = Math.min(5, words.length); n >= 2; n--) {
+    for (let i = 0; i + n <= words.length; i++) if (occupations.has(words.slice(i, i + n).join(" "))) return true;
+  }
+  return false;
+};
+
 export function parseDocument(doc: CvDocument, know: Knowledge = {}, now = new Date()): ParsedCv {
+  know = { isOccupation, ...know };
   const text = documentText(doc);
   const empty: ParsedCv = {
     source: "generic",
