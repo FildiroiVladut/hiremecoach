@@ -2,7 +2,7 @@ import { extractFacts, strongestFact } from "@/lib/cv/facts";
 import { fold } from "@/lib/cv/rules/text";
 import type { Esco } from "@/lib/jobs/esco";
 import { haveFor, type JobMatch, type ResolvedProfile } from "@/lib/jobs/jobMatch";
-import type { Pack } from "@/lib/jobs/pack";
+import { packForIsco, type Pack } from "@/lib/jobs/pack";
 import { bareTitle, occupationOf, type ParsedJob } from "@/lib/jobs/parse";
 import { jobLang, LABELS, languageLine, type Lang } from "./lang";
 import { byPeriod, candidatesOf, endedYearsAgo, isPaid, relevance, termsFor, type MasterExperience } from "./select";
@@ -25,7 +25,10 @@ export interface CvDraft {
   lang: Lang;
   headline: string;
   summary: string;
-  experiences: { expId: string; title: string; org: string; period: string; bullets: Bullet[]; collapsed: boolean }[];
+  /** Years in the field the summary names, and that field: the job's when the person worked in it, else their own. */
+  years: number;
+  domain: string;
+  experiences: { expId: string; title: string; org: string; kind: string; period: string; relevance: number; bullets: Bullet[]; collapsed: boolean }[];
   education: { title: string; org: string; period: string }[];
   skills: string[];
   languages: string[];
@@ -45,6 +48,8 @@ export interface MasterProfile {
 export interface TailorJob {
   title: string;
   company: string;
+  /** The ad's place as written ("Cluj-Napoca, Romania (Hybrid)"). */
+  location?: string;
   text: string;
   parsed: ParsedJob;
 }
@@ -65,6 +70,24 @@ const DOMAIN: Record<string, Record<Lang, string>> = {
   it: { ro: "software", en: "software" },
   "sales-pm": { ro: "vânzări și proiecte", en: "sales and projects" },
 };
+
+/** The ISCO-2 group the person spent most months in. */
+function mainGroup(exps: MasterExperience[], now: Date): string | null {
+  const by = new Map<string, MasterExperience[]>();
+  for (const e of exps) if (e.isco4) by.set(e.isco4.slice(0, 2), [...(by.get(e.isco4.slice(0, 2)) ?? []), e]);
+  return [...by.entries()].sort((a, b) => monthsCovered(b[1], now) - monthsCovered(a[1], now))[0]?.[0] ?? null;
+}
+
+/** The ad's title as a role to name in a letter: no seniority, no gender marks, no "- Cluj" tail. */
+export function roleOf(title: string): string {
+  return title
+    .replace(/\((?:[mfwdxh]\s*\/\s*)+[mfwdxh]\)/gi, "")
+    .split(/\s+/)
+    .filter((w) => w && !SENIORITY.has(w.toLowerCase()))
+    .join(" ")
+    .split(/\s+[-–|(]\s*/)[0]
+    .trim();
+}
 
 /** Months covered by the experiences, parallel ones counted once. */
 export function monthsCovered(exps: MasterExperience[], now: Date): number {
@@ -135,7 +158,9 @@ export function tailorCv(master: MasterProfile, resolved: ResolvedProfile, job: 
         expId: e.id,
         title: e.role.split(/\s*,\s*/)[0],
         org: e.organization.split(/\s*,\s*/)[0],
+        kind: e.kind,
         period: periodOf(e, lang),
+        relevance: rel,
         collapsed,
         bullets: chosen.map((c): Bullet => ({ text: c.text, reqIds: c.reqIds, hasFact: c.hasFact, alternatives: spare, state: "proposed" })),
       };
@@ -157,9 +182,13 @@ export function tailorCv(master: MasterProfile, resolved: ResolvedProfile, job: 
   const headline = [title, ...matched.slice(0, 2)].filter(Boolean).join(" · ");
 
   // ---- summary: years + domain + the strongest fact; then why you, plainly ----
-  const field = paid.filter((e) => !group || e.isco4?.startsWith(group));
+  // Years in the job's field when the person worked in it; else in their own main field. Never kitchen years called "sales".
+  const inField = group ? paid.filter((e) => e.isco4?.startsWith(group)) : [];
+  const main = mainGroup(paid, now);
+  const field = inField.length ? inField : paid.filter((e) => main && e.isco4?.startsWith(main));
   const years = Math.max(1, Math.round(monthsCovered(field.length ? field : paid, now) / 12));
-  const domain = DOMAIN[job.parsed.packId]?.[lang] ?? job.parsed.occupation?.label ?? "";
+  const domainPack = inField.length ? job.parsed.packId : field[0]?.isco4 ? packForIsco(field[0].isco4, ctx.packs).id : "generic";
+  const domain = DOMAIN[domainPack]?.[lang] ?? (inField.length ? (job.parsed.occupation?.label ?? "") : lang === "ro" ? "domeniul meu" : "my field");
   // The fact comes from the job's field: a kitchen number doesn't open a software summary.
   const fieldIds = new Set((field.length ? field : paid.filter((e) => top.has(e.id))).map((e) => e.id));
   const facts = experiences.filter((x) => fieldIds.has(x.expId)).flatMap((x) => x.bullets).flatMap((b) => extractFacts(b.text, "cv").filter((f) => f.kind !== "time"));
@@ -197,5 +226,5 @@ export function tailorCv(master: MasterProfile, resolved: ResolvedProfile, job: 
     return { reqId: r.skillId, label: r.label, coveredBy: exp && i >= 0 ? `${exp.expId}:${i}` : bySkill };
   });
 
-  return { lang, headline, summary, experiences, education, skills, languages, certificates, recognitions, coverage };
+  return { lang, headline, summary, years, domain, experiences, education, skills, languages, certificates, recognitions, coverage };
 }
