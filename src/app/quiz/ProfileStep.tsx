@@ -79,7 +79,7 @@ function StatTile({ value, label, decimals = 0, first }: { value: number; label:
       key={value}
       className={`w-[7.5rem] p-4 max-sm:w-auto max-sm:flex-1 max-sm:p-3 ${first ? "bg-bone" : "bg-[#1a1918]"} ${value !== initial ? "tl-flash" : ""}`}
     >
-      <p className={`display m-0 text-5xl tabular-nums max-sm:text-4xl ${first ? "!text-[#0a0a0a]" : ""}`}>{shown.toFixed(decimals)}</p>
+      <p className={`display m-0 text-5xl tabular-nums max-sm:text-4xl ${first ? "!text-[#0a0a0a]" : ""}`}>{shown.toFixed(decimals).replace(".", ",")}</p>
       <p className={`caption m-0 mt-1 !text-[9px] ${first ? "!text-[#0a0a0a]" : ""}`}>{label}</p>
     </div>
   );
@@ -335,7 +335,7 @@ export function ProfileStep({
         </div>
         <div className="flex" style={{ gap: 3 }} aria-live="polite">
           <StatTile first value={stats.experiences} label="experiențe" />
-          <StatTile value={stats.years} decimals={stats.years % 1 ? 1 : 0} label="ani" />
+          <StatTile value={stats.years} decimals={stats.years % 1 ? 1 : 0} label="ani de muncă" />
           <StatTile value={stats.domains} label="domenii" />
           <StatTile value={stats.merged} label="unite" />
           <StatTile value={strength} label="% putere" />

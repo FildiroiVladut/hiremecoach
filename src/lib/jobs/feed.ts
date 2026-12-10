@@ -1,0 +1,92 @@
+import type { Pack } from "./pack";
+import { packForIsco, pickPacks } from "./pack";
+import type { Esco } from "./esco";
+import { occupationOf } from "./parse";
+
+/**
+ * What the feed searches for and what it keeps close: the person's own
+ * directions, not one title, and only jobs in their fields up front.
+ */
+
+/** A job under this, or outside the person's fields, waits in "Prea departe". */
+export const MAIN_MIN = 50;
+/** The directions searched by fit, before the followed ones are added. */
+export const TOP_ROLES = 3;
+
+export interface RoleLite {
+  role: string;
+  fit: number;
+  following: boolean;
+  /** A wild card (Surprinde-mă): searched only when followed, but always "near". */
+  unexpected: boolean;
+}
+
+const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
+
+/** The top directions by fit, then every followed one; each title once. */
+export function searchRoles(roles: readonly RoleLite[], max = TOP_ROLES): string[] {
+  const out: string[] = [];
+  const add = (r: string) => !out.some((x) => fold(x) === fold(r)) && out.push(r);
+  for (const r of [...roles].sort((a, b) => b.fit - a.fit)) if (out.length < max) add(r.role);
+  roles.filter((r) => r.following).forEach((r) => add(r.role));
+  return out;
+}
+
+/** Company career boards (ATS) only make sense when the Dial has an office field. */
+export const atsAllowed = (packs: readonly Pack[]) => packs.some((p) => p.id === "it" || p.id === "sales-pm");
+
+export interface Gate {
+  packs: Set<string>;
+  /** ISCO 2-digit groups of the searched, followed and wild-card roles. */
+  groups: Set<string>;
+}
+
+/** The fields a job may come from and still be "near": the Dial, plus the roles the person searches, follows or got as wild cards. */
+export function fieldGate(domains: readonly string[], roles: readonly RoleLite[], searched: readonly string[], allPacks: readonly Pack[], esco: Esco): Gate {
+  const packs = new Set(pickPacks({ domains }, allPacks).map((p) => p.id).filter((id) => id !== "generic"));
+  const groups = new Set<string>();
+  const titles = new Set([...searched, ...roles.filter((r) => r.following || r.unexpected).map((r) => r.role)]);
+  for (const t of titles) {
+    const occ = occupationOf(t, allPacks, esco).best;
+    const isco4 = occ ? esco.occupations.get(occ.escoId)?.isco4 : undefined;
+    if (!isco4) continue;
+    groups.add(isco4.slice(0, 2));
+    const pack = packForIsco(isco4, allPacks);
+    if (pack.id !== "generic") packs.add(pack.id);
+  }
+  return { packs, groups };
+}
+
+/** A fetched job from outside the person's fields. A pasted job is never "too far": they chose it. */
+export function isTooFar(job: { source: string; packId: string; group: string | null }, gate: Gate): boolean {
+  if (job.source === "paste") return false;
+  if (!gate.packs.size && !gate.groups.size) return false;
+  if (job.packId !== "generic" && gate.packs.has(job.packId)) return false;
+  return !(job.group && gate.groups.has(job.group));
+}
+
+/**
+ * The deck up front, everything else in the drawer. "Low" = the ad names
+ * requirements and none is the person's: only counted. An ad too short to
+ * name any (skills only inferred) is listed, not counted as low.
+ */
+export function splitDeck<C extends { source: string; tooFar: boolean; stated: number; match: { score: number; parts: { skills: number } } }>(cards: readonly C[], lowSkills: number) {
+  const main: C[] = [];
+  const far: C[] = [];
+  const low: C[] = [];
+  for (const c of cards) {
+    if (c.source === "paste" || (c.match.score >= MAIN_MIN && !c.tooFar)) main.push(c);
+    else if (c.stated > 0 && c.match.parts.skills < lowSkills) low.push(c);
+    else far.push(c);
+  }
+  // In the drawer, jobs from the person's own fields come first (each group keeps its score order).
+  far.sort((a, b) => Number(a.tooFar) - Number(b.tooFar));
+  return { main, far, low };
+}
+
+/** "Jooble, 5 site-uri de firme": what was asked, for the empty deck. */
+export function searchedSources(ran: readonly string[], names: ReadonlyMap<string, string>, atsBoards: number): string {
+  const parts = [...new Set(ran)].filter((id) => id !== "ats").map((id) => names.get(id) ?? id);
+  if (ran.includes("ats") && atsBoards) parts.push(`${atsBoards} ${atsBoards === 1 ? "site de firmă" : "site-uri de firme"}`);
+  return [...new Set(parts)].join(", ");
+}

@@ -6,6 +6,7 @@ import { CvSheet } from "@/components/CvSheet";
 import { ApplyButton, JobActions, LetterEditor, RegenerateButton, STAGE_LABEL, StageSelect } from "@/components/jobs-ui";
 import { getMatchDetail } from "@/lib/jobs/store";
 import { getUserId } from "@/lib/session";
+import { fmtDate } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Job" };
 
@@ -19,7 +20,6 @@ export default function JobPage({ params }: { params: Promise<{ id: string }> })
   );
 }
 
-const dateFmt = new Intl.DateTimeFormat("ro-RO", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 
 async function JobView({ params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id);
@@ -69,7 +69,7 @@ async function JobView({ params }: { params: Promise<{ id: string }> }) {
           {application ? (
             <>
               <p className="m-0 text-sm text-body">
-                {STAGE_LABEL[application.stage]} · trimisă {application.sentAt ? dateFmt.format(application.sentAt) : "—"} ({application.mode})
+                {STAGE_LABEL[application.stage]} · trimisă {application.sentAt ? fmtDate(application.sentAt, "dayMonthTime") : "—"} ({application.mode})
               </p>
               <StageSelect applicationId={application.id} stage={application.stage} label={posting.title} />
               {application.nextStep && <p className="m-0 text-[13px] text-muted">Următorul pas: {application.nextStep}</p>}
@@ -98,7 +98,7 @@ async function JobView({ params }: { params: Promise<{ id: string }> }) {
             <div>
               <h2 id="docs" className="m-0 text-2xl">CV-ul adaptat</h2>
               <p className="m-0 mt-1.5 text-sm text-muted">
-                Versiunea {doc.version} · {doc.generatedBy === "demo" ? "generat fără AI, doar din profil" : doc.generatedBy === "editat" ? "editat de tine" : "generat cu AI, verificat de cod"} · {dateFmt.format(doc.createdAt)}
+                Versiunea {doc.version} · {doc.generatedBy === "demo" ? "generat fără AI, doar din profil" : doc.generatedBy === "editat" ? "editat de tine" : "generat cu AI, verificat de cod"} · {fmtDate(doc.createdAt, "dayMonthTime")}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">

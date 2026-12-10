@@ -22,9 +22,19 @@ export interface JobCache {
   /** The jobs of a fetch of this source and query younger than `since`, or null. */
   recent(source: string, queryKey: string, since: Date): Promise<SourcedJob[] | null>;
   save(source: string, queryKey: string, jobs: SourcedJob[], at: Date): Promise<void>;
-  /** Fetches of this source since the start of the day (UTC). */
-  callsSince(source: string, since: Date): Promise<number>;
+  /** Calls made to this source on that day (UTC "2026-12-11"), failed ones included. */
+  usage(source: string, day: string): Promise<Usage>;
+  /** Counts one call; `error` is null when it answered. */
+  logCall(source: string, day: string, error: string | null, at: Date): Promise<void>;
 }
+
+export interface Usage {
+  count: number;
+  lastError: string | null;
+}
+
+/** The quota day: Jooble counts in UTC. */
+export const usageDay = (at: Date) => at.toISOString().slice(0, 10);
 
 export interface Draw {
   jobs: SourcedJob[];
@@ -43,7 +53,7 @@ export async function drawJobs(q: Query, deps: { cache: JobCache; ctx: Ctx; sour
   const { cache, ctx, sources = SOURCES, now = new Date() } = deps;
   const out: Draw = { jobs: [], skipped: [], errors: [], cached: [] };
   const key = queryKey(q);
-  const midnight = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const day = usageDay(now);
 
   await Promise.all(
     sources.map(async (s) => {
@@ -54,16 +64,20 @@ export async function drawJobs(q: Query, deps: { cache: JobCache; ctx: Ctx; sour
         out.cached.push(s.id);
         return out.jobs.push(...hit);
       }
-      if (s.id.startsWith("jooble") && (await cache.callsSince("jooble", midnight)) + (await cache.callsSince("jooble-abroad", midnight)) >= JOOBLE_DAILY_MAX) {
+      if (s.id.startsWith("jooble") && (await cache.usage("jooble", day)).count + (await cache.usage("jooble-abroad", day)).count >= JOOBLE_DAILY_MAX) {
         return out.skipped.push({ source: s.id, reason: "daily limit" });
       }
+      let jobs: SourcedJob[];
       try {
-        const jobs = await s.run(q, ctx);
-        await cache.save(s.id, key, jobs, now);
-        out.jobs.push(...jobs);
+        jobs = await s.run(q, ctx);
       } catch (e) {
-        out.errors.push({ source: s.id, message: e instanceof Error ? e.message : String(e) });
+        const message = e instanceof Error ? e.message : String(e);
+        await cache.logCall(s.id, day, message, now);
+        return out.errors.push({ source: s.id, message });
       }
+      await cache.logCall(s.id, day, null, now);
+      await cache.save(s.id, key, jobs, now);
+      out.jobs.push(...jobs);
     }),
   );
   const seen = new Set<string>();
@@ -74,17 +88,22 @@ export async function drawJobs(q: Query, deps: { cache: JobCache; ctx: Ctx; sour
 /** In memory: for tests, and for a page that has no database yet. */
 export function memoryCache(): JobCache & { fetches: { source: string; key: string; at: Date; jobs: SourcedJob[] }[] } {
   const fetches: { source: string; key: string; at: Date; jobs: SourcedJob[] }[] = [];
+  const calls = new Map<string, Usage>();
   return {
     fetches,
+    async usage(source, day) {
+      return calls.get(`${day}|${source}`) ?? { count: 0, lastError: null };
+    },
+    async logCall(source, day, error) {
+      const u = calls.get(`${day}|${source}`) ?? { count: 0, lastError: null };
+      calls.set(`${day}|${source}`, { count: u.count + 1, lastError: error });
+    },
     async recent(source, key, since) {
       const f = fetches.filter((x) => x.source === source && x.key === key && x.at >= since).at(-1);
       return f ? f.jobs : null;
     },
     async save(source, key, jobs, at) {
       fetches.push({ source, key, at, jobs });
-    },
-    async callsSince(source, since) {
-      return fetches.filter((x) => x.source === source && x.at >= since).length;
     },
   };
 }

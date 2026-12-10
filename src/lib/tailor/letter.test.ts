@@ -65,3 +65,48 @@ describe("T2: cover letter", () => {
     expect(hookOf("Angajăm șofer.\nCerințe: permis.")).toBe("");
   });
 });
+
+describe("A4: no English spliced into Romanian", () => {
+  // Small English words that never occur in Romanian text ("a" does, so it is left out).
+  const EN_SMALL = /\b(?:the|and|at|of|while|to|with|for|a day|serving|keeping)\b/i;
+  const enRun = (t: string) => t.match(/\b(?:[A-Za-z]+\s+){2,}[A-Za-z]+\b/g)?.find((run) => EN_SMALL.test(run)) ?? null;
+  it("RO chef ad + EN profile: summary and letter carry the facts, in Romanian", () => {
+    const { l, cv } = letter(JOBS[3]);
+    const text = letterText(l);
+    for (const t of [cv.summary, text]) {
+      expect(enRun(t)).toBeNull();
+      expect(t).toContain("15");
+      expect(t).toContain("100+");
+    }
+    expect(cv.summary).toMatch(/brigadă de 15 oameni/);
+    expect(cv.summary).toMatch(/100\+ de porții pe zi/);
+    expect(cv.sourceLang).toBe("en");
+  });
+  it("EN ad → EN letter, the person's lines quoted as they are", () => {
+    const { l, cv } = letter(JOBS[0]);
+    expect(l.lang).toBe("en");
+    expect(cv.sourceLang ?? null).toBeNull();
+    expect(letterText(l)).toMatch(/^Dear /);
+  });
+  it("a chosen language wins over the ad's", () => {
+    const j = JOBS[3];
+    const parsed = parseJob(j, PACKS, esco);
+    const match = matchJob(base.resolved, { id: j.id, parsed, text: j.text }, PACKS);
+    const job = { title: j.title, company: j.company, location: j.location, text: j.text, parsed };
+    const cv = tailorCv(base.master, base.resolved, job, match, { packs: PACKS, esco, now, lang: "en" });
+    expect(cv.lang).toBe("en");
+    expect(writeLetter(base.master, cv, job, match, {}, now).lang).toBe("en");
+  });
+});
+
+describe("A4: a CV switched away from the ad's language", () => {
+  it("headline and letter role use the occupation's name, not the ad's words", () => {
+    const j = JOBS[3];
+    const parsed = parseJob(j, PACKS, esco);
+    const match = matchJob(base.resolved, { id: j.id, parsed, text: j.text }, PACKS);
+    const job = { title: j.title, company: j.company, location: j.location, text: j.text, parsed };
+    const cv = tailorCv(base.master, base.resolved, job, match, { packs: PACKS, esco, now, lang: "en" });
+    expect(cv.headline).not.toMatch(/Bucătar/);
+    expect(letterText(writeLetter(base.master, cv, job, match, {}, now))).not.toMatch(/Bucătar-șef restaurant/);
+  });
+});

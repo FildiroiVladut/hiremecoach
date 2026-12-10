@@ -5,8 +5,8 @@ import { mapAdzuna, mapArbeitnow } from "./abroad";
 import { ATS_MAPPERS } from "./ats";
 import { mapCareerjet } from "./careerjet";
 import { toText } from "./html";
-import { drawJobs, JOOBLE_DAILY_MAX, memoryCache, SOURCES, type Query } from "./index";
-import { mapJooble } from "./jooble";
+import { drawJobs, JOOBLE_DAILY_MAX, memoryCache, SOURCES, usageDay, type Query } from "./index";
+import { joobleHost, mapJooble } from "./jooble";
 import { fetchPage, fromText, isPrivateAddress, readPage } from "./paste";
 import { mapHimalayas, mapJobicy, mapRemotive } from "./remote";
 import { DEFAULT_SCOPE, inRomania, type Ctx, type Source, type SourcedJob } from "./types";
@@ -140,7 +140,7 @@ describe("J4: drawing jobs", () => {
     const s = fake("jooble", "ro");
     const cache = memoryCache();
     const day = new Date("2026-12-10T08:00:00Z");
-    for (let i = 0; i < JOOBLE_DAILY_MAX - 1; i++) await cache.save("jooble", `other-${i}`, [], day);
+    for (let i = 0; i < JOOBLE_DAILY_MAX - 1; i++) await cache.logCall("jooble", usageDay(day), null, day);
     const now = new Date("2026-12-10T12:00:00Z");
     expect((await drawJobs(q, { cache, ctx: { env: {}, fetch }, sources: [s], now })).skipped).toEqual([]);
     expect(s.run).toHaveBeenCalledTimes(1);
@@ -157,5 +157,22 @@ describe("J4: drawing jobs", () => {
     const r = await drawJobs(q, { cache: memoryCache(), ctx: { env: {}, fetch }, sources: [bad, good] });
     expect(r.errors).toEqual([{ source: "bad", message: "boom" }]);
     expect(r.jobs.map((j) => j.source)).toEqual(["good"]);
+  });
+  it("a Jooble key is called on its country's host", async () => {
+    expect([joobleHost("ro"), joobleHost("DE"), joobleHost("gb")]).toEqual(["ro.jooble.org", "de.jooble.org", "uk.jooble.org"]);
+    const spy = vi.fn(async () => new Response(JSON.stringify({ jobs: [] })));
+    const jooble = SOURCES.find((s) => s.id === "jooble")!;
+    await jooble.run(q, { env: { JOOBLE_KEY_RO: "k" }, fetch: spy as unknown as typeof fetch });
+    expect(String((spy.mock.calls[0] as unknown[])[0])).toBe("https://ro.jooble.org/api/k");
+  });
+  it("failed calls count toward the daily cap and keep their error", async () => {
+    const cache = memoryCache();
+    const now = new Date("2026-12-10T23:30:00Z");
+    const bad = fake("jooble", "ro", { run: vi.fn(async () => Promise.reject(new Error("jooble.org answered 403"))) });
+    await drawJobs(q, { cache, ctx: { env: {}, fetch }, sources: [bad], now });
+    expect(await cache.usage("jooble", "2026-12-10")).toEqual({ count: 1, lastError: "jooble.org answered 403" });
+    const good = fake("jooble", "ro");
+    await drawJobs({ ...q, keywords: "cook" }, { cache, ctx: { env: {}, fetch }, sources: [good], now });
+    expect(await cache.usage("jooble", "2026-12-10")).toEqual({ count: 2, lastError: null });
   });
 });

@@ -1,5 +1,6 @@
 import type { PipelineStatus } from "@/lib/db/schema";
 import type { HistoryLine } from "./pipeline";
+import { bucharestOffset, bucharestParts } from "@/lib/dates";
 
 /**
  * Pipeline rules, pure and local: follow-ups at day 7 and 14 after applying,
@@ -11,7 +12,8 @@ export const DAY = 86_400_000;
 export const FIRST_FOLLOW_UP = 7;
 export const SECOND_FOLLOW_UP = 14;
 export const GHOST_AFTER = 21;
-export const TZ = "Europe/Bucharest";
+export { TZ } from "@/lib/dates";
+import { TZ } from "@/lib/dates";
 
 /** The order a card goes through: "reached Replied" means any of Replied and later. */
 export const STAGES = ["saved", "tailored", "applied", "replied", "interview", "offer"] as const;
@@ -58,11 +60,10 @@ export function followUpOf(c: Tracked, now: Date): FollowUp {
 
 /** Monday 00:00 of this week, in Bucharest. */
 export function weekStart(now: Date): Date {
-  const local = new Date(now.toLocaleString("en-US", { timeZone: TZ }));
-  const offset = local.getTime() - now.getTime();
-  const day = (local.getDay() + 6) % 7;
-  const mon = new Date(local.getFullYear(), local.getMonth(), local.getDate() - day);
-  return new Date(mon.getTime() - offset);
+  const w = bucharestParts(now);
+  // Midnight of Monday as a wall time, then back to the instant.
+  const mon = Date.UTC(w.year, w.month - 1, w.day - w.weekday);
+  return new Date(mon - bucharestOffset(mon - bucharestOffset(mon)));
 }
 
 export interface Stats {
@@ -215,12 +216,12 @@ export function fromBucharest(local: string): Date {
   const [y, mo, da] = d.split("-").map(Number);
   const [h, mi] = t.split(":").map(Number);
   const guess = Date.UTC(y, mo - 1, da, h, mi);
-  const offset = (at: number) => new Date(new Date(at).toLocaleString("en-US", { timeZone: TZ })).getTime() - new Date(new Date(at).toLocaleString("en-US", { timeZone: "UTC" })).getTime();
-  return new Date(guess - offset(guess - offset(guess)));
+  return new Date(guess - bucharestOffset(guess - bucharestOffset(guess)));
 }
 
 /** The instant as "2026-12-15T10:30" in Bucharest, for a datetime-local input. */
 export function toBucharest(at: Date): string {
-  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(at).map((x) => [x.type, x.value]));
-  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+  const w = bucharestParts(at);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${w.year}-${pad(w.month)}-${pad(w.day)}T${pad(w.hour)}:${pad(w.minute)}`;
 }

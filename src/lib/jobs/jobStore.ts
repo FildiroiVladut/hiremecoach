@@ -63,13 +63,17 @@ export function dbCache(): JobCache {
       const rows = await upsertJobs(list);
       await db.insert(schema.jobFetches).values({ source, queryKey, jobIds: rows.map((r) => r.id), at });
     },
-    async callsSince(source, since) {
+    async usage(source, day) {
       const db = await getDb();
-      const [r] = await db
-        .select({ n: sql<number>`count(*)::int` })
-        .from(schema.jobFetches)
-        .where(and(eq(schema.jobFetches.source, source), gte(schema.jobFetches.at, since)));
-      return r?.n ?? 0;
+      const [r] = await db.select().from(schema.sourceUsage).where(and(eq(schema.sourceUsage.source, source), eq(schema.sourceUsage.day, day)));
+      return { count: r?.count ?? 0, lastError: r?.lastError ?? null };
+    },
+    async logCall(source, day, error, at) {
+      const db = await getDb();
+      await db
+        .insert(schema.sourceUsage)
+        .values({ day, source, count: 1, lastError: error, lastAt: at })
+        .onConflictDoUpdate({ target: [schema.sourceUsage.day, schema.sourceUsage.source], set: { count: sql`${schema.sourceUsage.count} + 1`, lastError: error, lastAt: at } });
     },
   };
 }

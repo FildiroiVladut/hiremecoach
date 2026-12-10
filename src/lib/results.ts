@@ -6,7 +6,9 @@ import { extractFacts } from "@/lib/cv/facts";
 import { fold } from "@/lib/cv/rules/text";
 import { CEFR_LEVELS } from "@/lib/quiz/about";
 import type { Experience, QuizAnswers } from "@/lib/quiz/schema";
-import { coveredYears, withoutDurations } from "@/lib/scoring/evidence";
+import { withoutDurations } from "@/lib/scoring/evidence";
+import { packForDomain, yearsIn } from "@/lib/cv/years";
+import { PACKS } from "@/data/packs";
 import { findSkill, fitScore, type FitParts } from "@/lib/scoring/fit";
 import { catalogRole } from "@/lib/analysis/demo";
 import { areasFromTitle, estimatePull } from "@/lib/scoring/pull";
@@ -319,6 +321,14 @@ function strengthFrom(q: ResultsInput["profile"]["quizAnswers"]): number {
   return Math.round(100 * (0.55 * completeness + 0.15 * metrics + 0.15 * sources + 0.15));
 }
 
+/** A degree alone is not a judgement on the person: level 3 at most, and the tile says where it comes from. */
+export const STUDIES_MAX = 3;
+export function studiesOnly(s: { level: number; evidenceNote: string; experienceKeys: string[] }, exps: Experience[]): { level: number; evidence: string } {
+  const linked = exps.filter((e) => s.experienceKeys.includes(e.id));
+  if (!linked.length || linked.some((e) => e.kind !== "curs")) return { level: s.level, evidence: s.evidenceNote };
+  return { level: Math.min(s.level, STUDIES_MAX), evidence: /^din studii/i.test(s.evidenceNote) ? s.evidenceNote : `din studii · ${s.evidenceNote}` };
+}
+
 // ---------- all of it ----------
 
 export function buildResults(input: ResultsInput, now = new Date()): Results {
@@ -326,14 +336,17 @@ export function buildResults(input: ResultsInput, now = new Date()): Results {
   const q = profile.quizAnswers;
   const exps = q.experiences;
   const lanes = lanesOf(exps);
-  const years = Math.round(coveredYears(exps.filter(paid), now.getFullYear()) * 10) / 10;
+  // The archetype's field, counted the one way every screen counts (yearsIn); career when the lane has no pack.
+  const career = yearsIn(exps, "career", PACKS, now);
+  const pack = packForDomain(lanes[0]?.domain, PACKS);
+  const years = pack ? yearsIn(exps, `field:${pack}`, PACKS, now) : career;
   const skills = [...input.skills].sort((a, b) => b.level - a.level);
   return {
     version: profile.version,
     analysedAt: profile.createdAt,
     method: profile.analyzedBy === "claude" ? "ai" : "rules",
     archetype: archetypeOf(lanes, skills, exps),
-    seniority: seniorityOf(exps, years),
+    seniority: seniorityOf(exps, career),
     years,
     city: q.about.locations.find((p) => p.type !== "remote" && p.type !== "eu")?.name ?? q.about.legacyLocation ?? "",
     lanes,
@@ -363,9 +376,8 @@ export function buildResults(input: ResultsInput, now = new Date()): Results {
     }),
     skills: skills.map((s) => ({
       name: s.name,
-      level: s.level,
+      ...studiesOnly(s, exps),
       selfRating: s.selfRating,
-      evidence: s.evidenceNote,
       tag: s.calibration === "subevaluat" ? "Subevaluat" : s.calibration === "supraevaluat" ? "Supraevaluat" : null,
     })),
     strengths: strengthsOf(exps, lanes),

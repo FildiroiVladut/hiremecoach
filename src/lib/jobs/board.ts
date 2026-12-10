@@ -10,7 +10,8 @@ import { confirmSkill, matchJob, resolveProfile, type JobMatch, type ResolvedPro
 import { dbCache, jobById, jobsByKeys, upsertJobs, type JobRow } from "./jobStore";
 import { pickPacks } from "./pack";
 import { jobProfileOf } from "./profileFor";
-import { drawJobs, SOURCES, type JobScope, type Query } from "./sources/index";
+import { drawJobs, SOURCES, type Draw, type JobScope, type Query } from "./sources/index";
+import { atsAllowed, fieldGate, isTooFar, searchedSources, searchRoles, type Gate } from "./feed";
 import { fetchPage, fromText } from "./sources/paste";
 import { DEFAULT_SCOPE } from "./sources/types";
 import { moveEntry } from "./pipeline";
@@ -32,14 +33,22 @@ export interface Card {
   group: string | null;
   seniority: string | null;
   remote: boolean;
+  /** Outside the person's fields: waits in "Prea departe". */
+  tooFar: boolean;
+  /** Requirements the ad itself names (not inferred from the occupation). */
+  stated: number;
   match: JobMatch;
 }
 
 export interface Board {
   scope: JobScope;
   city: string | null;
-  /** The top role: what the search links and the sources look for. */
+  /** The top role: what the search links look for. */
   topRole: string | null;
+  /** Every role the sources were asked for: the top ones by fit plus the followed ones. */
+  roles: string[];
+  /** "Jooble, 5 site-uri de firme": what was asked. */
+  searched: string;
   searchLinks: { label: string; url: string; scope: "ro" | "abroad" }[];
   cards: Card[];
   filtered: Card[];
@@ -48,6 +57,7 @@ export interface Board {
 }
 
 const ATTRIBUTION = new Map(SOURCES.map((s) => [s.id, s.attribution]));
+const NAMES = new Map(SOURCES.map((s) => [s.id, s.name]));
 
 export async function profileFor(userId: string) {
   const data = await getLatestProfile(userId);
@@ -60,11 +70,14 @@ export async function profileFor(userId: string) {
   const directions = roles.map((r) => ({ role: r.role, interest: r.pull, estimatedInterest: r.pull }));
   const profile = resolveProfile(jobProfileOf({ quiz, skills: data.skills, directions }, PACKS, esco), PACKS, esco);
   const top = data.directions.find((d) => d.confirmed) ?? data.directions[0] ?? null;
-  return { data, packs, profile, topRole: top?.role ?? null, scope: { ...DEFAULT_SCOPE, ...(quiz.goals.jobScope ?? {}), ro: true as const } };
+  const searched = searchRoles(roles);
+  const gate = fieldGate(quiz.domains, roles, searched, PACKS, esco);
+  return { data, packs, profile, gate, searched, topRole: top?.role ?? null, scope: { ...DEFAULT_SCOPE, ...(quiz.goals.jobScope ?? {}), ro: true as const } };
 }
 
-export function cardOf(row: JobRow, profile: ResolvedProfile): Card {
+export function cardOf(row: JobRow, profile: ResolvedProfile, gate: Gate): Card {
   const parsed = row.parsed!;
+  const group = parsed.occupation?.isco4.slice(0, 2) ?? null;
   return {
     jobId: row.id,
     title: row.title,
@@ -76,9 +89,11 @@ export function cardOf(row: JobRow, profile: ResolvedProfile): Card {
     postedAt: row.postedAt?.toISOString() ?? null,
     salary: row.raw.salaryText ?? (parsed.salary ? `${parsed.salary.min ?? ""}${parsed.salary.max ? `–${parsed.salary.max}` : ""} ${parsed.salary.currency}/${parsed.salary.period === "month" ? "lună" : parsed.salary.period === "year" ? "an" : "oră"}` : null),
     occupation: parsed.occupation?.label ?? null,
-    group: parsed.occupation?.isco4.slice(0, 2) ?? null,
+    group,
     seniority: parsed.seniority,
     remote: row.remote || parsed.place.remote === "yes",
+    tooFar: isTooFar({ source: row.source, packId: parsed.packId, group }, gate),
+    stated: parsed.reqs.filter((r) => r.kind !== "inferred").length,
     match: matchJob(profile, { id: String(row.id), parsed, text: row.raw.text }, PACKS),
   };
 }
@@ -90,25 +105,29 @@ export async function loadBoard(userId: string, scopeIn?: JobScope, headers?: { 
   if (!p) return null;
   const scope = scopeIn ?? p.scope;
   const city = p.profile.place.city ?? null;
-  const q: Query = {
-    keywords: p.topRole ?? "",
-    city: city ?? undefined,
-    scope,
-    atsBoards: p.packs.flatMap((pk) => pk.sources.atsBoards ?? []),
-    userIp: headers?.ip,
-    userAgent: headers?.ua,
-  };
-  const draw = q.keywords ? await drawJobs(q, { cache: dbCache(), ctx: { env: process.env, fetch } }) : { jobs: [], skipped: [], errors: [], cached: [] };
+  const ats = atsAllowed(p.packs);
+  const boards = ats ? p.packs.flatMap((pk) => pk.sources.atsBoards ?? []) : [];
+  const base = { city: city ?? undefined, scope, atsBoards: [], userIp: headers?.ip, userAgent: headers?.ua } satisfies Omit<Query, "keywords">;
+  const ctx = { env: process.env, fetch };
+  // Each role goes to the keyword sources; the company boards (no keywords) run once, with the first.
+  const lists = p.searched.map((_, i) => SOURCES.filter((s) => s.id !== "ats" || (i === 0 && ats)));
+  const draws: Draw[] = await Promise.all(p.searched.map((role, i) => drawJobs({ ...base, keywords: role, atsBoards: i === 0 ? boards : [] }, { cache: dbCache(), ctx, sources: lists[i] })));
+  const draw = { jobs: draws.flatMap((d) => d.jobs), skipped: draws.flatMap((d) => d.skipped), errors: draws.flatMap((d) => d.errors) };
+  // Asked = in a draw's list and not skipped there, and it answered.
+  const errored = new Set(draw.errors.map((e) => e.source));
+  const ran = SOURCES.map((s) => s.id).filter((id) => !errored.has(id) && draws.some((d, i) => lists[i].some((s) => s.id === id) && !d.skipped.some((x) => x.source === id)));
   const rows = await jobsByKeys(draw.jobs);
   const db = await getDb();
   const decided = new Set((await db.select({ jobId: schema.pipeline.jobId }).from(schema.pipeline).where(eq(schema.pipeline.userId, userId))).map((r) => r.jobId));
-  const cards = rows.filter((r) => r.parsed && !decided.has(r.id)).map((r) => cardOf(r, p.profile)).sort((a, b) => b.match.score - a.match.score);
+  const cards = rows.filter((r) => r.parsed && !decided.has(r.id)).map((r) => cardOf(r, p.profile, p.gate)).sort((a, b) => b.match.score - a.match.score);
   const seen = new Set<string>();
   const links = p.packs.flatMap((pk) => pk.searchLinks).filter((l) => (l.scope === "ro" || scope.abroad) && !seen.has(l.label) && !!seen.add(l.label));
   return {
     scope,
     city,
     topRole: p.topRole,
+    roles: p.searched,
+    searched: searchedSources(ran, NAMES, boards.length),
     searchLinks: links.map((l) => ({ ...l, url: fill(l.url, p.topRole ?? "", city ?? "") })),
     cards: cards.filter((c) => !c.match.hidden),
     filtered: cards.filter((c) => c.match.hidden),
@@ -133,7 +152,7 @@ export async function pasteJob(userId: string, input: string): Promise<PasteOutc
     job = fromText(text);
   }
   const [row] = await upsertJobs([job]);
-  return { state: "ok", card: cardOf(row, p.profile) };
+  return { state: "ok", card: cardOf(row, p.profile, p.gate) };
 }
 
 /** Save (→ the pipeline, "saved") or skip (with an optional reason). Each move adds a dated line. */
@@ -183,7 +202,7 @@ export async function confirmAdjacent(userId: string, jobId: number, label: stri
       experienceKeys: [],
     });
   }
-  return cardOf(row, next);
+  return cardOf(row, next, p.gate);
 }
 
 /** Saved jobs for the profile map: outlined squares next to the roles. */

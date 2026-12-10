@@ -9,6 +9,7 @@ import { getThresholds, listSources } from "@/lib/jobs/store";
 import { SOURCE_CATALOG } from "@/lib/jobs/sources";
 import { getLatestProfile } from "@/lib/profiles";
 import { getUserId } from "@/lib/session";
+import { sourceStates, stateLine } from "@/lib/jobs/sourceStatus";
 
 export const metadata: Metadata = { title: "Surse și reguli" };
 
@@ -27,9 +28,10 @@ async function SourcesView() {
   const data = userId ? await getLatestProfile(userId) : null;
   if (!userId || !data) return <NoProfile what="Sursele potrivite" />;
 
-  const [sources, thresholds] = await Promise.all([
+  const [sources, thresholds, states] = await Promise.all([
     listSources(userId, readAbout(data.profile.quizAnswers)),
     getThresholds(userId),
+    sourceStates(process.env),
   ]);
   const followed = data.directions.filter((d) => d.confirmed);
 
@@ -72,6 +74,20 @@ async function SourcesView() {
           <h3 className="m-0 mb-3 text-base">Adaugă alt site (de exemplu pagina de cariere a unei firme)</h3>
           <AddSourceForm />
         </div>
+      </section>
+
+      <section className="flex flex-col gap-3" aria-labelledby="feeds">
+        <div>
+          <h2 id="feeds" className="m-0 text-2xl">Căutare automată azi</h2>
+          <p className="m-0 mt-1.5 text-sm text-muted">Sursele pe care le întrebăm singuri. „Neconectat” = lipsește cheia, deci nu o întrebăm.</p>
+        </div>
+        <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+          {states.map((s) => (
+            <li key={s.id} data-source={s.id} className={`font-mono text-[12px] ${s.connected ? (s.lastError ? "text-warn-ink" : "text-body") : "text-muted"}`}>
+              {stateLine(s)}
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section className="flex flex-col gap-4" aria-labelledby="rules">

@@ -1,5 +1,7 @@
 import type { Results } from "@/lib/results";
 import { StrengthCount } from "./motion";
+import { fmtDate } from "@/lib/dates";
+import { yearsText } from "@/lib/cv/years";
 
 /**
  * The fixed card on the left: who this is in one word, their lanes, how
@@ -10,8 +12,6 @@ const INK = "#0a0a0a";
 /** Lane words short enough for a 28 px bar. */
 const SHORT: Record<string, string> = { software: "IT", sales: "CRM", support: "Suport" };
 const SHADES = ["bg-[#0a0a0a]", "bg-[#0a0a0a]/60", "bg-[#0a0a0a]/35"];
-const dateFmt = new Intl.DateTimeFormat("ro-RO", { day: "2-digit", month: "2-digit", year: "numeric" });
-const yearsFmt = new Intl.NumberFormat("ro-RO", { maximumFractionDigits: 1 });
 
 export function PlayerCard({ r, previousStrength }: { r: Results; previousStrength: number | null }) {
   const total = r.lanes.reduce((a, l) => a + l.roles, 0);
@@ -22,10 +22,10 @@ export function PlayerCard({ r, previousStrength }: { r: Results; previousStreng
       <div className="bg-bone p-6" style={{ color: INK }}>
         <div className="flex items-center justify-between">
           <span className="label !text-[#0a0a0a]">Profil · v{r.version}</span>
-          <span className="label !text-[#0a0a0a]">{dateFmt.format(r.analysedAt).replace(/\//g, ".")}</span>
+          <span className="label !text-[#0a0a0a]">{fmtDate(r.analysedAt, "numeric")}</span>
         </div>
         <p className="display m-0 mt-6 text-[3rem] leading-[0.85] !text-[#0a0a0a] [overflow-wrap:anywhere]">{r.archetype}.</p>
-        <p className="m-0 mt-3 text-sm">{[r.seniority, `${yearsFmt.format(r.years)} ani`, r.city].filter(Boolean).join(" · ")}</p>
+        <p className="m-0 mt-3 text-sm">{[r.seniority, yearsText(r.years, "ro"), r.city].filter(Boolean).join(" · ")}</p>
         {r.lanes.length > 0 && (
           <div className="mt-6">
             <p className="label m-0 !text-[9px] !text-[#0a0a0a]">Culoarele tale</p>

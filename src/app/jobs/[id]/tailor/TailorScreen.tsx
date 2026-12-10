@@ -8,6 +8,7 @@ import { STUDENT_LABELS, STUDENT_STATUS, type StudentStatus } from "@/lib/quiz/a
 import type { TailorView } from "@/lib/tailor/store";
 import { appliedAction, lockAction, saveLineAction, studentAction } from "./actions";
 import { CvEditor, EditBox } from "./CvEditor";
+import { fmtDate } from "@/lib/dates";
 
 /**
  * The tailor screen: a first CV and letter for one job. Everything is the
@@ -21,7 +22,7 @@ const NAME_KEY = "hmc:name";
 const noop = () => () => {};
 const draftKey = (jobId: number) => `hmc.tailor.${jobId}`;
 /** Which suggestion the stored edits were made on: a new profile or ad starts fresh. */
-const sigOf = (cv: CvDraft) => [cv.headlines.join("|"), cv.experiences.map((e) => e.expId).join(","), cv.skills.join(",")].join("#");
+const sigOf = (cv: CvDraft) => [cv.lang, cv.headlines.join("|"), cv.experiences.map((e) => e.expId).join(","), cv.skills.join(",")].join("#");
 
 const countWords = (l: Letter) =>
   [l.salutation, ...l.paragraphs.map((p) => p.text), l.signoff, l.name].join(" ").split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
@@ -281,7 +282,7 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
       )}
       {locked && readOnly && (
         <p className="no-print m-0 border-l-2 border-bone pl-3 text-sm text-body">
-          Versiunea {locked.version}, blocată pe {new Date(locked.at).toLocaleDateString("ro-RO", { day: "numeric", month: "long" })}. Aplicarea e la „Adaptat”.{" "}
+          Versiunea {locked.version}, blocată pe {fmtDate(locked.at, "dayMonth")}. Aplicarea e la „Adaptat”.{" "}
           <Link href="/pipeline" className="text-body">
             Vezi aplicările
           </Link>
@@ -304,6 +305,21 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
             </p>
           )}
 
+          {(view.draft.cv.sourceLang || view.draft.cv.lang !== view.adLang) && (
+            <div className="no-print flex flex-wrap items-center gap-2 text-sm text-body" data-cv-lang>
+              <span>Experiențele tale sunt în {(view.draft.cv.sourceLang ?? view.draft.cv.lang) === "en" ? "engleză" : "română"}. CV în:</span>
+              {(["ro", "en"] as const).map((l) => (
+                <a
+                  key={l}
+                  href={`?lang=${l}`}
+                  aria-current={view.draft.cv.lang === l ? "true" : undefined}
+                  className={`px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] no-underline ${view.draft.cv.lang === l ? "bg-bone text-[#0a0a0a]" : "border border-line text-body"}`}
+                >
+                  {l === "ro" ? "Română" : "English"}
+                </a>
+              ))}
+            </div>
+          )}
           <article className="cv-sheet print-ats bg-white p-6 sm:p-10">
             {tab === "cv" ? (
               <CvEditor cv={cv} suggested={view.draft.cv} edit={editCv} readOnly={readOnly} name={name} setName={setName} flash={flash} ai={ai} onSaveAsk={setAsk} />

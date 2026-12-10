@@ -6,6 +6,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   serial,
   text,
   timestamp,
@@ -258,6 +259,22 @@ export const jobFetches = pgTable(
     at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("job_fetches_source_at_idx").on(t.source, t.at)],
+);
+
+/**
+ * Calls to each source per day (UTC, like Jooble's quota), failed ones too,
+ * with the last error: the daily cap and the counter on /surse read it.
+ */
+export const sourceUsage = pgTable(
+  "source_usage",
+  {
+    day: text("day").notNull(),
+    source: text("source").notNull(),
+    count: integer("count").notNull().default(0),
+    lastError: text("last_error"),
+    lastAt: timestamp("last_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.source] })],
 );
 
 export const PIPELINE = ["saved", "tailored", "applied", "replied", "interview", "offer", "closed"] as const;

@@ -1,3 +1,4 @@
+import { jobLang, type Lang } from "./lang";
 import "server-only";
 import { and, desc, eq } from "drizzle-orm";
 import { PACKS } from "@/data/packs";
@@ -16,6 +17,8 @@ import { studentJob } from "./student";
 export interface TailorView {
   job: { id: number; title: string; company: string; location: string; url: string };
   match: JobMatch;
+  /** The ad's language: the CV's unless the person chose another. */
+  adLang: Lang;
   draft: { cv: CvDraft; letter: Letter };
   locked: { version: number; cv: CvDraft; letter: Letter; lockedAt: string } | null;
   status: string | null;
@@ -23,7 +26,7 @@ export interface TailorView {
   student: { why: string; status: StudentStatus | null } | null;
 }
 
-export async function loadTailor(userId: string, jobId: number): Promise<TailorView | null> {
+export async function loadTailor(userId: string, jobId: number, lang?: Lang): Promise<TailorView | null> {
   const [p, row] = await Promise.all([profileFor(userId), jobById(jobId)]);
   if (!p || !row?.parsed) return null;
   const esco = loadEsco();
@@ -51,7 +54,7 @@ export async function loadTailor(userId: string, jobId: number): Promise<TailorV
   ]);
   const seen = new Set<number>();
   const past = pastRows.filter((r) => r.jobId !== jobId && !seen.has(r.jobId) && !!seen.add(r.jobId)).flatMap((r) => (r.cv.edits ? [r.cv.edits] : []));
-  const cv = applyLearned(tailorCv(master, p.profile, job, match, { packs: PACKS, esco }), past);
+  const cv = applyLearned(tailorCv(master, p.profile, job, match, { packs: PACKS, esco, lang }), past);
   const letter = writeLetter(master, cv, job, match, {
     lastOpener: last[0]?.letter.paragraphs.find((x) => x.id === "opener")?.variant,
     availability: quiz.about.availability,
@@ -61,6 +64,7 @@ export async function loadTailor(userId: string, jobId: number): Promise<TailorV
   return {
     job: { id: row.id, title: row.title, company: row.company, location: row.location, url: row.url },
     match,
+    adLang: jobLang(`${row.title}\n${row.raw.text}`),
     draft: { cv, letter },
     locked: l ? { version: l.version, cv: l.cv, letter: l.letter, lockedAt: l.lockedAt.toISOString() } : null,
     status: pipe[0]?.status ?? null,

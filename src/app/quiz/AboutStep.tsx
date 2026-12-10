@@ -24,6 +24,7 @@ import {
   type CefrLevel,
   type Salary,
 } from "@/lib/quiz/about";
+import { fmtNumber } from "@/lib/dates";
 
 /**
  * Quiz step "Despre tine". Nothing here is typed free: places come from the
@@ -330,7 +331,7 @@ function LanguagePicker({ value, onChange }: { value: About["languages"]; onChan
 
 /* ---------- salary ---------- */
 
-const fmt = (n: number) => n.toLocaleString("ro-RO", { maximumFractionDigits: 1 });
+const fmt = (n: number) => fmtNumber(n);
 
 /** Same amount in another currency or period, rounded to that slider's step. */
 function convert(s: Salary, currency: Salary["currency"], period: Salary["period"]): Salary {

@@ -206,7 +206,8 @@ describe("8. year-only handovers", () => {
     const d = { ...emptyDraft(), experiences: [block("a", "Analyst", "2023", "2025"), block("b", "Lead", "2025", "")] };
     expect(overlapsFor(d, "b", NOW8)).toEqual([]);
     expect([...packRows(d.experiences, NOW8).values()]).toEqual([0, 0]);
-    expect(statsOf(d.experiences, NOW8).years).toBe(4);
+    // A year-only start counts from July (A5): Jul 2023 – Dec 2026 is 42 months, 2025 once.
+    expect(statsOf(d.experiences, NOW8).years).toBe(3.5);
     expect(handoverFrom(d.experiences, "a")).toMatchObject({ year: 2025, month: 6, confirmed: false });
   });
   it("month-precise dates that overlap are still asked; one shared month is a handover", () => {

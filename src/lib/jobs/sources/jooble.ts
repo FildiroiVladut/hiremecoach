@@ -16,9 +16,14 @@ export const mapJooble = (json: unknown): SourcedJob[] =>
     ...(j.salary ? { salaryText: j.salary } : {}),
   }));
 
-/** Keys are per country: JOOBLE_KEY_RO, JOOBLE_KEY_DE… */
-const call = (key: string, q: Query, location: string, ctx: Ctx) =>
-  getJson(ctx, `https://jooble.org/api/${encodeURIComponent(key)}`, {
+/**
+ * Keys are per country (JOOBLE_KEY_RO, JOOBLE_KEY_DE…) and each only works on
+ * its country's host: a RO key on jooble.org answers 403.
+ */
+export const joobleHost = (country: string) => `${country.toLowerCase() === "gb" ? "uk" : country.toLowerCase()}.jooble.org`;
+
+const call = (country: string, key: string, q: Query, location: string, ctx: Ctx) =>
+  getJson(ctx, `https://${joobleHost(country)}/api/${encodeURIComponent(key)}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ keywords: q.keywords, location, radius: "40", page: "1" }),
@@ -31,7 +36,7 @@ export const jooble: Source = {
   needsKey: ["JOOBLE_KEY_RO"],
   minIntervalMin: 360,
   attribution: "Jooble",
-  run: (q, ctx) => call(ctx.env.JOOBLE_KEY_RO!, q, q.city ?? "Romania", ctx),
+  run: (q, ctx) => call("ro", ctx.env.JOOBLE_KEY_RO!, q, q.city ?? "Romania", ctx),
 };
 
 export const joobleAbroad: Source = {
@@ -42,5 +47,5 @@ export const joobleAbroad: Source = {
   attribution: "Jooble",
   // Only the countries that have their own key; none means nothing to do.
   run: async (q, ctx) =>
-    (await Promise.all(q.scope.countries.filter((c) => ctx.env[`JOOBLE_KEY_${c.toUpperCase()}`]).map((c) => call(ctx.env[`JOOBLE_KEY_${c.toUpperCase()}`]!, q, "", ctx)))).flat(),
+    (await Promise.all(q.scope.countries.filter((c) => ctx.env[`JOOBLE_KEY_${c.toUpperCase()}`]).map((c) => call(c, ctx.env[`JOOBLE_KEY_${c.toUpperCase()}`]!, q, "", ctx)))).flat(),
 };
