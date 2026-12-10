@@ -1,0 +1,121 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { parseDocument, toCvImport } from "@/lib/cv/rules";
+import { readPdf } from "@/lib/cv/rules/reader";
+import { emptyDraft, emptyExperience, toAnswers, type Draft } from "@/app/quiz/draft";
+import { addCv, adoptSaved } from "@/app/quiz/master";
+import { demoAnalysis } from "./demo";
+import { buildProfile, NO_PROOF } from "./build";
+import { repeatedJobs } from "@/lib/quiz/repeated";
+
+/**
+ * Skill levels on the owner's two real CVs (private: never in the repo). Runs
+ * only with CV_NEW=<path to the newer CV> and the older one in
+ * test/fixtures/cv/private/. Uses the no-AI analysis, the same scoring code.
+ */
+const NOW = new Date(2026, 11, 10);
+const OLD = join(process.cwd(), "test/fixtures/cv/private/two-column.pdf");
+const NEW = process.env.CV_NEW ?? "";
+const read = async (f: string) => toCvImport(parseDocument(await readPdf(new Uint8Array(readFileSync(f))), {}, NOW), NOW);
+
+async function drafts() {
+  const [oldCv, newCv] = [await read(OLD), await read(NEW)];
+  let merged = addCv(emptyDraft(), oldCv, { label: "CV vechi", now: NOW }).draft;
+  merged = addCv(merged, newCv, { label: "CV nou", now: NOW }).draft;
+  merged = { ...merged, domains: ["hospitality", "software"] };
+  const unmerged: Draft = { ...merged, experiences: [...oldCv.experiences, ...newCv.experiences].map((e, i) => ({ ...emptyExperience(`r${i}`), ...e })) };
+  return { merged, unmerged };
+}
+
+export function levels(d: Draft) {
+  const quiz = toAnswers(d);
+  const profile = buildProfile(quiz, demoAnalysis(quiz, 2026), 2026);
+  return Object.fromEntries(profile.skills.map((s) => [s.name, s.level]));
+}
+
+describe.skipIf(!NEW || !existsSync(NEW) || !existsSync(OLD))("skill levels on both real CVs", () => {
+  it("task 2: the same history with every job listed twice gives the same levels", async () => {
+    const { merged } = await drafts();
+    const twice: Draft = { ...merged, experiences: [...merged.experiences, ...merged.experiences.map((e) => ({ ...e, id: `${e.id}-again` }))] };
+    expect(levels(twice)).toEqual(levels(merged));
+  });
+  it("task 3: 9–10 only where the leading is about that skill", async () => {
+    const l = levels((await drafts()).merged);
+    const all = Object.values(l);
+    const top = all.filter((n) => n >= 9).length;
+    expect(top / all.length, JSON.stringify(l)).toBeLessThanOrEqual(0.3);
+    // Real, measured, but not led: the 7–8 band at most (3 paid web years; 2 years of sales work), never 10 from a Head Chef title.
+    expect(l["Website building, setup & maintenance"]).toBeLessThanOrEqual(7);
+    expect(l["Sales & marketing coordination"]).toBeLessThanOrEqual(7);
+    expect(l["Kitchen leadership"]).toBeGreaterThanOrEqual(9);
+  });
+  it("task 4: what the AI links without proof doesn't count", async () => {
+    const { merged } = await drafts();
+    const quiz = toAnswers({ ...merged, skills: [{ name: "Excel", years: "3", selfRating: 5 }] });
+    const ai = demoAnalysis(quiz, 2026);
+    const all = quiz.experiences.map((e) => e.id);
+    const claim = (name: string) => ({ name, category: "Tehnic" as const, evidenceExperienceIds: all, proposedLevel: 10, ledOrTaught: true, inferred: false, marketDemand: "mare" as const, evidenceNote: "AI" });
+    const profile = buildProfile(quiz, { ...ai, skills: [...ai.skills.filter((s) => !/excel|negoc/i.test(s.name)), claim("Excel"), claim("Negociere")] }, 2026);
+    const excel = profile.skills.find((s) => /excel/i.test(s.name))!;
+    expect([excel.level <= 2, excel.evidenceNote, excel.experienceKeys]).toEqual([true, NO_PROOF, []]);
+    expect(profile.skills.find((s) => s.name === "Negociere")).toBeUndefined();
+    for (const s of profile.skills) if (!s.experienceKeys.length) expect([s.name, s.level <= 2]).toEqual([s.name, true]);
+  });
+  it("task 5: recognitions are proof for the craft, never skills", async () => {
+    const { merged } = await drafts();
+    const quiz = toAnswers(merged);
+    expect(quiz.experiences.some((e) => (e.recognitions ?? []).includes("MICHELIN Guide"))).toBe(true);
+    expect(quiz.experiences.every((e) => !/Recunoașteri/.test(e.description))).toBe(true);
+    // Even when the AI offers one as a skill.
+    const ai = demoAnalysis(quiz, 2026);
+    const kaiamo = quiz.experiences.find((e) => (e.recognitions ?? []).includes("Gault&Millau"))!;
+    const fake = { name: "MICHELIN Guide", category: "Creativ" as const, evidenceExperienceIds: [kaiamo.id], proposedLevel: 9, ledOrTaught: false, inferred: true, marketDemand: "medie" as const, evidenceNote: "" };
+    const names = buildProfile(quiz, { ...ai, skills: [...ai.skills, fake] }, 2026).skills.map((s) => s.name);
+    for (const n of names) expect(n).not.toMatch(/michelin|gambero|gault|\bjre\b|50 best|toques?|jeunes/i);
+    // Skills outside the cooking craft don't move with recognitions.
+    const without = levels({ ...merged, experiences: merged.experiences.map((e) => ({ ...e, recognitions: [] })) });
+    const withThem = levels(merged);
+    for (const n of ["Kitchen leadership", "Client relations & communication", "Sales & marketing coordination", "Website building, setup & maintenance", "Project management", "Event organisation"])
+      expect([n, withThem[n]]).toEqual([n, without[n]]);
+  });
+  it("task 6: only real skills, from the CVs and from an old saved draft", async () => {
+    const [oldCv, newCv] = [await read(OLD), await read(NEW)];
+    expect(oldCv.skills.map((s) => s.name)).toEqual([
+      "Fresh pasta & Italian", "Mediterranean fish & seafood", "Fine dining & tasting menus", "Banqueting & large events",
+      "Creative & Asian-fusion cuisine", "Private dining", "Menu development", "Kitchen leadership", "Hiring & training",
+      "Supplier & stock control", "Waste control & cross-utilisation", "Allergens, special diets & wellness",
+    ]);
+    expect(newCv.skills.map((s) => s.name)).toEqual([
+      "Team leadership & training", "Client relations & communication", "Sales & marketing coordination", "Project management",
+      "Event organisation", "Website building, setup & maintenance", "Menu development & seasonal cooking", "Special diets, private dining & events",
+    ]);
+    const { merged } = await drafts();
+    const junk = ["Wedding", "Bucharest", "000+ guests", "RANGE OF EXPERIENCE", "MICHELIN Guide"].map((name) => ({ name, years: "", selfRating: 3 }));
+    const loaded = adoptSaved({ ...merged, skills: [...merged.skills, ...junk] });
+    expect(loaded.skills.map((s) => s.name)).toEqual(merged.skills.map((s) => s.name));
+    expect(loaded.skills).toHaveLength(20);
+    // And the analysis never shows one, even if the AI offers it.
+    const quiz = toAnswers({ ...merged, skills: [...merged.skills, ...junk] });
+    const ai = demoAnalysis(quiz, 2026);
+    const fake = junk.map((j) => ({ name: j.name, category: "Operațiuni" as const, evidenceExperienceIds: quiz.experiences.map((e) => e.id), proposedLevel: 8, ledOrTaught: false, inferred: true, marketDemand: "medie" as const, evidenceNote: "" }));
+    const names = buildProfile(quiz, { ...ai, skills: [...ai.skills, ...fake] }, 2026).skills.map((s) => s.name);
+    for (const j of junk) expect(names).not.toContain(j.name);
+  });
+  it("task 7: a profile from the unmerged list is flagged; the re-run has 14 jobs, each once", async () => {
+    const { merged, unmerged } = await drafts();
+    const stale = toAnswers(unmerged);
+    expect(stale.experiences.length).toBeGreaterThanOrEqual(20);
+    expect(repeatedJobs(stale.experiences, NOW).length).toBeGreaterThan(0);
+    // "Refă analiza" sends this browser's draft, merged on load.
+    const fresh = toAnswers(adoptSaved(merged));
+    expect(fresh.experiences).toHaveLength(14);
+    expect(repeatedJobs(fresh.experiences, NOW)).toEqual([]);
+    const profile = buildProfile(fresh, demoAnalysis(fresh, 2026), 2026);
+    const byId = new Map(fresh.experiences.map((e) => [e.id, e]));
+    for (const s of profile.skills) {
+      const jobs = s.experienceKeys.map((k) => `${byId.get(k)!.role} @ ${byId.get(k)!.organization}`);
+      expect([s.name, jobs.length]).toEqual([s.name, new Set(jobs).size]);
+    }
+  });
+});

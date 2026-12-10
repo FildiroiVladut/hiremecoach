@@ -105,7 +105,9 @@ describe("Profil complet: a two-career CV on the timeline", () => {
     expect(gapsOf(sparse.experiences, [], NOW).length).toBe(1);
     const answers = toAnswers(answerAsk(draft, find(draft, "Weblane").id, find(draft, "Weblane").asks![0].id, true));
     expect(answers.experiences.find((e) => e.organization === "Weblane")).toMatchObject({ startMonth: 9, endMonth: 3 });
-    expect(answers.experiences.find((e) => e.organization.startsWith("Casa Marea"))?.description).toContain("Recunoașteri: Gambero Rosso");
+    const casa = answers.experiences.find((e) => e.organization.startsWith("Casa Marea"))!;
+    expect(casa.recognitions).toContain("Gambero Rosso");
+    expect(casa.description).not.toContain("Recunoașteri");
   });
 });
 

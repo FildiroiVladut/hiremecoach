@@ -286,7 +286,8 @@ export function toAnswers(d: Draft): QuizAnswers {
       startMonth: e.startMonth ?? null,
       endMonth: e.ongoing ? null : (e.endMonth ?? null),
       // The guides and awards a kitchen carries are evidence too: they go to the analysis with the description.
-      description: [e.description.trim(), e.recognitions?.length ? `Recunoașteri: ${e.recognitions.join(", ")}.` : ""].filter(Boolean).join(" "),
+      description: e.description.trim(),
+      recognitions: e.recognitions ?? [],
       result: e.result.trim(),
       enjoyment: e.enjoyment,
     })),

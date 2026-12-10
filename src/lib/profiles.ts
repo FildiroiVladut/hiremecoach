@@ -44,7 +44,8 @@ export async function saveProfile(
         organization: e.organization,
         startYear: e.startYear,
         endYear: e.endYear,
-        description: e.description,
+        // Shown on the profile and the tailored CV as before; the analysis reads them apart, as proof and never as skills.
+        description: [e.description, e.recognitions?.length ? `Recunoașteri: ${e.recognitions.join(", ")}.` : ""].filter(Boolean).join(" "),
         result: e.result,
         enjoyment: e.enjoyment,
       })),

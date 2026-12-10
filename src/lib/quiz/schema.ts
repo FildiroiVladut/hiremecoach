@@ -33,6 +33,8 @@ export const ExperienceSchema = z.object({
   endMonth: z.number().int().min(1).max(12).nullable().optional(),
   description: z.string().trim().default(""),
   result: z.string().trim().default(""),
+  /** Awards and guides of the place or the person (MICHELIN, Gambero Rosso…): proof for the craft, never skills themselves. */
+  recognitions: z.array(z.string().trim().min(1).max(80)).max(12).optional(),
   enjoyment: rating,
 });
 export type Experience = z.infer<typeof ExperienceSchema>;

@@ -1,3 +1,4 @@
+import { cleanSkills } from "@/lib/skills/valid";
 import { bestMatch, combine, monthsOf, normOrg, orgScore, overlap, titleScore } from "@/lib/cv/merge";
 import { GROUP_TITLE, groupedRoles } from "@/lib/cv/rules/group";
 import { fold } from "@/lib/cv/rules/text";
@@ -326,7 +327,9 @@ function orgAndPlace(org: string): [string, string] {
  * source. What the person typed stays theirs; an old grouped entry
  * ("Chef de Partie · Cook" at "Kaiamo · Koketerie") becomes its jobs.
  */
-export function adoptSaved(d: Draft): Draft {
+export function adoptSaved(input: Draft): Draft {
+  // Skills saved by older readers may hold sidebar fragments ("Bucharest", "000+ guests"): they go.
+  const d = { ...input, skills: cleanSkills(input.skills ?? []) };
   const legacy = d.experiences.filter((e) => !e.mergedFrom?.length && !isBlank(e));
   if (!legacy.length) return { ...d, experiences: d.experiences.filter((e) => !isBlank(e) || e.mergedFrom?.length) };
   const sid = sourceId(d, "saved");

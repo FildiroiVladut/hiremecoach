@@ -10,19 +10,19 @@ import { PAID_KINDS, type Experience } from "@/lib/quiz/schema";
 export type Band = readonly [min: number, max: number];
 
 export interface EvidenceFacts {
-  /** Years of paid use (job/freelance) across the linked experiences. */
+  /** Years of paid use (job/freelance) across the linked experiences, overlaps counted once. */
   paidYears: number;
   /** Linked experiences exist, and not all of them are courses. */
   hasPractice: boolean;
   /** At least one linked experience states a result with a number in it, or measures the work (team, covers, guests, rating, revenue). */
   quantified: boolean;
-  /** One of the linked paid experiences has a title that leads people (Head Chef, manager…). */
+  /** The skill is about leading people and one of the linked paid experiences has a title that leads people (Head Chef, manager…). A Head Chef title says nothing about their website skills. */
   leadershipTitle: boolean;
   /** The linked work was recognised (MICHELIN, Gambero Rosso, JRE, Gault&Millau, 50 Best…). */
   recognition: boolean;
   /** Most recent year the skill was used; null when there is no evidence. */
   lastUsedYear: number | null;
-  /** AI judgement: led people on this skill, taught it, or remarkable results. */
+  /** Led people on this skill or taught it: a sentence says so about this skill, not just anywhere in the job. */
   ledOrTaught: boolean;
 }
 
@@ -35,18 +35,48 @@ export function experienceYears(exp: Experience, currentYear: number): number {
   return Math.max(0.5, end - exp.startYear);
 }
 
+/** When an experience ran, in years on one axis: [start, end). Months refine it when known. */
+function span(exp: Experience, currentYear: number): [number, number] {
+  const start = exp.startYear + (exp.startMonth ? (exp.startMonth - 1) / 12 : 0);
+  let end = exp.endYear === null || exp.endYear === undefined ? currentYear : exp.endYear + (exp.endMonth ? exp.endMonth / 12 : 0);
+  if (end - start < 0.5) end = start + 0.5; // a same-year experience counts as half, as in experienceYears
+  return [start, end];
+}
+
+/**
+ * Years covered by the experiences, each moment counted once: two jobs held
+ * at the same time, or the same job read from two CVs, don't add up.
+ */
+export function coveredYears(exps: Experience[], currentYear: number): number {
+  const spans = exps.map((e) => span(e, currentYear)).sort((a, b) => a[0] - b[0]);
+  let total = 0;
+  let [from, to] = [-Infinity, -Infinity];
+  for (const [a, b] of spans) {
+    if (a > to) {
+      if (to > from) total += to - from;
+      [from, to] = [a, b];
+    } else to = Math.max(to, b);
+  }
+  if (to > from) total += to - from;
+  return Math.round(total * 100) / 100;
+}
+
 export function collectFacts(
   linked: Experience[],
   ledOrTaught: boolean,
   currentYear: number,
+  /** The skill is about leading people (kitchen leadership, hiring, training): only then does a leader's title count. */
+  leadsPeople = true,
+  /** Whether the recognitions concern this skill; by default any recognition on a linked job counts. */
+  recognised?: boolean,
 ): EvidenceFacts {
   const paid = linked.filter((e) => PAID_KINDS.includes(e.kind));
   return {
-    paidYears: paid.reduce((sum, e) => sum + experienceYears(e, currentYear), 0),
+    paidYears: coveredYears(paid, currentYear),
     hasPractice: linked.some((e) => e.kind !== "curs"),
     quantified: linked.some((e) => /\d/.test(e.result) || QUANTITY.test(e.description)),
-    leadershipTitle: paid.some((e) => LEADERSHIP_TITLE.test(e.role)),
-    recognition: linked.some((e) => RECOGNITION.test(`${e.role} ${e.organization} ${e.description} ${e.result}`)),
+    leadershipTitle: leadsPeople && paid.some((e) => LEADERSHIP_TITLE.test(e.role)),
+    recognition: recognised ?? linked.some((e) => (e.recognitions ?? []).length > 0 || RECOGNITION.test(`${e.role} ${e.organization} ${e.description} ${e.result}`)),
     lastUsedYear: linked.length
       ? Math.max(...linked.map((e) => e.endYear ?? currentYear))
       : null,
@@ -67,7 +97,9 @@ export function evidenceBand(f: EvidenceFacts): Band {
 /**
  * Final level: AI proposal clamped into the band, then the decided
  * adjustments (+1 for a quantified result, +1 for a leadership title, +1 for
- * a recognition, −1 if unused for over 3 years), kept within 1–10.
+ * a recognition, −1 if unused for over 3 years). The adjustments together lift
+ * a level at most one step over its band, under a year of paid use stays at 5
+ * or less, and only leading or teaching this very skill reaches 9–10.
  */
 export function evidenceLevel(
   aiLevel: number,
@@ -76,13 +108,17 @@ export function evidenceLevel(
 ): number {
   const [min, max] = evidenceBand(facts);
   let level = clamp(Math.round(aiLevel), min, max);
-  if (facts.quantified) level += 1;
-  if (facts.leadershipTitle) level += 1;
+  // A fact that opened the band doesn't count a second time inside it:
+  // numbers open 7–8, leading opens 9–10.
+  if (facts.quantified && min < 7) level += 1;
+  if (facts.leadershipTitle && min < 9) level += 1;
   if (facts.recognition) level += 1;
+  level = Math.min(level, max + 1);
   if (facts.lastUsedYear !== null && currentYear - facts.lastUsedYear > 3) level -= 1;
   // 9–10 is reserved for leading or teaching: the +1 for numbers can't reach it
   // on its own (the 7–8 band already counts those same numbers).
-  const ceiling = facts.ledOrTaught || facts.leadershipTitle ? 10 : 8;
+  let ceiling = facts.ledOrTaught || facts.leadershipTitle ? 10 : 8;
+  if (facts.hasPractice && facts.paidYears < 1) ceiling = Math.min(ceiling, 5); // six months of something is not a strength yet
   return clamp(level, 1, ceiling);
 }
 
