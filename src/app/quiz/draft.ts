@@ -23,6 +23,8 @@ export interface DraftExperience {
   enjoyment: number | null;
   /** "No name": freelance or an own project, so the company is done without one. */
   noOrg?: boolean;
+  /** Blocks this one ran alongside, by the person's own "yes, in parallel": never asked again. */
+  parallelWith?: string[];
   /** What was done, as short picked phrases ("CRM data entry & cleanup"). */
   activities?: string[];
   /** Filled in from the CV and not yet checked by the person. */

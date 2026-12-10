@@ -17,8 +17,10 @@ import {
   editedBy,
   entryMap,
   gapsOf,
+  markParallel,
   monthLabel,
   moveToLane,
+  overlapsFor,
   removeSource,
   resolveConflict,
   sourceId,
@@ -536,6 +538,11 @@ export function ProfileStep({
             onSplit={(entryId) => current && onChange(undoMerge(draft, current.id, entryId))}
             onMove={(lane) => current && onChange(moveToLane(draft, current.id, lane))}
             onNext={next}
+            clash={current ? overlapsFor(draft, current.id, now)[0] : undefined}
+            onParallel={() => {
+              const other = current && overlapsFor(draft, current.id, now)[0];
+              if (current && other) onChange(markParallel(draft, current.id, other.id));
+            }}
           />
         </div>
       </section>

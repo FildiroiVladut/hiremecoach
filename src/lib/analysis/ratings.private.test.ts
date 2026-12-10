@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { parseDocument, toCvImport } from "@/lib/cv/rules";
 import { readPdf } from "@/lib/cv/rules/reader";
 import { emptyDraft, emptyExperience, toAnswers, type Draft } from "@/app/quiz/draft";
-import { addCv, adoptSaved } from "@/app/quiz/master";
+import { addCv, adoptSaved, markParallel, overlapsFor } from "@/app/quiz/master";
 import { demoAnalysis } from "./demo";
 import { buildProfile, NO_PROOF } from "./build";
 import { repeatedJobs } from "@/lib/quiz/repeated";
@@ -149,5 +149,22 @@ describe.skipIf(!NEW || !existsSync(NEW) || !existsSync(OLD))("skill levels on b
       const s = suggestActivities(e);
       expect([e.role, s.length >= 3 && s.every((x) => KITCHEN.test(x))]).toEqual([e.role, true]);
     }
+  });
+  it("task 11: overlapping jobs are asked once; 'in parallel' holds after a reload", async () => {
+    let { merged: d } = await drafts();
+    const pairs = new Set<string>();
+    for (const e of d.experiences) for (const o of overlapsFor(d, e.id, NOW)) pairs.add([e.id, o.id].sort().join("+"));
+    expect(pairs.size).toBeGreaterThan(0);
+    let asked = 0;
+    for (const e of d.experiences) {
+      for (let o = overlapsFor(d, e.id, NOW)[0]; o; o = overlapsFor(d, e.id, NOW)[0]) {
+        asked++;
+        d = markParallel(d, e.id, o.id);
+      }
+    }
+    expect(asked).toBe(pairs.size);
+    const reloaded = adoptSaved(JSON.parse(JSON.stringify(d)));
+    for (const e of reloaded.experiences) expect([e.role, overlapsFor(reloaded, e.id, NOW)]).toEqual([e.role, []]);
+    console.log("OVERLAPS", pairs.size);
   });
 });

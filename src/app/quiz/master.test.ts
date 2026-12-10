@@ -179,3 +179,18 @@ describe("every source at once: an old saved profile and two CVs of one person",
 function draft0() {
   return withCv().draft;
 }
+
+describe("same years as another block", () => {
+  it("asks only when they share at least half of the shorter one; never about courses; 'in parallel' is final", async () => {
+    const { emptyDraft, emptyExperience } = await import("./draft");
+    const { markParallel, overlapsFor } = await import("./master");
+    const e = (id: string, startYear: string, endYear: string, kind: "job" | "curs" = "job") => ({ ...emptyExperience(id), role: id, kind, startYear, endYear });
+    let d: ReturnType<typeof emptyDraft> = { ...emptyDraft(), experiences: [e("a", "2020", "2023"), e("b", "2022", "2023"), e("c", "2024", "2026"), e("s", "2020", "2022", "curs")] };
+    const NOW = new Date(2026, 11, 10);
+    expect(overlapsFor(d, "a", NOW).map((x) => x.id)).toEqual(["b"]);
+    expect(overlapsFor(d, "c", NOW)).toEqual([]);
+    expect(overlapsFor(d, "s", NOW)).toEqual([]);
+    d = markParallel(d, "b", "a");
+    expect([overlapsFor(d, "a", NOW), overlapsFor(d, "b", NOW)]).toEqual([[], []]);
+  });
+});

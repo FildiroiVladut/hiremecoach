@@ -4,7 +4,7 @@ import { useState } from "react";
 import { laneName } from "@/lib/cv/lanes";
 import type { Field } from "@/lib/cv/rules";
 import type { Source, SourceEntry } from "@/lib/cv/entry";
-import { AskCards, FollowUp } from "./AskCards";
+import { AskCards, FollowUp, OverlapCard } from "./AskCards";
 import { KIND_LABELS } from "./ExperienceCard";
 import type { DraftExperience, EditedField } from "./draft";
 import { isTextSource, periodLabel } from "./master";
@@ -116,6 +116,8 @@ export function BlockPanel({
   onSplit,
   onMove,
   onNext,
+  clash,
+  onParallel,
 }: {
   exp: DraftExperience | null;
   sources: Source[];
@@ -132,6 +134,9 @@ export function BlockPanel({
   onSplit: (entryId: string) => void;
   onMove: (lane: string) => void;
   onNext: () => void;
+  /** Another block with the same years, not yet called parallel. */
+  clash?: DraftExperience;
+  onParallel?: () => void;
 }) {
   if (!exp) {
     return (
@@ -193,6 +198,7 @@ export function BlockPanel({
 
       <FollowUp exp={exp} onPatch={onPatch} />
       <AskCards exp={exp} onAnswer={onAnswer} onResolve={onResolve} />
+      {clash && onParallel && <OverlapCard other={clash} onParallel={onParallel} onFix={onEdit} />}
 
       {(exp.mergedFrom?.length ?? 0) > 1 && (
         <div className="flex flex-col gap-1.5">

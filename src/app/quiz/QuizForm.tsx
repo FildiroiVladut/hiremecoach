@@ -7,8 +7,8 @@ import { tidySkills } from "./skills";
 import { Pills, Rating } from "@/components/controls";
 import { AboutStep } from "./AboutStep";
 import { ProfileStep } from "./ProfileStep";
-import { adoptSaved, answerAsk, confirmBlock, editedBy, resolveConflict } from "./master";
-import { AskCards, FollowUp } from "./AskCards";
+import { adoptSaved, answerAsk, confirmBlock, editedBy, markParallel, overlapsFor, resolveConflict } from "./master";
+import { AskCards, FollowUp, OverlapCard } from "./AskCards";
 import { ExperienceCard, ExperienceRow, HistoryIssues, type FocusField } from "./ExperienceCard";
 import { DomainDial } from "@/components/DomainDial";
 import { DOMAINS } from "@/lib/quiz/domains";
@@ -231,6 +231,19 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
                   onAnswer={(askId, yes) => setDraft(answerAsk(draft, current.id, askId, yes))}
                   onResolve={(askId, choice) => setDraft(resolveConflict(draft, current.id, askId, choice))}
                 />
+                {(() => {
+                  const clash = overlapsFor(draft, current.id)[0];
+                  return clash ? (
+                    <OverlapCard
+                      other={clash}
+                      onParallel={() => setDraft(markParallel(draft, current.id, clash.id))}
+                      onFix={() => {
+                        setFocus(null);
+                        requestAnimationFrame(() => setFocus("period"));
+                      }}
+                    />
+                  ) : null;
+                })()}
                 <ExperienceCard
                   key={current.id}
                   exp={current}
