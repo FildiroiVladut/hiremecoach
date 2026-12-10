@@ -7,6 +7,7 @@ import { HonestPicture, PlayerCard } from "./PlayerCard";
 import { getUserId } from "@/lib/session";
 import { repeatedJobs } from "@/lib/quiz/repeated";
 import { Chances } from "./Chances";
+import { Wall } from "./Wall";
 import { RedoAnalysis } from "./RedoAnalysis";
 
 export const metadata: Metadata = { title: "Profilul tău" };
@@ -37,7 +38,7 @@ async function ProfileView() {
     );
   }
 
-  const { profile, skills } = data;
+  const { profile } = data;
   // Analysed before every source was merged: the same job counted two or three times.
   const repeated = repeatedJobs(profile.quizAnswers.experiences);
   const r = buildResults(data);
@@ -56,44 +57,7 @@ async function ProfileView() {
 
       <Chances roles={r.roles} />
 
-      <section className="flex flex-col gap-4">
-        <h2 className="m-0 text-2xl">Skilluri, notate pe dovezi</h2>
-        {/* The shadow sits on the scroll box: a scroll box clips its children's shadows. */}
-        <div className="neu overflow-x-auto rounded-none">
-          <table className="w-full min-w-[640px] border-separate border-spacing-0 text-sm">
-            <thead>
-              <tr className="text-left text-xs font-semibold tracking-[0.04em] text-muted uppercase">
-                <th scope="col" className="w-[24%] border-b border-line px-4 py-3.5">Skill</th>
-                <th scope="col" className="w-[26%] border-b border-line px-4 py-3.5">Nivel pe dovezi</th>
-                <th scope="col" className="w-[12%] border-b border-line px-4 py-3.5">Tu ai zis</th>
-                <th scope="col" className="border-b border-line px-4 py-3.5">Dovada</th>
-              </tr>
-            </thead>
-            <tbody>
-              {skills.map((s) => (
-                <tr key={s.id} className="align-top [&:last-child>*]:border-0">
-                  <th scope="row" className="border-b border-line px-4 py-3.5 text-left font-semibold">
-                    {s.name}
-                    {s.inferred && <span className="chip mt-1.5 ml-0 block w-fit bg-accent-soft text-accent-ink">Dedus</span>}
-                    {s.calibration === "supraevaluat" && <span className="chip mt-1.5 block w-fit bg-warn-soft text-warn-ink">Supraevaluat</span>}
-                    {s.calibration === "subevaluat" && <span className="chip mt-1.5 block w-fit bg-accent-soft text-accent-ink">Subevaluat</span>}
-                  </th>
-                  <td className="border-b border-line px-4 py-3.5">
-                    <div className="flex items-center gap-2.5">
-                      <div className="neu-in-sm h-2 flex-1" aria-hidden="true">
-                        <div className="h-2 bg-accent" style={{ width: `${s.level * 10}%` }} />
-                      </div>
-                      <b>{s.level}/10</b>
-                    </div>
-                  </td>
-                  <td className="border-b border-line px-4 py-3.5">{s.selfRating ? `${s.selfRating}/5` : "—"}</td>
-                  <td className="border-b border-line px-4 py-3.5 text-body">{s.evidenceNote}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <Wall skills={r.skills} />
 
       <section className="grid gap-4 md:grid-cols-3">
         <InfoCard title="Atuuri" items={profile.strengths} />
