@@ -67,6 +67,7 @@ export function readLinkedIn(doc: CvDocument, tagged: TaggedLine[], now: Date): 
       summary: field(summary, summary ? 0.9 : 0),
       result: "",
       descriptionLength: text.length,
+      recognitions: [],
       section: "experience",
     };
   });

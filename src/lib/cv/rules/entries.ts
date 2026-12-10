@@ -4,6 +4,7 @@ import PLACES from "./dictionaries/places.json";
 import ROLES from "./dictionaries/roles.json";
 import type { ExperienceKind } from "@/lib/quiz/schema";
 import { roleConfidence } from "./confidence";
+import { recognitionsIn } from "./recognitions";
 import { findPeriod, findSinglePoint, stripDuration, type PeriodHit } from "./dates";
 import type { TaggedLine } from "./sections";
 import { BULLET, countMatcher, fold, trimPunct, wordsMatcher } from "./text";
@@ -105,21 +106,82 @@ function scoreFragment(f: Fragment, section: Section, know: Knowledge): Scores {
   return s;
 }
 
-const CONNECTOR = /\s+(?:at|@|la|în cadrul|in cadrul)\s+/i;
+// Lowercase "la" only: "La Ripa" is a restaurant, "bucătar la Grano" a connector.
+const CONNECTOR = /\s+(?:[Aa]t|AT|@|la|în cadrul|in cadrul)\s+/;
 const STRONG_SEP = /\s+[—–\-/]\s+|\s*[|·]\s*/;
+const DASH_SEP = /(\s+[—–\-/]\s+)/;
+
+const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
+/** Venue words name a place, not a job: "South East Asian Kitchen" describes a restaurant. */
+const VENUE = /\b(?:kitchen|bar|restaurant|bistro|cafe|café|hotel|club)\b/i;
+const isRoleLike = (s: string) => hasRoleWord(s.replace(new RegExp(VENUE.source, "gi"), " "));
+
+/**
+ * Pieces between strong separators, except that a long description after a
+ * dash stays with the name it describes: "Shanti – South East Asian Kitchen",
+ * "DOF – Design of Frames". A role on either side keeps the dash a separator
+ * ("Agent vânzări — Firma SRL").
+ */
+function piecesOf(part: string): string[] {
+  const out: string[] = [];
+  for (const chunk of part.split(/\s*[|·]\s*/)) {
+    const bits = chunk.split(DASH_SEP);
+    let cur = bits[0];
+    for (let i = 1; i < bits.length; i += 2) {
+      const next = bits[i + 1] ?? "";
+      const describes =
+        words(next.split(",")[0]) >= 3 &&
+        !isRoleLike(next) &&
+        !isRoleLike(cur) &&
+        !isOnlyPlace(next) &&
+        !isDegree(next) &&
+        !isDegree(cur) &&
+        !isInstitution(cur) &&
+        !isInstitution(next);
+      if (describes) cur += bits[i] + next;
+      else {
+        out.push(cur);
+        cur = next;
+      }
+    }
+    out.push(cur);
+  }
+  return out;
+}
+
+/**
+ * Comma parts of an "organization, place" segment. Names before the place stay
+ * one company ("Sunday Morning, Stejarii Country Club"), and short names just
+ * before the place join it ("La Ripa, Vieste, Puglia" → "Vieste, Puglia"),
+ * unless the segment opens with a role ("Vânzător, Dedeman, Cluj").
+ */
+function regroupCommas(parts: string[]): string[] {
+  if (hasRoleWord(parts[0])) return parts;
+  let lastPlace = -1;
+  parts.forEach((c, i) => {
+    if (isOnlyPlace(c)) lastPlace = i;
+  });
+  if (lastPlace <= 0) return parts;
+  let locStart = lastPlace;
+  while (locStart - 1 > 0 && words(parts[locStart - 1]) <= 2 && !hasSuffix(parts[locStart - 1]) && !isKnownEmployer(parts[locStart - 1]) && !hasCompanyWord(parts[locStart - 1])) locStart--;
+  const org = parts.slice(0, locStart).filter((c) => !hasSuffix(c) && !isKnownEmployer(c));
+  // A company with a legal suffix or a known name stands on its own.
+  if (org.length !== locStart) return parts;
+  return [org.join(", "), parts.slice(locStart, lastPlace + 1).join(", "), ...parts.slice(lastPlace + 1)];
+}
 
 /** A header segment → fragments. Commas split only around a place or a company ("Grano, Bucharest"). */
 function splitSegment(segment: string, base: Omit<Fragment, "text" | "afterConnector" | "order">): Omit<Fragment, "order">[] {
   const out: Omit<Fragment, "order">[] = [];
   const connected = segment.split(CONNECTOR);
   connected.forEach((part, ci) => {
-    for (const piece of part.split(STRONG_SEP)) {
+    for (const piece of piecesOf(part)) {
       const p = trimPunct(piece);
       if (!p) continue;
       const commaParts = p.split(/\s*,\s+/).map(trimPunct).filter(Boolean);
       const splitsOnComma =
         commaParts.length > 1 && commaParts.slice(1).some((c) => isOnlyPlace(c) || hasSuffix(c) || isKnownEmployer(c));
-      const parts = splitsOnComma ? commaParts : [p];
+      const parts = splitsOnComma ? regroupCommas(commaParts) : [p];
       parts.forEach((text, k) =>
         out.push({ ...base, text, afterConnector: ci > 0 && k === 0 && out.filter((o) => o.afterConnector).length === 0 }),
       );
@@ -359,10 +421,11 @@ export function readEntries(doc: CvDocument, tagged: TaggedLine[], know: Knowled
     let hit = findPeriod(text, now);
     if (!hit && text.length <= 110 && !/[.;]$/.test(text)) {
       const single = findSinglePoint(text, now);
-      const before = single ? stripDuration(text).slice(0, single.index).trim() : "";
+      // The title around the year, before it ("Role · Place 2026") or after it ("2026 Role · Place").
+      const around = single ? stripDuration(text).replace(single.text, " ").trim() : "";
       // In education a year alone or "…, 2018" is an entry; elsewhere the title must look like one ("Role · Place").
       const titleSized = doc.layout && t.line.fontSize > doc.bodySize + 0.5;
-      if (single && (SCHOOL_SECTIONS.has(section) || titleSized || (before && /\s?·\s|\s[—–|]\s/.test(before)))) hit = single;
+      if (single && (SCHOOL_SECTIONS.has(section) || titleSized || (around && /\s?·\s|\s[—–|]\s/.test(around)))) hit = single;
     }
     if (!hit) continue;
     const rest = trimPunct(stripDuration(text.slice(0, hit.index) + " " + text.slice(hit.index + hit.text.length)).replace(/[()]\s*$/, ""));
@@ -417,9 +480,13 @@ export function readEntries(doc: CvDocument, tagged: TaggedLine[], know: Knowled
     const from = Math.max(a.at, ...a.below) + 1;
     const to = next ? Math.min(next.at, ...next.above) : tagged.length;
     const descLines: string[] = [];
+    const recognitions: string[] = [];
     for (let i = from; i < to; i++) {
       if (!sameBlock(i, a)) break;
-      descLines.push(tagged[i].line.text);
+      // A line of guides and awards is a badge, not a sentence of the description.
+      const badges = recognitionsIn(tagged[i].line.text);
+      if (badges) recognitions.push(...badges);
+      else descLines.push(tagged[i].line.text);
     }
     // Plain text of a two-column page runs the next column into education; it is not a description.
     const desc = SCHOOL_SECTIONS.has(a.section) && !doc.layout ? [] : descLines;
@@ -451,6 +518,7 @@ export function readEntries(doc: CvDocument, tagged: TaggedLine[], know: Knowled
       summary: field(summary, summary ? 0.9 : 0),
       result: result.length <= 200 ? result : `${result.slice(0, result.lastIndexOf(" ", 198))}…`,
       descriptionLength: desc.join(" ").length,
+      recognitions: [...new Set(recognitions)],
       section: a.section,
     });
   });

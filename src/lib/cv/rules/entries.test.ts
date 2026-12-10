@@ -115,3 +115,32 @@ describe("grouped entries", () => {
     expect(e.start).toBe("2017-01");
   });
 });
+
+describe("headers from a two-career CV", () => {
+  const head = (t: string) => {
+    const h = classifyHeader([{ text: t, bold: false }], "experience", {});
+    return [h.title.value, h.organization.value, h.location.value];
+  };
+  it("keeps 'La' in a name, a club's full name, and a description after a dash", () => {
+    expect(head("Chef de Partie · La Ripa, Vieste, Puglia")).toEqual(["Chef de Partie", "La Ripa", "Vieste, Puglia"]);
+    expect(head("Head Chef · Sunday Morning, Stejarii Country Club, Bucharest")).toEqual(["Head Chef", "Sunday Morning, Stejarii Country Club", "Bucharest"]);
+    expect(head("Executive & Head Chef · Shanti – South East Asian Kitchen, Bucharest")).toEqual(["Executive & Head Chef", "Shanti – South East Asian Kitchen", "Bucharest"]);
+    expect(head("Bucătar la Grano")).toEqual(["Bucătar", "Grano", ""]);
+  });
+  it("reads a year that opens the line", () => {
+    const cv = parseCvText("Experience\n2026 Chef de Partie · La Ripa, Vieste, Puglia\nSecondi station.\n2025 – 2026 Sous Chef · Grano, Bucharest\nRan the pass.", {}, new Date(2026, 11, 1));
+    expect(cv.entries.map((e) => e.organization.value)).toEqual(["La Ripa", "Grano"]);
+  });
+});
+
+describe("recognitions", () => {
+  it("rebuilds spaced-out capitals and keeps them out of the description", async () => {
+    const { unspace } = await import("./recognitions");
+    expect(unspace("G A M B E R O R O S S O J R E – J E U N E S R E S TAU R AT E U R S")).toBe("Gambero Rosso · JRE – Jeunes Restaurateurs");
+    expect(unspace("5 0 B E S T D I S C OV E RY G AU LT & M I L L AU · 3 TO Q U E S")).toBe("50 Best Discovery · Gault&Millau · 3 Toques");
+    expect(unspace("A normal line of text that has words")).toBe("A normal line of text that has words");
+    const cv = parseCvText("Experience\nChef de Partie · Kaiamo 2019 – 2020\nMICHELIN Guide · JRE\nStarted on the vegetable station.", {}, new Date(2026, 0, 1));
+    expect(cv.entries[0].recognitions).toEqual(["MICHELIN Guide", "JRE"]);
+    expect(cv.entries[0].summary.value).not.toMatch(/MICHELIN/);
+  });
+});

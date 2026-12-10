@@ -39,6 +39,8 @@ const SEP = "(?:-|–|—|→|>|\\bto\\b|until|till|pana la|pana in|pana)";
 
 const PERIOD = new RegExp(`(${POINT})\\s*${SEP}\\s*(${POINT}|${NOW})`, "u");
 const SINGLE_AT_END = new RegExp(`(${POINT})\\s*$`, "u");
+/** "2026 Chef de Partie · La Ripa": a year that opens the line, followed by words. */
+const SINGLE_AT_START = new RegExp(`^\\s*(${POINT})(?=\\s+\\p{L})`, "u");
 /** "(2 ani 3 luni)", "(3 years 9 months)", "· 3 months", "1 yr 4 mos". */
 const DURATION =
   /\s*[(·,–-]?\s*\(?\s*(?:\d+\+?\s*(?:ani|an|luni|lun[aă]|years?|yrs?|months?|mos?)(?![\p{L}])\.?\s*){1,2}\)?\s*$/iu;
@@ -112,7 +114,7 @@ export function findPeriod(line: string, now = new Date()): PeriodHit | null {
 export function findSinglePoint(line: string, now = new Date()): PeriodHit | null {
   const body = stripDuration(line);
   const folded = fold(body);
-  const m = folded.match(SINGLE_AT_END);
+  const m = folded.match(SINGLE_AT_END) ?? folded.match(SINGLE_AT_START);
   if (!m || m.index === undefined) return null;
   const p = readPoint(m[1]);
   if (!p || p.y < 1970 || ym(p, false) > nowYm(now)) return null;

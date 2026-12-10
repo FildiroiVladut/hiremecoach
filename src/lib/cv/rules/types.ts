@@ -63,6 +63,8 @@ export interface ParsedEntry {
   summary: Field;
   /** The best result with numbers, as written in the CV. */
   result: string;
+  /** Guides and awards listed under the entry (MICHELIN Guide, JRE…). */
+  recognitions: string[];
   /** Characters of description text found under the entry, before picking the summary. */
   descriptionLength: number;
   section: Section;
