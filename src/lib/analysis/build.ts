@@ -1,4 +1,5 @@
 import type { QuizAnswers } from "@/lib/quiz/schema";
+import { isSkillName } from "@/lib/skills/valid";
 import { isRecognition, ledOn, proofFor, provenBy, recognisedFor } from "./proof";
 import { calibrate, clamp, collectFacts, evidenceLevel, type Calibration } from "@/lib/scoring/evidence";
 import {
@@ -80,7 +81,7 @@ export function buildProfile(
     const claimed = s.evidenceExperienceIds.map((id) => byId.get(id)).filter((e) => e !== undefined);
     const linked = provenBy(proof, claimed);
     const declared = declaredOf(s.name);
-    if (isRecognition(s.name, quiz.experiences)) return [];
+    if (isRecognition(s.name, quiz.experiences) || !isSkillName(s.name)) return [];
     // An inferred skill with nothing to show for it is not a skill of this person.
     if (!linked.length && !declared) return [];
     const ledOrTaught = s.ledOrTaught && ledOn(proof, linked);

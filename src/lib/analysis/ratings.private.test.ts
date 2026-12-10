@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { parseDocument, toCvImport } from "@/lib/cv/rules";
 import { readPdf } from "@/lib/cv/rules/reader";
 import { emptyDraft, emptyExperience, toAnswers, type Draft } from "@/app/quiz/draft";
-import { addCv } from "@/app/quiz/master";
+import { addCv, adoptSaved } from "@/app/quiz/master";
 import { demoAnalysis } from "./demo";
 import { buildProfile, NO_PROOF } from "./build";
 
@@ -77,5 +77,28 @@ describe.skipIf(!NEW || !existsSync(NEW) || !existsSync(OLD))("skill levels on b
     const withThem = levels(merged);
     for (const n of ["Kitchen leadership", "Client relations & communication", "Sales & marketing coordination", "Website building, setup & maintenance", "Project management", "Event organisation"])
       expect([n, withThem[n]]).toEqual([n, without[n]]);
+  });
+  it("task 6: only real skills, from the CVs and from an old saved draft", async () => {
+    const [oldCv, newCv] = [await read(OLD), await read(NEW)];
+    expect(oldCv.skills.map((s) => s.name)).toEqual([
+      "Fresh pasta & Italian", "Mediterranean fish & seafood", "Fine dining & tasting menus", "Banqueting & large events",
+      "Creative & Asian-fusion cuisine", "Private dining", "Menu development", "Kitchen leadership", "Hiring & training",
+      "Supplier & stock control", "Waste control & cross-utilisation", "Allergens, special diets & wellness",
+    ]);
+    expect(newCv.skills.map((s) => s.name)).toEqual([
+      "Team leadership & training", "Client relations & communication", "Sales & marketing coordination", "Project management",
+      "Event organisation", "Website building, setup & maintenance", "Menu development & seasonal cooking", "Special diets, private dining & events",
+    ]);
+    const { merged } = await drafts();
+    const junk = ["Wedding", "Bucharest", "000+ guests", "RANGE OF EXPERIENCE", "MICHELIN Guide"].map((name) => ({ name, years: "", selfRating: 3 }));
+    const loaded = adoptSaved({ ...merged, skills: [...merged.skills, ...junk] });
+    expect(loaded.skills.map((s) => s.name)).toEqual(merged.skills.map((s) => s.name));
+    expect(loaded.skills).toHaveLength(20);
+    // And the analysis never shows one, even if the AI offers it.
+    const quiz = toAnswers({ ...merged, skills: [...merged.skills, ...junk] });
+    const ai = demoAnalysis(quiz, 2026);
+    const fake = junk.map((j) => ({ name: j.name, category: "Operațiuni" as const, evidenceExperienceIds: quiz.experiences.map((e) => e.id), proposedLevel: 8, ledOrTaught: false, inferred: true, marketDemand: "medie" as const, evidenceNote: "" }));
+    const names = buildProfile(quiz, { ...ai, skills: [...ai.skills, ...fake] }, 2026).skills.map((s) => s.name);
+    for (const j of junk) expect(names).not.toContain(j.name);
   });
 });

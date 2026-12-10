@@ -7,6 +7,7 @@ import { ungroup } from "./group";
 import { guessPeriods, guessStages } from "./hints";
 import { splitEntry } from "./split";
 import { readLanguages, readSkills } from "./lists";
+import { isSkillName } from "@/lib/skills/valid";
 import { documentText, readFile, readText } from "./reader";
 import { tagSections, type TaggedLine } from "./sections";
 import { detectTemplate } from "./templates";
@@ -227,7 +228,7 @@ export function toCvImport(cv: ParsedCv, now = new Date()): CvImport {
   return {
     experiences,
     entries,
-    skills: cv.skills.map((name) => {
+    skills: cv.skills.filter(isSkillName).map((name) => {
       const known = skillsIn(name)[0];
       return { name, years: known ? yearsFor(known.pattern) : "" };
     }),
