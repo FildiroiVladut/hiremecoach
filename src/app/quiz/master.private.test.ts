@@ -89,7 +89,8 @@ describe.skipIf(!NEW || !existsSync(NEW) || !existsSync(OLD))("8. year-only date
     const { d, by } = await both();
     const naive = d.experiences.filter((e) => e.lane === by("Head Chef", "Barko").lane && e.kind !== "stagiu").reduce((a, e) => a + (e.ongoing ? 2026 : Number(e.endYear)) - Number(e.startYear) + 1, 0);
     expect(naive).toBeGreaterThan(statsOf(d.experiences, NOW).years);
-    expect(statsOf(d.experiences, NOW).years).toBe(11);
+    // Year-only edges count from mid-year (A5, yearsIn), down to the half year.
+    expect(statsOf(d.experiences, NOW).years).toBe(10.5);
     const grano = by("Sous Chef", "Grano");
     expect(handoverFrom(d.experiences, grano.id)).toMatchObject({ year: 2026, month: 6, confirmed: false });
     const set = { ...d, experiences: d.experiences.map((e) => (e.id === grano.id ? { ...e, handoverMonth: 3 } : e)) };
