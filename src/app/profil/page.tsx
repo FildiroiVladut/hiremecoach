@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { getLatestProfile, previousStrength } from "@/lib/profiles";
+import { savedForMap } from "@/lib/jobs/board";
 import { buildResults } from "@/lib/results";
 import { HonestPicture, PlayerCard } from "./PlayerCard";
 import { getUserId } from "@/lib/session";
@@ -52,7 +53,7 @@ async function ProfileView() {
   // Analysed before every source was merged: the same job counted two or three times.
   const repeated = repeatedJobs(profile.quizAnswers.experiences);
   const r = buildResults(data);
-  const before = await previousStrength(profile.userId, profile.version);
+  const [before, saved] = await Promise.all([previousStrength(profile.userId, profile.version), savedForMap(profile.userId)]);
 
   return (
     <div className="grid gap-10 lg:grid-cols-[22rem_minmax(0,1fr)]">
@@ -67,7 +68,7 @@ async function ProfileView() {
       {repeated.length > 0 && <RedoAnalysis entries={profile.quizAnswers.experiences.length} repeated={repeated} />}
       <HonestPicture r={r} />
 
-      <Chances roles={r.roles} />
+      <Chances roles={r.roles} jobs={saved} />
 
       <Wall skills={r.skills} />
 

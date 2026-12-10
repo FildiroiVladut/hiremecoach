@@ -14,6 +14,8 @@ const CEFR = ["A1", "A2", "B1", "B2", "C1", "C2", "nativ"] as const;
 const RANK: Record<Seniority, number> = { intern: 0, junior: 1, mid: 2, senior: 3, lead: 4 };
 /** A skill at this level (1–10) counts in full. */
 const FULL_LEVEL = 7;
+/** Three must-haves' worth: an ad naming less is read with care, not taken as a full match. */
+const SURE_WEIGHT = 9;
 
 export interface ProfileSkill {
   name: string;
@@ -54,13 +56,25 @@ export interface JobMatch {
   why: string[];
   missing: { label: string; skillId: string; maybe?: string; must: boolean }[];
   hidden?: string;
+  /** The ad names too few skills to be sure: the skill part counts in proportion. */
+  thin?: boolean;
   /** Matched skill labels as the job writes them (chapter 3 mirrors them). */
   keywords: string[];
 }
 
 const norm = (s: string) => fold(s).replace(/[^\p{L}\d+#.]+/gu, " ").trim();
 
+/** "Supplier & stock control", "Fresh pasta & Italian": each part counts on its own, at the cluster's level. */
+const partsOf = (name: string) => {
+  const parts = name.split(/\s*(?:&|,|\/|\+|\bși\b|\bsi\b|\band\b)\s*/i).map((p) => p.trim()).filter((p) => p.length > 2);
+  return parts.length > 1 ? [name, ...parts] : [name];
+};
+
 function idsOf(name: string, packs: readonly Pack[], esco: Esco): string[] {
+  return [...new Set(partsOf(name).flatMap((p) => idsOfOne(p, packs, esco)))];
+}
+
+function idsOfOne(name: string, packs: readonly Pack[], esco: Esco): string[] {
   const n = norm(name);
   const ids = new Set<string>([`alias:${n}`]);
   const direct = esco.skillByLabel.get(n);
@@ -86,7 +100,7 @@ export function resolveProfile(profile: JobProfile, packs: readonly Pack[], esco
 }
 
 function haveFor(req: ParsedJob["reqs"][number], p: ResolvedProfile): ProfileSkill | undefined {
-  const byId = p.skills.find((s) => p.skillIds[norm(s.name)]?.includes(req.skillId) || norm(s.name) === norm(req.label));
+  const byId = p.skills.find((s) => p.skillIds[norm(s.name)]?.includes(req.skillId) || p.skillIds[norm(s.name)]?.includes(`alias:${norm(req.label)}`) || norm(s.name) === norm(req.label));
   if (byId) return byId;
   // The same loose match the Results page uses (one name containing the other).
   const loose = findSkill(req.label, p.skills.map((s): UserSkill => ({ name: s.name, level: s.level, enjoyment: null })));
@@ -149,7 +163,10 @@ export function matchJob(profile: ResolvedProfile, job: { id: string; parsed: Pa
   const place = pl.remote === "yes" || sameCity || profile.place.relocate || (!pl.city && !pl.country) ? 100 : pl.country && pl.country === profile.place.country ? 60 : 30;
 
   const parts = { skills: Math.round(skills), years: Math.round(years), level, lang, place };
-  const score = Math.round(0.6 * skills + 0.15 * years + 0.1 * level + 0.1 * lang + 0.05 * place);
+  // One matched skill out of one named is not a 100% skill match: what the ad doesn't say is unproven.
+  const named = parsed.reqs.reduce((a, r) => a + r.weight, 0);
+  const sure = Math.min(1, named / SURE_WEIGHT);
+  const score = Math.round(0.6 * skills * sure + 0.15 * years + 0.1 * level + 0.1 * lang + 0.05 * place);
 
   // ---- why you ----
   const matched = reqs.filter((x): x is { r: (typeof reqs)[number]["r"]; have: ProfileSkill } => !!x.have).sort((a, b) => b.r.weight * b.have.level - a.r.weight * a.have.level);
@@ -183,6 +200,7 @@ export function matchJob(profile: ResolvedProfile, job: { id: string; parsed: Pa
     why,
     missing,
     ...(hidden ? { hidden } : {}),
+    ...(sure < 1 ? { thin: true } : {}),
     keywords: [...new Set(matched.map(({ r }) => spelled(r)))],
   };
 }

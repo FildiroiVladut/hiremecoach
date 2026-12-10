@@ -257,3 +257,30 @@ export const jobFetches = pgTable(
   },
   (t) => [index("job_fetches_source_at_idx").on(t.source, t.at)],
 );
+
+export const PIPELINE = ["saved", "tailored", "applied", "replied", "interview", "offer", "closed"] as const;
+export type PipelineStatus = (typeof PIPELINE)[number] | "skipped";
+export const SKIP_REASONS = ["too-junior", "too-far", "salary", "not-my-field"] as const;
+export type SkipReason = (typeof SKIP_REASONS)[number];
+
+/**
+ * What the person did with a job from the board: skipped it (with an optional
+ * reason) or put it on the pipeline. Each move adds a dated line to history.
+ */
+export const pipeline = pgTable(
+  "pipeline",
+  {
+    id: serial("id").primaryKey(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    jobId: integer("job_id").notNull().references(() => jobs.id, { onDelete: "cascade" }),
+    status: text("status").$type<PipelineStatus>().notNull(),
+    skipReason: text("skip_reason").$type<SkipReason>(),
+    /** The match when it was saved: score and pull, so the map can show it without re-matching. */
+    score: integer("score"),
+    pull: integer("pull"),
+    notes: text("notes").notNull().default(""),
+    history: jsonb("history").$type<{ status: PipelineStatus; at: string }[]>().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("pipeline_user_job_idx").on(t.userId, t.jobId)],
+);

@@ -102,7 +102,17 @@
   "bucatarie asiatica": "Asian cuisine",
   "asian cuisine": "Asian cuisine",
   "bucatarie franceza": "French cuisine",
-  "french cuisine": "French cuisine"
+  "french cuisine": "French cuisine",
+  "leadership": "leading a kitchen team",
+  "conducerea echipei de bucatarie": "leading a kitchen team",
+  "italian": "Italian cuisine",
+  "italiana": "Italian cuisine",
+  "supplier": "supplier management",
+  "waste control": "control of food costs",
+  "controlul risipei": "control of food costs",
+  "kitchen operations": "kitchen operations",
+  "operatiuni bucatarie": "kitchen operations",
+  "tasting menus": "fine dining"
  },
  "titleAliases": {
   "commis": "commis chef",

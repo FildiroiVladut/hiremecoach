@@ -71,3 +71,26 @@ describe("J3: matchJob", () => {
     expect([80, 79, 65, 64, 50, 49].map(verdictOf)).toEqual(["Strong shot", "Worth a try", "Worth a try", "Stretch", "Stretch", "Long shot"]);
   });
 });
+
+describe("J3: thin ads", () => {
+  it("an ad naming one skill doesn't score like a full match", () => {
+    const parsed = { ...job("chef-ro-1").parsed, minYears: null, seniority: null, languages: [], reqs: [{ skillId: "x", label: "Italian cuisine", weight: 3, kind: "must" as const }] };
+    const m = matchJob(profile, { id: "thin", parsed }, PACKS);
+    expect(m.parts.skills).toBe(100);
+    expect(m.thin).toBe(true);
+    expect(m.score).toBeLessThan(65);
+    expect(score("chef-ro-1").thin).toBeUndefined();
+  });
+});
+
+describe("J3: compound skill names", () => {
+  it("'Supplier & stock control' and 'Fresh pasta & Italian' prove each part", () => {
+    const p = resolveProfile({ ...(PROFILE as unknown as JobProfile), skills: [
+      { name: "Team leadership & training", level: 9 }, { name: "Fresh pasta & Italian", level: 8 }, { name: "Supplier & stock control", level: 7 },
+      { name: "Waste control & cross-utilisation", level: 6 }, { name: "Fine dining & tasting menus", level: 8 },
+    ] }, PACKS, esco);
+    const m = score("chef-ro-1", p);
+    expect(m.missing.map((x) => x.label)).toEqual([]);
+    expect(m.score).toBeGreaterThanOrEqual(80);
+  });
+});

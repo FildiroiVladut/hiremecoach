@@ -12,6 +12,8 @@ import { AskCards, FollowUp, OverlapCard } from "./AskCards";
 import { ExperienceRow, HistoryIssues } from "./ExperienceRow";
 import { SpecSheet } from "./SpecSheet";
 import { Deck } from "./Deck";
+import { ScopeChips } from "@/components/ScopeChips";
+import { DEFAULT_SCOPE } from "@/lib/jobs/sources/types";
 import { langOf } from "@/lib/cv/activities";
 import { DomainDial } from "@/components/DomainDial";
 import { DOMAINS } from "@/lib/quiz/domains";
@@ -413,6 +415,9 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
                 <GoalField draft={draft} set={set} k="drainers" label="Ce te seacă" />
               </div>
               <GoalField draft={draft} set={set} k="dealBreakers" label="Ce nu accepți" placeholder="ex. ture de noapte, program fix la birou" />
+              <Group label="Unde vrei să lucrezi?">
+                <ScopeChips scope={draft.goals.jobScope ?? DEFAULT_SCOPE} onChange={(jobScope) => set("goals", { ...draft.goals, jobScope })} />
+              </Group>
               <label className="flex min-h-11 items-center gap-3 text-sm">
                 <input type="checkbox" className="size-5 accent-accent" checked={draft.goals.surpriseMe} onChange={(e) => set("goals", { ...draft.goals, surpriseMe: e.target.checked })} />
                 <span>
@@ -483,7 +488,7 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-type GoalKey = Exclude<keyof Draft["goals"], "surpriseMe">;
+type GoalKey = Exclude<keyof Draft["goals"], "surpriseMe" | "jobScope">;
 
 function GoalField({
   draft,

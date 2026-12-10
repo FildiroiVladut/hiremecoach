@@ -81,6 +81,10 @@ export const QuizAnswersSchema = z.preprocess(migrateQuiz, z.object({
     drainers: z.string().trim().default(""),
     dealBreakers: z.string().trim().default(""),
     surpriseMe: z.boolean(),
+    /** Where to look for jobs. Romania is always on; remote and abroad only when picked. */
+    jobScope: z
+      .object({ ro: z.literal(true).default(true), remote: z.boolean().default(false), abroad: z.boolean().default(false), countries: z.array(z.string().regex(/^[a-z]{2}$/)).max(10).default([]) })
+      .optional(),
   }),
   cv: z.object({
     text: z.string().default(""),

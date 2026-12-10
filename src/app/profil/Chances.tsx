@@ -33,7 +33,16 @@ function H({ n, title, note }: { n: string; title: string; note?: string }) {
   );
 }
 
-export function Chances({ roles: initial }: { roles: Role[] }) {
+/** A saved job on the map: an outlined square at (match score, pull). */
+export interface MapJob {
+  id: number;
+  title: string;
+  company: string;
+  score: number | null;
+  pull: number | null;
+}
+
+export function Chances({ roles: initial, jobs = [] }: { roles: Role[]; jobs?: MapJob[] }) {
   const [roles, setRoles] = useState(initial);
   const [selected, setSelected] = useState(initial[0]?.id ?? 0);
   const [hover, setHover] = useState<number | null>(null);
@@ -110,7 +119,8 @@ export function Chances({ roles: initial }: { roles: Role[] }) {
   if (!roles.length) return null;
 
   // Axes: fit from a little under the lowest to a little over the highest.
-  const fits = roles.map((r) => r.fit);
+  const placed = jobs.filter((j): j is MapJob & { score: number; pull: number } => j.score !== null && j.pull !== null);
+  const fits = [...roles.map((r) => r.fit), ...placed.map((j) => j.score)];
   const x0 = Math.floor(Math.min(...fits)) - 4;
   const x1 = Math.max(...fits) + 4;
   const fx = (f: number) => ((f - x0) / (x1 - x0)) * 100;
@@ -212,6 +222,16 @@ export function Chances({ roles: initial }: { roles: Role[] }) {
                 </button>
               );
             })}
+            {placed.map((j) => (
+              <a
+                key={`job-${j.id}`}
+                href="/pipeline"
+                title={`${[j.title, j.company].filter(Boolean).join(" · ")}: potrivire ${j.score}, atracție ${j.pull}`}
+                aria-label={`Job salvat: ${[j.title, j.company].filter(Boolean).join(", ")}. Potrivire ${j.score}, atracție ${j.pull} din 5.`}
+                className="absolute size-3.5 -translate-x-1/2 -translate-y-1/2 border-[1.5px] border-bone bg-transparent hover:bg-bone"
+                style={{ left: `${fx(j.score)}%`, top: `${py(j.pull)}%` }}
+              />
+            ))}
             {hint && ranked[0] && (
               <HintCallout left={fx(ranked[0].fit) + (nudge.get(ranked[0].id) ?? 0)} top={py(ranked[0].pull)} onClose={hideHint} />
             )}

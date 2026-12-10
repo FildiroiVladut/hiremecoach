@@ -7,7 +7,7 @@ const LINKS = [
   { href: "/quiz", label: "Quiz" },
   { href: "/profil", label: "Profil" },
   { href: "/surse", label: "Surse" },
-  { href: "/joburi", label: "Joburi" },
+  { href: "/jobs", label: "Joburi" },
   { href: "/aplicari", label: "Aplicări" },
   { href: "/setari", label: "Setări" },
 ];
