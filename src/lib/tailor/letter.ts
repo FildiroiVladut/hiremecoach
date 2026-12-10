@@ -1,4 +1,6 @@
-import { extractFacts, metricOf, strongestFact } from "@/lib/cv/facts";
+import { extractFacts, strongestFact, type Fact } from "@/lib/cv/facts";
+import { factPhrase, factPhrases, ledTeam } from "./factPhrase";
+import { jobLang, quotable } from "./lang";
 import { fold } from "@/lib/cv/rules/text";
 import type { JobMatch } from "@/lib/jobs/jobMatch";
 import GENERIC from "./templates/letter.generic.json";
@@ -57,7 +59,8 @@ const AVAILABILITY: Record<string, Record<Lang, string>> = {
 const words = (s: string) => s.split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
 const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 const lower = (s: string) => (/^[\p{Lu}][\p{Ll}]/u.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
-const fill = (t: string, slots: Record<string, string>) => t.replace(/\{(\w+)\}/g, (_, k: string) => slots[k] ?? "").replace(/\s+([.,;:])/g, "$1").replace(/\s{2,}/g, " ").trim();
+const fill = (t: string, slots: Record<string, string>) =>
+  t.replace(/\{(\w+)\}/g, (_, k: string) => slots[k] ?? "").replace(/\s+([.,;:])/g, "$1").replace(/:\s*\./g, ".").replace(/\s{2,}/g, " ").trim();
 
 const NAMES = /\b(?:cuisine|bucătărie|restaurant|hotel|product|produs|platform|platformă|software|payments?|plăți|banks?|bănci|clients?|clienți|market|piață|brand|quality|calitate|sustainab\w*|sustenab\w*|local|seasonal|sezonier\w*|premium|fine dining|startup|team|echipă)\b/i;
 
@@ -78,13 +81,28 @@ export function hookOf(text: string): string {
   return "";
 }
 
+/** A proof in the letter's language: the person's own line when it is in that language, else its facts retold ("am condus o brigadă de 15 oameni"), else "". */
+export function proofOf(text: string, lang: Lang): string {
+  if (quotable(text, lang)) return lower(text);
+  const facts: Fact[] = extractFacts(text, "letter");
+  return factPhrases(facts, lang)
+    .map((p, i) => {
+      const fact = facts.find((f) => factPhrase(f, lang) === p);
+      if (fact && ledTeam(fact)) return lang === "ro" ? `am condus ${p}` : `led ${p}`;
+      if (fact?.kind === "people") return lang === "ro" ? `am lucrat pentru ${p}` : `worked for ${p}`;
+      return i === 0 ? (lang === "ro" ? `am lucrat cu ${p}` : `worked with ${p}`) : lang === "ro" ? `cu ${p}` : `at ${p}`;
+    })
+    .join(", ");
+}
+
 const yearsPhrase = (n: number, lang: Lang) => (lang === "ro" ? (n === 1 ? "un an" : n < 20 ? `${n} ani` : `${n} de ani`) : n === 1 ? "one year" : `${n} years`);
 
 export function writeLetter(master: MasterProfile, cv: CvDraft, job: TailorJob, match: JobMatch, opts: LetterOptions = {}, now = new Date()): Letter {
   const lang = cv.lang;
   const T = (TEMPLATES[job.parsed.packId] ?? TEMPLATES.generic)[lang];
   const company = job.company.trim();
-  const role = roleOf(job.title) || job.title;
+  // In another language than the ad's, the role is the CV's headline title, not the ad's words.
+  const role = lang === jobLang(`${job.title}\n${job.text}`) ? roleOf(job.title) || job.title : cv.headline.split(" · ")[0] || roleOf(job.title);
 
   // Two proofs from two experiences: those the "why you" lines name first, then the most relevant; a bullet with a fact first.
   const whyRank = (e: CvDraft["experiences"][number]) => {
@@ -105,8 +123,13 @@ export function writeLetter(master: MasterProfile, cv: CvDraft, job: TailorJob, 
 
   const years = cv.years;
   const domain = cv.domain;
-  const at = (e: (typeof order)[number] | undefined) =>
-    !e ? "" : /^freelance$/i.test(e.org) || e.kind === "freelance" ? (lang === "ro" ? "pe cont propriu" : "as a freelancer") : lang === "ro" ? `la ${e.org}` : `at ${e.org}`;
+  // With no line to quote, the period says when: "Ca Sous Chef la Grano (2025 – 2026)."
+  const at = (e: (typeof order)[number] | undefined) => {
+    if (!e) return "";
+    const where = /^freelance$/i.test(e.org) || e.kind === "freelance" ? (lang === "ro" ? "pe cont propriu" : "as a freelancer") : lang === "ro" ? `la ${e.org}` : `at ${e.org}`;
+    const b = picked.find((p) => p.e === e)?.b;
+    return b && !proofOf(b.text, lang) && e.period ? `${where} (${e.period})` : where;
+  };
   const best = strongestFact(picked.flatMap((p) => extractFacts(p.b.text, "letter")));
   // The job's city as the ad writes it ("Cluj-Napoca"), and only a promise the person made: moving needs "relocate".
   const jobCity = job.location?.split(/[,(]/)[0].trim() || job.parsed.place.city;
@@ -137,11 +160,11 @@ export function writeLetter(master: MasterProfile, cv: CvDraft, job: TailorJob, 
     domain,
     title1: p1?.e.title ?? "",
     at1: at(p1?.e),
-    proof1: p1 ? lower(p1.b.text) : "",
+    proof1: p1 ? proofOf(p1.b.text, lang) : "",
     title2: p2?.e.title ?? "",
     at2: at(p2?.e),
-    proof2: p2 ? lower(p2.b.text) : "",
-    fact: best ? metricOf(best) : "",
+    proof2: p2 ? proofOf(p2.b.text, lang) : "",
+    fact: best ? (factPhrases([best], lang)[0] ?? "") : "",
     gap: gapItem?.label ?? "",
     adjacent: gapItem?.maybe ?? "",
     gapYears,
@@ -167,7 +190,7 @@ export function writeLetter(master: MasterProfile, cv: CvDraft, job: TailorJob, 
 
   const paragraphs = [para("opener", opts.lastOpener), para("proof"), ...(gapItem ? [para("gap")] : []), para("close")];
   if (p1 && p2 && p1.e.expId === p2.e.expId) {
-    const one = lang === "ro" ? `Ca ${slots.title1} ${slots.at1}: ${slots.proof1}.` : `As ${slots.title1} ${slots.at1}: ${slots.proof1}.`;
+    const one = (lang === "ro" ? `Ca ${slots.title1} ${slots.at1}: ${slots.proof1}.` : `As ${slots.title1} ${slots.at1}: ${slots.proof1}.`).replace(/:\s*\./g, ".");
     paragraphs[1] = { ...paragraphs[1], text: one.trim(), alternatives: [] };
   }
 
@@ -180,14 +203,20 @@ export function writeLetter(master: MasterProfile, cv: CvDraft, job: TailorJob, 
   // Too long: the gap goes first, then the proofs keep their first clause.
   if (letter.words > MAX_WORDS && gapItem) letter = { ...letter, paragraphs: letter.paragraphs.filter((p) => p.id !== "gap") };
   letter = { ...letter, words: countWords(letter) };
-  // Too short: one more of the person's own lines, with a fact if there is one.
-  if (letter.words < MIN_WORDS) {
-    const extra = ranked.find((r) => r.b !== p1?.b && r.b !== p2?.b && r.b.hasFact) ?? ranked.find((r) => r.b !== p1?.b && r.b !== p2?.b);
-    if (extra) {
-      const i = letter.paragraphs.findIndex((p) => p.id === "proof");
-      const add = lang === "ro" ? ` Și ca ${extra.e.title}: ${lower(extra.b.text)}.` : ` And as ${extra.e.title}: ${lower(extra.b.text)}.`;
-      letter.paragraphs[i] = { ...letter.paragraphs[i], text: letter.paragraphs[i].text + add, alternatives: letter.paragraphs[i].alternatives.map((a) => a + add) };
-    }
+  // Too short: more of the person's own lines, facts first. A line that can't be said in the letter's language adds nothing, so up to three are added.
+  const extras = [...ranked.filter((r) => r.b.hasFact), ...ranked.filter((r) => !r.b.hasFact)].filter((r) => r.b !== p1?.b && r.b !== p2?.b);
+  const said = new Set([slots.proof1, slots.proof2]);
+  // Each experience once: "Și ca Private Chef" twice reads like a list, not a letter.
+  const named = new Set([p1?.e.title, p2?.e.title]);
+  for (const extra of extras) {
+    if (letter.words >= MIN_WORDS || said.size >= 5) break;
+    const proof = proofOf(extra.b.text, lang);
+    if (!proof || said.has(proof) || named.has(extra.e.title)) continue;
+    said.add(proof);
+    named.add(extra.e.title);
+    const i = letter.paragraphs.findIndex((p) => p.id === "proof");
+    const add = lang === "ro" ? ` Și ca ${extra.e.title}: ${proof}.` : ` And as ${extra.e.title}: ${proof}.`;
+    letter.paragraphs[i] = { ...letter.paragraphs[i], text: letter.paragraphs[i].text + add, alternatives: letter.paragraphs[i].alternatives.map((a) => a + add) };
     letter = { ...letter, words: countWords(letter) };
   }
   return letter;

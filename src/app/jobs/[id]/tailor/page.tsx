@@ -8,21 +8,25 @@ import { TailorScreen } from "./TailorScreen";
 
 export const metadata: Metadata = { title: "Adaptează CV-ul" };
 
-export default function TailorPage({ params }: { params: Promise<{ id: string }> }) {
+type Search = Promise<{ lang?: string | string[] }>;
+
+export default function TailorPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Search }) {
   return (
     <main className="mx-auto max-w-[1200px] px-4 pt-4 pb-24 sm:px-10">
       <Suspense fallback={<p className="label">Pregătesc CV-ul…</p>}>
-        <TailorView params={params} />
+        <TailorView params={params} searchParams={searchParams} />
       </Suspense>
     </main>
   );
 }
 
-async function TailorView({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+async function TailorView({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Search }) {
+  const [{ id }, search] = await Promise.all([params, searchParams]);
+  // The language the person chose for the CV; else the ad's.
+  const lang = search.lang === "ro" || search.lang === "en" ? search.lang : undefined;
   const jobId = Number(id);
   const userId = await getUserId();
-  const view = userId && Number.isInteger(jobId) && jobId > 0 ? await loadTailor(userId, jobId) : null;
+  const view = userId && Number.isInteger(jobId) && jobId > 0 ? await loadTailor(userId, jobId, lang) : null;
   if (!view) {
     return (
       <section className="flex max-w-xl flex-col items-start gap-4 bg-[#1a1918] p-8">

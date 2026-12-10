@@ -38,6 +38,7 @@ const ExpS = z.object({
 const PoolS = z.object({ kind: z.enum(["bullet", "fact"]), expId: z.string().max(40), text: Text, reqIds: Ids, hasFact: z.boolean() });
 const CvS = z.object({
   lang: z.enum(["ro", "en"]),
+  sourceLang: z.enum(["ro", "en"]).nullable().optional(),
   headline: z.string().max(300),
   headlines: Lines,
   summary: z.string().max(1500),

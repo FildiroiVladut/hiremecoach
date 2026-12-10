@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import type { Bullet, CvDraft, CvExperience, ExpMode, PoolItem } from "@/lib/tailor/cv";
 import { addFromPool, addSkill, cycleText, moveBullet, moveExperience, moveSkill, removeBullet, removeSkill, resetSection, setMode, type Section } from "@/lib/tailor/edit";
+import { textLang, type Lang } from "@/lib/tailor/lang";
 import { polishAction } from "./actions";
 
 /**
@@ -173,6 +174,7 @@ export function CvEditor({
                   setEditing={(on) => setEditing(on ? `${e.expId}:${bi}` : null)}
                   edit={edit}
                   ai={ai}
+                  cvLang={cv.lang}
                   onSaveAsk={onSaveAsk}
                   dragProps={{ draggable: true, onDragStart: start({ kind: "bullet", expId: e.expId, from: bi }), onDragEnd: end }}
                   dropProps={dropOn(`b-${e.expId}-${bi}`, (d) => d.kind === "bullet" && d.expId === e.expId && edit((c) => moveBullet(c, e.expId, d.from, bi)))}
@@ -354,6 +356,7 @@ function BulletRow({
   setEditing,
   edit,
   ai,
+  cvLang,
   onSaveAsk,
   dragProps,
   dropProps,
@@ -367,6 +370,7 @@ function BulletRow({
   setEditing: (on: boolean) => void;
   edit: Edit;
   ai: boolean;
+  cvLang: Lang;
   onSaveAsk: (a: { expId: string; text: string }) => void;
   dragProps: { draggable: boolean; onDragStart: (ev: DragEvent) => void; onDragEnd: () => void };
   dropProps: object;
@@ -407,6 +411,14 @@ function BulletRow({
         </span>
       )}
       {b.text}
+      {(() => {
+        const own = textLang(b.text);
+        return own && own !== cvLang ? (
+          <span className="no-print ml-1.5 align-middle font-mono text-[9px] tracking-[0.1em] text-[#8a8780]" title={own === "en" ? "Rând în engleză: ✎ ca să-l scrii în limba CV-ului" : "Line in Romanian: ✎ to rewrite it in the CV's language"}>
+            {own.toUpperCase()}
+          </span>
+        ) : null;
+      })()}
       {!readOnly && (
         <span className="no-print ml-2 inline-flex shrink-0 gap-0.5 align-middle opacity-60 group-hover:opacity-100 group-focus-within:opacity-100">
           <button type="button" className={`${tool} ${b.state === "confirmed" ? "!text-[#15171c]" : ""}`} onClick={() => set((x) => ({ ...x, state: x.state === "confirmed" ? "proposed" : "confirmed" }))} aria-pressed={b.state === "confirmed"} title="Confirmă">
