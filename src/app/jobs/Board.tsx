@@ -174,11 +174,6 @@ export function JobBoard({ initial }: { initial: Board }) {
             Ai găsit unul? Lipește-l aici
           </button>
         </div>
-        {board.skipped.length > 0 && (
-          <p className="label m-0 !text-[9px]">
-            Neinterogate: {board.skipped.map((s) => `${s.source} (${s.reason === "no key" ? "fără cheie" : "limita zilnică"})`).join(", ")}
-          </p>
-        )}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
@@ -263,7 +258,6 @@ export function JobBoard({ initial }: { initial: Board }) {
           </ul>
         </details>
       )}
-      {board.errors.length > 0 && <p className="label m-0 !text-[9px]">Nu au răspuns acum: {board.errors.map((e) => e.source).join(", ")}</p>}
     </div>
   );
 }
