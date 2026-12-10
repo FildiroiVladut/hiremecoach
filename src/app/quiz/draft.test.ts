@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseCvText, toCvImport } from "@/lib/cv/rules";
-import { applyCvImport, emptyDraft, exampleDraft } from "./draft";
+import { emptyDraft, exampleDraft } from "./draft";
+import { applyCvImport } from "./master";
 
 const NOW = new Date(2026, 11, 10);
 
@@ -52,19 +53,18 @@ describe("applyCvImport", () => {
       NOW,
     );
     const d = applyCvImport(emptyDraft(), gappy, "replace", null);
-    expect(d.experiences[0].check?.organization?.value).toBe("Alfa SRL");
-    expect(d.experiences[0].check?.organization?.confidence).toBeGreaterThanOrEqual(0.8);
-    expect(d.cvIssues).toEqual([
-      { type: "gap", from: "2019-08", to: "2021-03" },
-      { type: "no-summary", id: d.experiences[0].id },
-    ]);
+    const agent = d.experiences.find((e) => e.organization === "Alfa SRL")!;
+    expect(agent.check?.organization?.confidence).toBeGreaterThanOrEqual(0.8);
+    expect(agent).toMatchObject({ startYear: "2015", startMonth: 1, endYear: "2019", endMonth: 8 });
+    // The gap shows on the timeline, not as a question here.
+    expect(d.cvIssues).toEqual([{ type: "no-summary", id: agent.id }]);
   });
 
   it("keeps what the person wrote when adding", () => {
     const before = exampleDraft();
     const d = applyCvImport(before, data, "add", { name: "cv.pdf", base64: "AAA" });
     expect(d.experiences).toHaveLength(6);
-    expect(d.experiences.slice(0, 3)).toEqual(before.experiences);
+    for (const e of before.experiences) expect(d.experiences).toContainEqual(e);
     expect(d.about.languages).toBe(before.about.languages);
     expect(d.skills.filter((s) => s.name === "Negociere")).toHaveLength(1);
     expect(d.cv.pdfName).toBe("cv.pdf");

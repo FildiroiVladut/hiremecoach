@@ -2,7 +2,10 @@ import type { ExperienceKind } from "@/lib/quiz/schema";
 import { skillsIn } from "@/lib/skills/catalog";
 import { historyIssues, UNSURE } from "./confidence";
 import { readEntries, type Knowledge } from "./entries";
+import type { SourceEntry } from "../entry";
 import { ungroup } from "./group";
+import { guessPeriods, guessStages } from "./hints";
+import { splitEntry } from "./split";
 import { readLanguages, readSkills } from "./lists";
 import { documentText, readFile, readText } from "./reader";
 import { tagSections, type TaggedLine } from "./sections";
@@ -93,7 +96,8 @@ export function parseDocument(doc: CvDocument, know: Knowledge = {}, now = new D
 
   const tagged = tagSections(doc);
   const template = detectTemplate(doc, tagged, now);
-  const entries = (template ? template.entries : readEntries(doc, tagged, know, now)).map(ungroup);
+  const read = (template ? template.entries : readEntries(doc, tagged, know, now)).flatMap((e) => splitEntry(ungroup(e)));
+  const entries = guessStages(guessPeriods(read, documentText(doc)));
   const notes: string[] = [];
   const lump = lumpNote(entries, doc);
   if (lump) notes.push(lump);
@@ -148,6 +152,8 @@ export interface ImportedExperience {
 
 export interface CvImport {
   experiences: ImportedExperience[];
+  /** The same experiences, whole (months, place, badges, suggested periods), for the timeline. Ids are set when the source is added. */
+  entries: Omit<SourceEntry, "id" | "source">[];
   skills: { name: string; years: string }[];
   languages: string;
   text: string;
@@ -196,8 +202,30 @@ export function toCvImport(cv: ParsedCv, now = new Date()): CvImport {
       }, 0);
     return total ? String(Math.min(40, Math.round(total * 2) / 2)) : "";
   };
+  const entries = cv.entries.map((e): Omit<SourceEntry, "id" | "source"> => ({
+    kind: e.kind.value,
+    kindSure: e.kind.confidence,
+    role: e.title.value,
+    roleSure: e.title.confidence,
+    roleOptions: uniq([e.title.value, ...e.title.candidates]).slice(0, 4),
+    organization: e.organization.value,
+    orgSure: e.organization.confidence,
+    orgOptions: uniq([e.organization.value, ...e.organization.candidates]).slice(0, 4),
+    location: e.location.confidence >= UNSURE ? e.location.value : "",
+    sector: "",
+    start: e.start,
+    end: e.ongoing ? null : e.end,
+    ongoing: e.ongoing,
+    yearOnly: e.yearOnly,
+    periodSure: e.start ? e.period.confidence : 0,
+    description: e.summary.value,
+    result: e.result,
+    recognitions: e.recognitions,
+    guess: e.guess,
+  }));
   return {
     experiences,
+    entries,
     skills: cv.skills.map((name) => {
       const known = skillsIn(name)[0];
       return { name, years: known ? yearsFor(known.pattern) : "" };

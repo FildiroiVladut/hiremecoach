@@ -1,3 +1,4 @@
+import { unspace } from "./recognitions";
 import { sectionOf } from "./sections";
 import { isEuropassText } from "./templates/europass";
 import { BULLET, collapse, isAllCaps } from "./text";
@@ -215,7 +216,7 @@ function buildLines(items: Item[], page: number, column: number): Line[] {
       text += it.str;
       end = it.x + it.w;
     }
-    text = collapse(text);
+    text = unspace(collapse(text));
     if (!text) continue;
     const chars = g.reduce((n, i) => n + i.str.trim().length, 0) || 1;
     const boldChars = g.filter((i) => i.bold).reduce((n, i) => n + i.str.trim().length, 0);

@@ -6,6 +6,7 @@ import { DOMAIN_IDS } from "./domains";
 export const EXPERIENCE_KINDS = [
   "job",
   "freelance",
+  "stagiu",
   "proiect",
   "voluntariat",
   "curs",
@@ -13,7 +14,8 @@ export const EXPERIENCE_KINDS = [
 ] as const;
 export type ExperienceKind = (typeof EXPERIENCE_KINDS)[number];
 
-export const PAID_KINDS: readonly ExperienceKind[] = ["job", "freelance"];
+/** Real work in the trade, paid or not: a stage in a MICHELIN kitchen counts like a job. */
+export const PAID_KINDS: readonly ExperienceKind[] = ["job", "freelance", "stagiu"];
 
 const rating = z.number().int().min(1).max(5);
 const year = z.number().int().min(1950).max(2100);
@@ -26,6 +28,9 @@ export const ExperienceSchema = z.object({
   startYear: year,
   /** null = still ongoing */
   endYear: year.nullable(),
+  /** Months, when known (1–12). Older answers and year-only CVs have none. */
+  startMonth: z.number().int().min(1).max(12).nullable().optional(),
+  endMonth: z.number().int().min(1).max(12).nullable().optional(),
   description: z.string().trim().default(""),
   result: z.string().trim().default(""),
   enjoyment: rating,

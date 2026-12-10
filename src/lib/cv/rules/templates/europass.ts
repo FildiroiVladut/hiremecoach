@@ -69,6 +69,9 @@ export function readEuropass(tagged: TaggedLine[], now: Date): ParsedEntry[] | n
         summary: field(summary, summary ? 0.95 : 0),
         result: "",
         descriptionLength: activities.length,
+      recognitions: [],
+      descriptionText: "",
+      yearOnly: false,
         section: school ? "education" : "experience",
       });
     }

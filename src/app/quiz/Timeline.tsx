@@ -1,0 +1,571 @@
+"use client";
+
+import { useRef, type KeyboardEvent } from "react";
+import { laneName } from "@/lib/cv/lanes";
+import { SOURCE_TAG, type Source } from "@/lib/cv/entry";
+import type { DraftExperience } from "./draft";
+import { blockMonths, monthLabel, packRows, type Gap } from "./master";
+
+/**
+ * The timeline: one lane per domain, blocks placed by their months. Wide
+ * screens read it left to right with a ruler on top; phones read it top to
+ * bottom, newest first, with the lanes as columns.
+ */
+
+export interface TimelineProps {
+  experiences: DraftExperience[];
+  lanes: string[];
+  /** Domains picked on the dial with nothing on them yet. */
+  emptyLanes: string[];
+  sources: Source[];
+  selected: string | null;
+  /** Blocks dropping in, with their delay (ms). */
+  dropping: Map<string, number>;
+  /** Blocks that just took in another source. */
+  absorbing: Set<string>;
+  newLanes: Set<string>;
+  gaps: Gap[];
+  now: Date;
+  onSelect: (id: string) => void;
+  onConfirm: (id: string) => void;
+  onMove: (id: string, lane: string) => void;
+  onGap: (gap: Gap) => void;
+  onDismissGap: (gap: Gap) => void;
+  onPickLane: (lane: string) => void;
+}
+
+const SEAM = 3;
+
+/** The short name on a block: the company, else the title. */
+export function shortName(e: DraftExperience): string {
+  const org = e.organization.split(/\s*,\s*|\s+[–—]\s+/)[0]?.trim() ?? "";
+  if (org && !/^(freelance|self-employed|independent)$/i.test(org)) return org;
+  // No company yet: the title's first word and the sector, "CRM · fotovoltaice".
+  if (e.sector) return `${e.role.split(" ")[0] || "Firmă"} · ${e.sector}`;
+  return e.role || "Fără nume";
+}
+
+/** "×2 CV+LI", "● CV", "TXT". */
+function sourceLine(e: DraftExperience, sources: Source[]) {
+  const tags = [
+    ...new Set(
+      (e.sources ?? []).map(
+        (id) => SOURCE_TAG[sources.find((s) => s.id === id)?.kind ?? "text"],
+      ),
+    ),
+  ];
+  const n = e.mergedFrom?.length ?? 0;
+  return {
+    merged: n > 1 ? `×${n}` : "",
+    tags: tags.length ? tags.join("+") : "MANUAL",
+  };
+}
+
+function Block({
+  e,
+  props,
+  style,
+  narrow,
+  vertical,
+  register,
+  onKey,
+}: {
+  e: DraftExperience;
+  props: TimelineProps;
+  style: React.CSSProperties;
+  narrow: boolean;
+  vertical: boolean;
+  register: (el: HTMLButtonElement | null) => void;
+  onKey: (ev: KeyboardEvent<HTMLButtonElement>) => void;
+}) {
+  const state = e.state ?? "confirmed";
+  const isNew = state === "new";
+  const selected = props.selected === e.id;
+  const delay = props.dropping.get(e.id);
+  const { merged, tags } = sourceLine(e, props.sources);
+  const name = shortName(e);
+  const label = `${e.role || "Rol de ales"}${e.organization ? ` · ${e.organization}` : ""}, ${e.startYear}${e.ongoing ? " – prezent" : e.endYear && e.endYear !== e.startYear ? ` – ${e.endYear}` : ""}${state === "check" ? ", de verificat" : isNew ? ", bloc nou" : ""}`;
+  return (
+    <button
+      ref={register}
+      type="button"
+      draggable
+      onDragStart={(ev) => {
+        ev.dataTransfer.setData("text/x-block", e.id);
+        ev.dataTransfer.effectAllowed = "move";
+      }}
+      onClick={() => props.onSelect(e.id)}
+      onKeyDown={onKey}
+      aria-label={label}
+      aria-pressed={selected}
+      title={label}
+      className={`group absolute z-[2] flex cursor-pointer flex-col justify-between overflow-hidden border-0 text-left transition-[outline-color,filter] duration-150 hover:brightness-110 focus-visible:outline-offset-[3px] ${
+        vertical ? "px-1.5 py-1" : "px-2 py-1.5"
+      } ${
+        isNew
+          ? "bg-[rgb(235_232_225/0.04)] text-bone outline-2 -outline-offset-2 outline-dashed outline-bone"
+          : `bg-bone text-[#0a0a0a] ${vertical ? "border-b-[3px]" : "border-r-[3px]"} border-[#121211]`
+      } ${selected ? "!outline-2 !outline-offset-[3px] !outline-solid !outline-bone" : ""} ${delay !== undefined ? "tl-drop" : ""} ${
+        props.absorbing.has(e.id) ? "tl-absorb" : ""
+      }`}
+      style={{
+        ...style,
+        animationDelay: delay !== undefined ? `${delay}ms` : undefined,
+      }}
+    >
+      <span
+        className={`display block leading-none ${
+          narrow && !vertical
+            ? "rotate-180 text-[13px] [writing-mode:vertical-rl]"
+            : `truncate ${vertical ? "text-[12px]" : "text-[15px]"}`
+        } ${isNew ? "!text-bone" : "!text-[#0a0a0a]"}`}
+      >
+        {name}
+      </span>
+      {!narrow && (
+        <span
+          className={`truncate font-mono text-[9px] tracking-[0.08em] ${isNew ? "text-bone" : "text-[#0a0a0a]/60"}`}
+        >
+          {merged && (
+            <b key={merged} className="tl-pop mr-1 font-semibold">
+              {merged}
+            </b>
+          )}
+          {state === "check" && <span aria-hidden="true">● </span>}
+          {tags}
+        </span>
+      )}
+    </button>
+  );
+}
+
+/** Blocks by lane, oldest first, for moving with the arrow keys. */
+function useKeys(props: TimelineProps, orientation: "h" | "v") {
+  const refs = useRef(new Map<string, HTMLButtonElement>());
+  const byLane = props.lanes.map((lane) =>
+    props.experiences
+      .filter((e) => e.lane === lane)
+      .map((e) => ({ e, m: blockMonths(e, props.now) }))
+      .filter((x): x is { e: DraftExperience; m: [number, number] } => !!x.m)
+      .sort((a, b) => a.m[0] - b.m[0]),
+  );
+  const go = (id: string) => {
+    refs.current.get(id)?.focus();
+    props.onSelect(id);
+  };
+  const onKey =
+    (e: DraftExperience) => (ev: KeyboardEvent<HTMLButtonElement>) => {
+      const li = props.lanes.indexOf(e.lane ?? "");
+      const row = byLane[li] ?? [];
+      const i = row.findIndex((x) => x.e.id === e.id);
+      const mid = row[i] ? (row[i].m[0] + row[i].m[1]) / 2 : 0;
+      // Wide: ←/→ move in time, ↑/↓ change lane. Phone (newest on top): ↑/↓ move in time, ←/→ change lane.
+      const keys =
+        orientation === "h"
+          ? {
+              prev: "ArrowLeft",
+              next: "ArrowRight",
+              up: "ArrowUp",
+              down: "ArrowDown",
+            }
+          : {
+              prev: "ArrowDown",
+              next: "ArrowUp",
+              up: "ArrowLeft",
+              down: "ArrowRight",
+            };
+      let target: string | undefined;
+      if (ev.key === keys.prev) target = row[i - 1]?.e.id;
+      else if (ev.key === keys.next) target = row[i + 1]?.e.id;
+      else if (ev.key === keys.up || ev.key === keys.down) {
+        const step = ev.key === keys.up ? -1 : 1;
+        for (
+          let l = li + step;
+          l >= 0 && l < byLane.length && !target;
+          l += step
+        ) {
+          const near = [...byLane[l]].sort(
+            (a, b) =>
+              Math.abs((a.m[0] + a.m[1]) / 2 - mid) -
+              Math.abs((b.m[0] + b.m[1]) / 2 - mid),
+          )[0];
+          target = near?.e.id;
+        }
+      } else if (ev.key === "c" || ev.key === "C") {
+        ev.preventDefault();
+        props.onConfirm(e.id);
+        return;
+      } else return;
+      ev.preventDefault();
+      if (target) go(target);
+    };
+  const register = (id: string) => (el: HTMLButtonElement | null) => {
+    if (el) refs.current.set(id, el);
+    else refs.current.delete(id);
+  };
+  return { onKey, register };
+}
+
+function range(props: TimelineProps) {
+  const years = props.experiences
+    .map((e) => Number(e.startYear))
+    .filter((y) => y > 1950);
+  const y1 = props.now.getFullYear() + 1;
+  const y0 = Math.min(y1 - 4, ...years);
+  const span = (y1 - y0) * 12;
+  const nowM = props.now.getFullYear() * 12 + props.now.getMonth() + 0.5;
+  return {
+    y0,
+    y1,
+    span,
+    pct: (m: number) => ((m - y0 * 12) / span) * 100,
+    nowM,
+  };
+}
+
+function dropProps(lane: string, onMove: TimelineProps["onMove"]) {
+  return {
+    onDragOver: (ev: React.DragEvent) => {
+      if (ev.dataTransfer.types.includes("text/x-block")) {
+        ev.preventDefault();
+        ev.dataTransfer.dropEffect = "move";
+      }
+    },
+    onDrop: (ev: React.DragEvent) => {
+      const id = ev.dataTransfer.getData("text/x-block");
+      if (id) {
+        ev.preventDefault();
+        onMove(id, lane);
+      }
+    },
+  };
+}
+
+// ---------- wide: left to right ----------
+
+export function TimelineWide(props: TimelineProps) {
+  const { y0, y1, pct, nowM } = range(props);
+  const { onKey, register } = useKeys(props, "h");
+  const years = Array.from({ length: y1 - y0 }, (_, i) => y0 + i);
+  return (
+    <section aria-label="Cronologia experiențelor" className="max-md:hidden">
+      <div className="grid grid-cols-[10rem_minmax(0,1fr)]">
+        <div />
+        <div className="relative h-10" aria-hidden="true">
+          {Array.from({ length: (y1 - y0) * 4 + 1 }, (_, i) => (
+            <span
+              key={i}
+              className={`absolute bottom-0 ${i % 4 === 0 ? "h-4 w-[2px] bg-bone" : "h-2 w-px bg-[#4a4844]"}`}
+              style={{ left: `${pct(y0 * 12 + i * 3)}%` }}
+            />
+          ))}
+          {years.map((y) => (
+            <span
+              key={y}
+              className="caption absolute top-0 !text-[10px]"
+              style={{ left: `calc(${pct(y * 12)}% + 6px)` }}
+            >
+              {y}
+            </span>
+          ))}
+          <span
+            className="caption absolute top-0 -translate-x-full !text-[10px] !text-bone"
+            style={{ left: `calc(${pct(nowM)}% - 4px)` }}
+          >
+            acum
+          </span>
+          <span
+            className="absolute bottom-0 h-6 w-[2px] bg-bone"
+            style={{ left: `${pct(nowM)}%` }}
+          />
+        </div>
+      </div>
+
+      <div className="flex flex-col" style={{ gap: SEAM }}>
+        <div className="relative flex flex-col" style={{ gap: SEAM }}>
+          {props.lanes.map((lane) => {
+            const items = props.experiences.filter((e) => e.lane === lane);
+            const rows = packRows(items, props.now);
+            const n = Math.max(1, ...[...rows.values()].map((r) => r + 1));
+            const height = n === 1 ? 112 : 16 + n * 52;
+            return (
+              <div
+                key={lane}
+                className={`grid grid-cols-[10rem_minmax(0,1fr)] ${props.newLanes.has(lane) ? "tl-lane-in" : ""}`}
+                style={{ gap: SEAM }}
+              >
+                <div className="flex flex-col justify-center bg-[#1a1918] px-4">
+                  <p className="display m-0 text-2xl">{laneName(lane)}</p>
+                  <p className="caption m-0 mt-1 !text-[9px]">
+                    {items.length} {items.length === 1 ? "rol" : "roluri"}
+                  </p>
+                </div>
+                <div
+                  className="relative bg-[#121211]"
+                  style={{ height }}
+                  {...dropProps(lane, props.onMove)}
+                >
+                  {years.map((y) => (
+                    <span
+                      key={y}
+                      aria-hidden="true"
+                      className="absolute inset-y-0 w-px bg-[#1f1e1c]"
+                      style={{ left: `${pct(y * 12)}%` }}
+                    />
+                  ))}
+                  {items.map((e) => {
+                    const m = blockMonths(e, props.now);
+                    if (!m) return null;
+                    const left = pct(m[0]);
+                    const width = Math.max(0.6, pct(m[1] + 1) - left);
+                    const r = rows.get(e.id) ?? 0;
+                    const vertical =
+                      n === 1
+                        ? { top: 12, bottom: 12 }
+                        : { top: 8 + r * 52, height: 46 };
+                    return (
+                      <Block
+                        key={e.id}
+                        e={e}
+                        props={props}
+                        narrow={width < 4}
+                        vertical={false}
+                        register={register(e.id)}
+                        onKey={onKey(e)}
+                        style={{
+                          left: `${left}%`,
+                          width: `${width}%`,
+                          ...vertical,
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+          {/* Gaps: across every lane, under the blocks. */}
+          <div
+            className="pointer-events-none absolute right-0 top-0 z-[1]"
+            style={{ left: `calc(10rem + ${SEAM}px)`, bottom: 0 }}
+          >
+            {props.gaps.map((g) => {
+              const left = pct(g.from);
+              const width = pct(g.to + 1) - left;
+              const roomy = width > 9;
+              return (
+                <div
+                  key={g.key}
+                  className="tl-gap absolute inset-y-0"
+                  style={{ left: `${left}%`, width: `${width}%` }}
+                >
+                  <div
+                    className={`pointer-events-auto absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1 ${roomy ? "" : "w-max"}`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => props.onGap(g)}
+                      className="cursor-pointer border-0 bg-[#0a0a0a] px-2 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-bone shadow-[inset_0_0_0_1px_var(--color-bone)] hover:bg-bone hover:text-[#0a0a0a]"
+                      aria-label={`Ce s-a întâmplat între ${monthLabel(g.from)} și ${monthLabel(g.to)}?`}
+                    >
+                      {roomy ? "+ ce s-a întâmplat aici?" : "+ ?"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => props.onDismissGap(g)}
+                      className="cursor-pointer border-0 bg-transparent font-mono text-[9px] uppercase tracking-[0.14em] text-muted hover:text-bone"
+                    >
+                      pauză · ascunde
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div
+          className="grid grid-cols-[10rem_minmax(0,1fr)]"
+          style={{ gap: SEAM }}
+        >
+          <div className="flex items-center border border-dashed border-line px-4">
+            <p className="caption m-0">+ Culoar</p>
+          </div>
+          <div className="flex min-h-12 flex-wrap items-center gap-2 border border-dashed border-line px-4 py-2">
+            {props.emptyLanes.length ? (
+              <>
+                <span className="caption mr-2">
+                  Domenii de pe roată, fără roluri:
+                </span>
+                {props.emptyLanes.map((l) => (
+                  <button
+                    key={l}
+                    type="button"
+                    className="chip"
+                    onClick={() => props.onPickLane(l)}
+                    {...dropProps(l, props.onMove)}
+                  >
+                    + {laneName(l)}
+                  </button>
+                ))}
+              </>
+            ) : (
+              <span className="caption">
+                Trage un bloc aici, pe alt culoar, sau alege un domeniu pe roată
+                la pasul 01
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ---------- phone: top to bottom, newest first ----------
+
+const PX_PER_YEAR = 64;
+
+export function TimelineTall(props: TimelineProps) {
+  const { y0, y1, nowM } = range(props);
+  const { onKey, register } = useKeys(props, "v");
+  const top = (m: number) => ((y1 * 12 - m) / 12) * PX_PER_YEAR;
+  const height = (y1 - y0) * PX_PER_YEAR;
+  const years = Array.from({ length: y1 - y0 }, (_, i) => y1 - 1 - i);
+  return (
+    <section aria-label="Cronologia experiențelor" className="md:hidden">
+      <div className="overflow-x-auto pb-2">
+        <div
+          className="flex w-max min-w-full"
+        >
+          <div className="sticky left-0 z-[3] w-11 shrink-0 bg-[#0a0a0a]">
+            <div className="h-14" />
+            <div className="relative" style={{ height }} aria-hidden="true">
+              {years.map((y) => (
+                <span
+                  key={y}
+                  className="caption absolute left-0 !text-[10px]"
+                  style={{ top: top(y * 12) - 16 }}
+                >
+                  {y}
+                </span>
+              ))}
+              <span
+                className="caption absolute left-0 !text-[9px] !text-bone"
+                style={{ top: Math.max(0, top(nowM) - 14) }}
+              >
+                acum
+              </span>
+            </div>
+          </div>
+          {props.lanes.map((lane) => {
+            const items = props.experiences.filter((e) => e.lane === lane);
+            const rows = packRows(items, props.now);
+            const n = Math.max(1, ...[...rows.values()].map((r) => r + 1));
+            return (
+              <div
+                key={lane}
+                className={`flex shrink-0 grow flex-col ${props.newLanes.has(lane) ? "tl-lane-in" : ""}`}
+                // A column widens with its sub-rows, so parallel jobs keep readable names; about three plain lanes fit the screen.
+                style={{ marginLeft: SEAM, width: `max(calc((100vw - 6rem) / 3), ${n * 64}px)` }}
+              >
+                <div className="sticky top-0 z-[3] flex h-14 flex-col justify-center bg-[#1a1918] px-2">
+                  <p className="display m-0 truncate text-lg">
+                    {laneName(lane)}
+                  </p>
+                  <p className="caption m-0 !text-[9px]">
+                    {items.length} {items.length === 1 ? "rol" : "roluri"}
+                  </p>
+                </div>
+                <div
+                  className="relative bg-[#121211]"
+                  style={{ height }}
+                  {...dropProps(lane, props.onMove)}
+                >
+                  {years.map((y) => (
+                    <span
+                      key={y}
+                      aria-hidden="true"
+                      className="absolute inset-x-0 h-px bg-[#1f1e1c]"
+                      style={{ top: top((y + 1) * 12) }}
+                    />
+                  ))}
+                  {props.gaps.map((g) => (
+                    <div
+                      key={g.key}
+                      className="tl-gap absolute inset-x-0 z-[1]"
+                      style={{
+                        top: top(g.to + 1),
+                        height: top(g.from) - top(g.to + 1),
+                      }}
+                    />
+                  ))}
+                  {items.map((e) => {
+                    const m = blockMonths(e, props.now);
+                    if (!m) return null;
+                    const r = rows.get(e.id) ?? 0;
+                    const h = Math.max(22, top(m[0]) - top(m[1] + 1));
+                    return (
+                      <Block
+                        key={e.id}
+                        e={e}
+                        props={props}
+                        narrow={h < 34}
+                        vertical
+                        register={register(e.id)}
+                        onKey={onKey(e)}
+                        style={{
+                          top: top(m[1] + 1),
+                          height: h,
+                          left: `calc(${(r / n) * 100}% + 3px)`,
+                          width: `calc(${100 / n}% - 6px)`,
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      {props.gaps.length > 0 && (
+        <div className="mt-3 flex flex-col gap-2">
+          {props.gaps.map((g) => (
+            <div key={g.key} className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                className="chip"
+                onClick={() => props.onGap(g)}
+              >
+                + {monthLabel(g.from)} – {monthLabel(g.to)}: ce s-a întâmplat?
+              </button>
+              <button
+                type="button"
+                className="chip"
+                onClick={() => props.onDismissGap(g)}
+              >
+                pauză
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {props.emptyLanes.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 border border-dashed border-line p-3">
+          <span className="caption w-full">+ Culoar · domenii fără roluri</span>
+          {props.emptyLanes.map((l) => (
+            <button
+              key={l}
+              type="button"
+              className="chip"
+              onClick={() => props.onPickLane(l)}
+            >
+              + {laneName(l)}
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

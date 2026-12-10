@@ -1,0 +1,13 @@
+[
+  ["head chef", "chef", "executive head chef", "executive chef", "chef de cuisine", "bucatar sef", "chef executiv", "kitchen manager"],
+  ["sous chef", "sous", "sous-chef", "chef adjunct", "second chef"],
+  ["chef de partie", "cdp", "station chef", "chef de partida"],
+  ["line cook", "cook", "bucatar", "commis", "commis chef", "kitchen assistant"],
+  ["private chef", "personal chef", "chef privat"],
+  ["it project manager", "web project manager", "project manager", "manager de proiect", "pm", "technical project manager"],
+  ["web developer", "developer", "programator", "software developer", "web developer event organiser", "frontend developer", "dezvoltator web"],
+  ["waiter", "ospatar", "server", "waitress", "ospatarita"],
+  ["sales representative", "sales agent", "agent vanzari", "reprezentant vanzari", "sales executive", "account executive"],
+  ["accountant", "contabil", "economist contabil"],
+  ["customer support", "customer service", "operator call center", "call center agent", "support agent"]
+]

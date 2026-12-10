@@ -4,7 +4,8 @@ import { useEffect, useState, useTransition } from "react";
 import { submitQuiz } from "@/app/actions";
 import { Pills, Rating } from "@/components/controls";
 import { AboutStep } from "./AboutStep";
-import { CvStep } from "./CvStep";
+import { ProfileStep } from "./ProfileStep";
+import { editedBy } from "./master";
 import { ExperienceCard, ExperienceRow, HistoryIssues, type FocusField } from "./ExperienceCard";
 import { DomainDial } from "@/components/DomainDial";
 import { DOMAINS } from "@/lib/quiz/domains";
@@ -65,8 +66,9 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
   }, [draft]);
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }));
+  // On a block read from a source, what the person changes becomes theirs and wins over every source.
   const setExp = (id: string, patch: Partial<DraftExperience>) =>
-    set("experiences", draft.experiences.map((e) => (e.id === id ? { ...e, ...patch } : e)));
+    set("experiences", draft.experiences.map((e) => (e.id === id ? { ...e, ...(e.mergedFrom?.length ? editedBy(e, patch) : patch) } : e)));
   const dismissIssue = (issue: DraftIssue) => set("cvIssues", draft.cvIssues.filter((i) => JSON.stringify(i) !== JSON.stringify(issue)));
   const stepOf = (key: (typeof STEPS)[number]["key"]) => STEPS.findIndex((x) => x.key === key);
 
@@ -114,14 +116,17 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
   }
 
   const isLast = step === STEPS.length - 1;
+  // The timeline needs the whole width: the steps go on one line above it.
+  const wide = STEPS[step].key === "profil";
+  const toCheck = draft.experiences.filter((e) => e.state === "new" || e.state === "check");
 
   return (
-    <div className="mx-auto flex max-w-[1120px] flex-wrap items-start gap-10 px-6 py-10">
-      <nav aria-label="Pașii quizului" className="flex max-w-[260px] flex-[1_1_220px] flex-col gap-1">
-        <p className="caption m-0 mb-3">
+    <div className={`mx-auto flex flex-wrap items-start gap-10 px-6 py-10 ${wide ? "max-w-[1480px] max-sm:px-4" : "max-w-[1120px]"}`}>
+      <nav aria-label="Pașii quizului" className={`flex flex-col gap-1 ${wide ? "w-full flex-[1_1_100%] lg:flex-row lg:flex-wrap lg:items-center lg:gap-2" : "max-w-[260px] flex-[1_1_220px]"}`}>
+        <p className={`caption m-0 mb-3 ${wide ? "lg:mb-0 lg:mr-4" : ""}`}>
           Pasul {step + 1} din {STEPS.length} · {STEPS[step].label}
         </p>
-        <div className="neu-in mb-4 h-1.5" aria-hidden="true">
+        <div className={`neu-in mb-4 h-1.5 ${wide ? "lg:hidden" : ""}`} aria-hidden="true">
           <div className="h-1.5 bg-accent transition-[width]" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
         </div>
         {STEPS.map(({ label }, i) => (
@@ -144,11 +149,11 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
             {label}
           </button>
         ))}
-        <p className="m-0 mt-5 text-[13px] leading-normal text-muted max-md:hidden">
+        <p className={`m-0 mt-5 text-[13px] leading-normal text-muted max-md:hidden ${wide ? "hidden" : ""}`}>
           Fii sincer. Analiza compară ce declari cu ce ai făcut efectiv. Răspunsurile se salvează
           automat în acest browser.
         </p>
-        <button type="button" onClick={() => { setDraft(exampleDraft()); setOpenExp("e1"); setError(null); }} className="btn mt-4 self-start">
+        <button type="button" onClick={() => { setDraft(exampleDraft()); setOpenExp("e1"); setError(null); }} className={`btn mt-4 self-start ${wide ? "lg:ml-auto lg:mt-0" : ""}`}>
           Completează cu un exemplu
         </button>
       </nav>
@@ -179,41 +184,52 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
         )}
 
         {step === 2 && (
-          <>
-            <StepTitle title="CV-ul tău" lead="Îl citim aici, în browser, după reguli: fără AI și fără să-l trimitem undeva. Ce găsim ajunge pe carduri pe care le verifici." />
-            <CvStep
-              draft={draft}
-              onSkip={() => goTo(stepOf("experiente"))}
-              onApply={(next) => {
-                setError(null);
+          <ProfileStep
+            draft={draft}
+            index={step}
+            total={STEPS.length}
+            onChange={(next) => {
+              setError(null);
+              setDraft(next);
+            }}
+            onManual={() => {
+              const blank = draft.experiences.find((e) => !e.role.trim() && !e.description.trim());
+              if (blank) {
+                setOpenExp(blank.id);
                 setStep(stepOf("experiente"));
-                window.scrollTo({ top: 0, behavior: "smooth" });
-                const fresh = next.experiences.find((e) => e.fromCv);
-                if (fresh) {
-                  setDraft(next);
-                  setOpenExp(fresh.id);
-                } else if (next.experiences.some((e) => !e.role.trim() && !e.description.trim())) {
-                  setDraft(next);
-                  setOpenExp(next.experiences.find((e) => !e.role.trim())!.id);
-                } else addExperience({}, next);
-              }}
-            />
-          </>
+              } else {
+                setStep(stepOf("experiente"));
+                addExperience();
+              }
+            }}
+          />
         )}
 
         {step === 3 && (
           <>
             <StepTitle title="Tot ce ai făcut până acum" lead="Joburi, freelance, proiecte personale, cursuri, voluntariat. Și lucrurile mici contează." />
-            {draft.cvSource && <p className="caption m-0">{draft.cvSource === "europass" ? "Șablon Europass" : draft.cvSource === "linkedin" ? "Export LinkedIn" : "Citit după reguli · verifică câmpurile marcate"}</p>}
+            {toCheck.length > 0 && (
+              <section aria-label="Blocuri de confirmat" className="flex flex-col gap-2 bg-[rgb(235_232_225/0.05)] p-4 shadow-[inset_2px_0_0_var(--color-bone)]">
+                <p className="caption m-0 !text-bone">
+                  {toCheck.length} {toCheck.length === 1 ? "bloc așteaptă" : "blocuri așteaptă"} o confirmare
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {toCheck.map((e) => (
+                    <button key={e.id} type="button" className="chip normal-case" onClick={() => { setFocus(null); setOpenExp(e.id); }}>
+                      {e.state === "new" ? "◌" : "●"} {e.role || "Rol de ales"}
+                      {e.organization ? ` · ${e.organization.split(",")[0]}` : ""}
+                    </button>
+                  ))}
+                  <button type="button" className="chip" onClick={() => setStep(stepOf("profil"))}>
+                    ← pe linia timpului
+                  </button>
+                </div>
+              </section>
+            )}
             <HistoryIssues
-              issues={draft.cvIssues}
+              issues={draft.cvIssues.filter((i) => i.type !== "gap")}
               experiences={draft.experiences}
               onDismiss={dismissIssue}
-              onAddGap={(from, to) => {
-                const base = { ...draft, cvIssues: draft.cvIssues.filter((i) => !(i.type === "gap" && i.from === from && i.to === to)) };
-                addExperience({ startYear: from.slice(0, 4), endYear: to.slice(0, 4) }, base);
-                setFocus(null);
-              }}
               onFocus={(id, field) => {
                 setOpenExp(id);
                 setFocus(null);
