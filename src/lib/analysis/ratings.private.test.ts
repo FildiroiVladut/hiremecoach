@@ -39,4 +39,14 @@ describe.skipIf(!NEW || !existsSync(NEW) || !existsSync(OLD))("skill levels on b
     const twice: Draft = { ...merged, experiences: [...merged.experiences, ...merged.experiences.map((e) => ({ ...e, id: `${e.id}-again` }))] };
     expect(levels(twice)).toEqual(levels(merged));
   });
+  it("task 3: 9–10 only where the leading is about that skill", async () => {
+    const l = levels((await drafts()).merged);
+    const all = Object.values(l);
+    const top = all.filter((n) => n >= 9).length;
+    expect(top / all.length, JSON.stringify(l)).toBeLessThanOrEqual(0.3);
+    // Real, measured, but not led: the 7–8 band at most (3 paid web years; 2 years of sales work), never 10 from a Head Chef title.
+    expect(l["Website building, setup & maintenance"]).toBeLessThanOrEqual(7);
+    expect(l["Sales & marketing coordination"]).toBeLessThanOrEqual(7);
+    expect(l["Kitchen leadership"]).toBeGreaterThanOrEqual(9);
+  });
 });

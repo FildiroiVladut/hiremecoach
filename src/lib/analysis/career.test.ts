@@ -56,7 +56,8 @@ function checkChef(name: string, load: () => Promise<ParsedCv>) {
       for (const skill of KITCHEN_SKILLS) {
         const s = profile.skills.find((x) => x.name === skill);
         expect(s, skill).toBeDefined();
-        expect(s!.level, skill).toBeGreaterThanOrEqual(7);
+        // 6 at least: one year of waste control four years ago is a 6 by the grid, not a 7 bought by the Head Chef title.
+        expect(s!.level, skill).toBeGreaterThanOrEqual(6);
       }
       // A soft skill never ranks above the trade's own skills.
       const first = profile.skills[0];

@@ -60,6 +60,9 @@ export interface ProfileResult {
 
 const MAX_DIRECTIONS = 8;
 
+/** Skills about leading people: the only ones a leader's title says something about. */
+const LEADS_PEOPLE = /leader|leading|conduc|management (?:de )?echip|team manag|kitchen manag|hiring|recrut|training|instru|mentor|formare|supervi|coordonare echip/i;
+
 export function buildProfile(
   quiz: QuizAnswers,
   ai: Analysis,
@@ -71,7 +74,7 @@ export function buildProfile(
     const linked = s.evidenceExperienceIds
       .map((id) => byId.get(id))
       .filter((e) => e !== undefined);
-    const facts = collectFacts(linked, s.ledOrTaught, currentYear);
+    const facts = collectFacts(linked, s.ledOrTaught, currentYear, s.category === "Leadership" || LEADS_PEOPLE.test(s.name));
     const level = evidenceLevel(s.proposedLevel, facts, currentYear);
     const declared = quiz.skills.find((d) => findSkill(d.name, [{ name: s.name, level: 0, enjoyment: null }]));
     const selfRating = declared?.selfRating ?? null;

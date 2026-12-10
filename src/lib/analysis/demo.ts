@@ -110,8 +110,12 @@ const ROLES: RoleDef[] = [
 const textOf = (e: QuizAnswers["experiences"][number]) =>
   `${e.role} ${e.organization} ${e.description} ${e.result}`;
 
+/** The clauses of what someone did: split at sentence ends, commas, semicolons and dashes. */
+const clauses = (e: QuizAnswers["experiences"][number]) => `${e.description}. ${e.result}`.split(/[.!?;,:]\s+|\s[–—-]\s|\n+/);
+
 /** Led, taught or trained people: in Romanian and English. */
-const LED = /condus|coordonat|predat|mentor|instruit|\bled\b|\btrained\b|\btaught\b|\bhired\b|brigade/i;
+// Never glued to a hyphen: "fish-led menu" and "Italian-trained chef" lead nobody. "Brigade" alone is where you work, not whom you lead.
+const LED = /(?<![\p{L}-])(?:condus|coordonat|predat|mentorat|instruit|led|trained|taught|hired|mentored|coached)(?![\p{L}-])/iu;
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -141,7 +145,11 @@ export function demoAnalysis(quiz: QuizAnswers, now = new Date().getFullYear()):
     // Anyone can claim a soft skill: one passing mention doesn't prove it.
     if (generic && linked.length < 2) linked = [];
     if (declaredLevel === null && !linked.length) return;
-    const ledOrTaught = linked.some((e) => PAID_KINDS.includes(e.kind) && LED.test(textOf(e)));
+    // Led or taught this skill: one clause of a paid job says both, "trained 4 cooks in fresh pasta".
+    // "Led a 6-person kitchen …, adapting menus to special diets" leads the kitchen, not the diets.
+    const ledOrTaught = linked.some(
+      (e) => PAID_KINDS.includes(e.kind) && clauses(e).some((t) => LED.test(t) && patterns.some((re) => re.test(t))),
+    );
     const withResult = linked.find((e) => /\d/.test(e.result));
     skills.set(name, {
       name,
