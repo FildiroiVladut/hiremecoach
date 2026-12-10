@@ -1,5 +1,6 @@
 import { maskDates } from "./rules/dates";
 import { fold } from "./rules/text";
+import { fmtNumber } from "@/lib/dates";
 
 /**
  * Measured facts in what a source says about a job: team size, covers,
@@ -106,7 +107,7 @@ export function strongestFact(facts: Fact[]): Fact | null {
 /** As a metric: "15 persoane", "100+ covers", "4.8 rating", "18%". */
 export function metricOf(f: Fact): string {
   const n = f.text.match(new RegExp(`(?:peste |over |~)?${String(f.value).replace(".", "[.,]")}\\+?`))?.[0] ?? String(f.value);
-  const num = /\d{4,}/.test(String(f.value)) ? f.value.toLocaleString("ro-RO") : n;
+  const num = /\d{4,}/.test(String(f.value)) ? fmtNumber(f.value) : n;
   if (f.kind === "percent") return `${num}%`;
   if (f.kind === "rating") return `${num} rating`;
   return `${num} ${f.unit}`.trim();

@@ -8,6 +8,7 @@ import { STUDENT_LABELS, STUDENT_STATUS, type StudentStatus } from "@/lib/quiz/a
 import type { TailorView } from "@/lib/tailor/store";
 import { appliedAction, lockAction, saveLineAction, studentAction } from "./actions";
 import { CvEditor, EditBox } from "./CvEditor";
+import { fmtDate } from "@/lib/dates";
 
 /**
  * The tailor screen: a first CV and letter for one job. Everything is the
@@ -281,7 +282,7 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
       )}
       {locked && readOnly && (
         <p className="no-print m-0 border-l-2 border-bone pl-3 text-sm text-body">
-          Versiunea {locked.version}, blocată pe {new Date(locked.at).toLocaleDateString("ro-RO", { day: "numeric", month: "long" })}. Aplicarea e la „Adaptat”.{" "}
+          Versiunea {locked.version}, blocată pe {fmtDate(locked.at, "dayMonth")}. Aplicarea e la „Adaptat”.{" "}
           <Link href="/pipeline" className="text-body">
             Vezi aplicările
           </Link>

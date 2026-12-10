@@ -7,6 +7,7 @@ import type { AppCard } from "@/lib/jobs/applications";
 import { DAY, followUpOf, followUpText, icsFor, STAGES, statsOf, toBucharest, todayOf } from "@/lib/jobs/followup";
 import { COLUMNS, moveEntry, since } from "@/lib/jobs/pipeline";
 import { followUpSentAction, ghostAction, moveAction } from "./actions";
+import { fmtDate } from "@/lib/dates";
 
 /**
  * The application dashboard: stats, what to do today, and the columns from
@@ -14,8 +15,6 @@ import { followUpSentAction, ghostAction, moveAction } from "./actions";
  * on their own; an interview gets a date and an .ics file.
  */
 
-const dateFmt = new Intl.DateTimeFormat("ro-RO", { day: "numeric", month: "short" });
-const timeFmt = new Intl.DateTimeFormat("ro-RO", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Bucharest" });
 const STAGE_LABEL: Record<(typeof STAGES)[number], string> = { saved: "Salvat", tailored: "Adaptat", applied: "Aplicat", replied: "Răspuns", interview: "Interviu", offer: "Ofertă" };
 const NAME_KEY = "hmc:name";
 const noop = () => () => {};
@@ -68,7 +67,7 @@ export function PipelineBoard({ initial, now: nowIso }: { initial: AppCard[]; no
           <h2 className="label m-0">Azi · {today.count}</h2>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {today.interviews.map((id) => (
-              <TodayItem key={`i${id}`} c={byId(id)} what={`Interviu ${byId(id).interviewAt ? timeFmt.format(new Date(byId(id).interviewAt!)) : ""}`} />
+              <TodayItem key={`i${id}`} c={byId(id)} what={`Interviu ${byId(id).interviewAt ? fmtDate(byId(id).interviewAt!, "weekdayTime") : ""}`} />
             ))}
             {today.followUps.map((id) => (
               <TodayItem key={`f${id}`} c={byId(id)} what={`Follow-up ${followUpOf(byId(id), now).due} de trimis · aplicat acum ${followUpOf(byId(id), now).days} zile`}>
@@ -137,7 +136,7 @@ export function PipelineBoard({ initial, now: nowIso }: { initial: AppCard[]; no
                         Follow-up {f.due} de trimis
                       </button>
                     )}
-                    {c.status === "interview" && c.interviewAt && <span className="font-mono text-[10px] text-body">{timeFmt.format(new Date(c.interviewAt))}</span>}
+                    {c.status === "interview" && c.interviewAt && <span className="font-mono text-[10px] text-body">{fmtDate(c.interviewAt, "weekdayTime")}</span>}
                     {c.outcome === "ghosted" && <span className="font-mono text-[10px] uppercase text-muted">fără răspuns</span>}
                     {(c.status === "saved" || c.status === "tailored") && (
                       <Link href={`/jobs/${c.jobId}/tailor`} className="font-mono text-[10px] uppercase tracking-wider text-body hover:text-ink">
@@ -147,7 +146,7 @@ export function PipelineBoard({ initial, now: nowIso }: { initial: AppCard[]; no
                     <div className="mt-1 flex items-center justify-between gap-2">
                       <span className="label !text-[9px]">
                         {c.score !== null ? `${c.score} · ` : ""}
-                        {at ? dateFmt.format(new Date(at)) : ""}
+                        {at ? fmtDate(at, "short") : ""}
                         {c.channel ? ` · ${c.channel === "site" ? "pe site" : c.channel === "gmail" ? "gmail" : c.channel === "email-manual" ? "email" : "altfel"}` : ""}
                       </span>
                       <span className="flex gap-1">
@@ -165,7 +164,7 @@ export function PipelineBoard({ initial, now: nowIso }: { initial: AppCard[]; no
                         <ol className="m-0 mt-1 list-none p-0 font-mono">
                           {c.history.map((h, i) => (
                             <li key={i}>
-                              {dateFmt.format(new Date(h.at))} · {COLUMNS.find((x) => x.id === h.status)?.label ?? h.status}
+                              {fmtDate(h.at, "short")} · {COLUMNS.find((x) => x.id === h.status)?.label ?? h.status}
                             </li>
                           ))}
                         </ol>

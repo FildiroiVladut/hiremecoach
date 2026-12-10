@@ -12,6 +12,7 @@ import { Wall } from "./Wall";
 import { FixList, PlayAndClose } from "./Closing";
 import { IntroDone } from "./motion";
 import { RedoAnalysis } from "./RedoAnalysis";
+import { fmtDate } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Profilul tău" };
 
@@ -33,7 +34,6 @@ function introScript(version: number) {
   return `try{var k="hmc.results.seen",v="${version}";if(localStorage.getItem(k)!==v){document.documentElement.dataset.intro="1";localStorage.setItem(k,v)}}catch(e){}`;
 }
 
-const dateFmt = new Intl.DateTimeFormat("ro-RO", { day: "numeric", month: "long", year: "numeric" });
 
 async function ProfileView() {
   const userId = await getUserId();
@@ -63,7 +63,7 @@ async function ProfileView() {
       <div className="flex min-w-0 flex-col gap-20">
       <h1 className="sr-only">Profilul tău</h1>
       <p className="label m-0 -mb-16 !text-[9px]">
-        Analizat pe {dateFmt.format(profile.createdAt)} · {profile.analyzedBy === "demo" ? "reguli, fără AI" : "cu AI"}
+        Analizat pe {fmtDate(profile.createdAt, "long")} · {profile.analyzedBy === "demo" ? "reguli, fără AI" : "cu AI"}
       </p>
       {repeated.length > 0 && <RedoAnalysis entries={profile.quizAnswers.experiences.length} repeated={repeated} />}
       <HonestPicture r={r} />
