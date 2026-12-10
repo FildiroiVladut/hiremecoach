@@ -79,6 +79,16 @@ export async function getLatestProfile(userId: string) {
   return { profile, skills, directions };
 }
 
+/** The profile strength of the version before this one, for the count-up. */
+export async function previousStrength(userId: string, version: number): Promise<number | null> {
+  const db = await getDb();
+  const [row] = await db
+    .select({ quiz: profiles.quizAnswers })
+    .from(profiles)
+    .where(and(eq(profiles.userId, userId), eq(profiles.version, version - 1)));
+  return row?.quiz.strength ?? null;
+}
+
 export type LatestProfile = NonNullable<Awaited<ReturnType<typeof getLatestProfile>>>;
 export type Direction = LatestProfile["directions"][number];
 

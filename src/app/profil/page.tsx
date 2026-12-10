@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { getLatestProfile } from "@/lib/profiles";
+import { getLatestProfile, previousStrength } from "@/lib/profiles";
+import { buildResults } from "@/lib/results";
+import { HonestPicture, PlayerCard } from "./PlayerCard";
 import { getUserId } from "@/lib/session";
 import { repeatedJobs } from "@/lib/quiz/repeated";
 import { DirectionCard } from "./DirectionCard";
@@ -11,7 +13,7 @@ export const metadata: Metadata = { title: "Profilul tău" };
 
 export default function ProfilePage() {
   return (
-    <main className="mx-auto flex max-w-[1120px] flex-col gap-10 px-6 pt-10 pb-16">
+    <main className="mx-auto max-w-[1600px] px-6 pt-4 pb-24 sm:px-10">
       <Suspense fallback={<p className="text-muted">Se încarcă profilul…</p>}>
         <ProfileView />
       </Suspense>
@@ -41,18 +43,19 @@ async function ProfileView() {
   const main = directions.filter((d) => !d.explore);
   const explore = directions.filter((d) => d.explore);
   const followed = directions.filter((d) => d.confirmed).length;
+  const r = buildResults(data);
+  const before = await previousStrength(profile.userId, profile.version);
 
   return (
-    <>
-      <section className="flex max-w-[760px] flex-col gap-3">
-        <p className="eyebrow">
-          Profilul tău · versiunea {profile.version} · analizat pe {dateFmt.format(profile.createdAt)}
-          {profile.analyzedBy === "demo" && " · analiză demo, fără AI"}
-        </p>
-        <h1 className="m-0 text-[38px] leading-[1.12]">Imaginea sinceră</h1>
-        <p className="m-0 text-[17px] leading-relaxed text-body">{profile.summary}</p>
-      </section>
+    <div className="grid gap-10 lg:grid-cols-[22rem_minmax(0,1fr)]">
+      <PlayerCard r={r} previousStrength={before} />
+      <div className="flex min-w-0 flex-col gap-20">
+      <h1 className="sr-only">Profilul tău</h1>
+      <p className="label m-0 -mb-16 !text-[9px]">
+        Analizat pe {dateFmt.format(profile.createdAt)} · {profile.analyzedBy === "demo" ? "reguli, fără AI" : "cu AI"}
+      </p>
       {repeated.length > 0 && <RedoAnalysis entries={profile.quizAnswers.experiences.length} repeated={repeated} />}
+      <HonestPicture r={r} />
 
       <section className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -150,7 +153,8 @@ async function ProfileView() {
         </p>
         <Link href="/quiz" className="btn no-underline">Refă quizul (versiune nouă)</Link>
       </div>
-    </>
+      </div>
+    </div>
   );
 }
 
