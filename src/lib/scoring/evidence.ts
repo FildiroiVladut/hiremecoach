@@ -119,6 +119,8 @@ export function evidenceLevel(
   // on its own (the 7–8 band already counts those same numbers).
   let ceiling = facts.ledOrTaught || facts.leadershipTitle ? 10 : 8;
   if (facts.hasPractice && facts.paidYears < 1) ceiling = Math.min(ceiling, 5); // six months of something is not a strength yet
+  // Not used for over five years: whatever it was then, today it is a memory.
+  if (facts.lastUsedYear !== null && currentYear - facts.lastUsedYear > 5) ceiling = Math.min(ceiling, 5);
   return clamp(level, 1, ceiling);
 }
 

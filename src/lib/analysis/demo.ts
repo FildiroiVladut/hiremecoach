@@ -36,6 +36,17 @@ interface RoleDef {
   why?: string;
 }
 
+/**
+ * How much a role pulls, before the person says: the average "liked it" of the
+ * experiences in its domain, rounded, +1 when the goals name the role. 3 when
+ * nothing in the domain was rated.
+ */
+export function estimatePull(inDomain: { enjoyment: number | null }[], mentioned: boolean): number {
+  const liked = inDomain.map((e) => e.enjoyment).filter((j): j is number => j !== null);
+  const base = liked.length ? Math.round(liked.reduce((a, b) => a + b, 0) / liked.length) : 3;
+  return Math.min(5, Math.max(1, base + (mentioned ? 1 : 0)));
+}
+
 const ROLES: RoleDef[] = [
   { role: "Sales Engineer", areas: ["sales", "software"], family: "sales", domain: "Vânzări tehnice · SaaS", seniority: "junior", demand: "mare", domainPattern: /v[aâ]nz|sales|presales/i,
     required: [["Vânzări B2B", true, 6], ["Prezentări tehnice", true, 5], ["Relații cu clienții", false, 5], ["Automatizare procese", false, 4], ["CRM", false, 4]],
@@ -215,7 +226,7 @@ export function demoAnalysis(quiz: QuizAnswers, now = new Date().getFullYear()):
       requiredSkills: required,
       marketDemand: r.demand,
       // An estimate the person can change on the profile page.
-      estimatedInterest: mentioned ? 5 : r.areas.some((a) => picked.has(a)) ? 4 : 3,
+      estimatedInterest: estimatePull(exps.filter((e) => r.domainPattern.test(textOf(e))), mentioned),
       outsideExperienceDomains: !exps.some((e) => r.domainPattern.test(textOf(e))),
       violatesLimits: false,
       learningPath: lacking.length

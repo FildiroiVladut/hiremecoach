@@ -15,6 +15,8 @@ import {
   type UserSkill,
 } from "@/lib/scoring/fit";
 import type { Analysis, SKILL_CATEGORIES } from "./schema";
+import { recognitionName } from "./recognitions";
+import type { Experience } from "@/lib/quiz/schema";
 
 /**
  * Turns the AI's judgement into the stored profile: final evidence levels,
@@ -67,6 +69,34 @@ export const NO_PROOF = "Declarat, fără o experiență care să-l dovedească"
 /** Skills about leading people: the only ones a leader's title says something about. */
 const LEADS_PEOPLE = /leader|leading|conduc|management (?:de )?echip|team manag|kitchen manag|hiring|recrut|training|instru|mentor|formare|supervi|coordonare echip/i;
 
+/** At most this share of skills may sit at 9-10: the top of the scale has to mean something. */
+export const TOP_SHARE = 0.15;
+
+/**
+ * Keeps 9-10 for the strongest 15% (by level, then by years of evidence) and
+ * moves the rest to 8. Works in place; calibration follows the new level.
+ */
+export function capTop(skills: ScoredSkill[], byId: Map<string, Experience>) {
+  const years = (s: ScoredSkill) =>
+    s.experienceKeys.reduce((a, k) => {
+      const e = byId.get(k);
+      return e ? a + ((e.endYear ?? new Date().getFullYear()) - e.startYear + 1) : a;
+    }, 0);
+  const top = skills.filter((s) => s.level >= 9).sort((a, b) => b.level - a.level || years(b) - years(a));
+  const keep = Math.floor(skills.length * TOP_SHARE);
+  for (const s of top.slice(keep)) {
+    s.level = 8;
+    s.calibration = calibrate(s.selfRating, 8);
+  }
+}
+
+/** "Head Chef · Shanti, Sous Chef · Barko +2": at most two experiences, newest first. */
+export function evidenceLine(linked: Experience[]): string {
+  const sorted = [...linked].sort((a, b) => (b.endYear ?? 9999) - (a.endYear ?? 9999) || b.startYear - a.startYear);
+  const one = (e: Experience) => [e.role.split(/\s*,\s*/)[0], e.organization.split(/\s*,\s*/)[0]].filter(Boolean).join(" · ");
+  return sorted.slice(0, 2).map(one).join(", ") + (sorted.length > 2 ? ` +${sorted.length - 2}` : "");
+}
+
 export function buildProfile(
   quiz: QuizAnswers,
   ai: Analysis,
@@ -81,7 +111,7 @@ export function buildProfile(
     const claimed = s.evidenceExperienceIds.map((id) => byId.get(id)).filter((e) => e !== undefined);
     const linked = provenBy(proof, claimed);
     const declared = declaredOf(s.name);
-    if (isRecognition(s.name, quiz.experiences) || !isSkillName(s.name)) return [];
+    if (isRecognition(s.name, quiz.experiences) || recognitionName(s.name) || !isSkillName(s.name)) return [];
     // An inferred skill with nothing to show for it is not a skill of this person.
     if (!linked.length && !declared) return [];
     const ledOrTaught = s.ledOrTaught && ledOn(proof, linked);
@@ -96,10 +126,12 @@ export function buildProfile(
       inferred: s.inferred && !declared,
       calibration: calibrate(selfRating, level),
       marketDemand: s.marketDemand,
-      evidenceNote: linked.length ? s.evidenceNote : NO_PROOF,
+      evidenceNote: linked.length ? evidenceLine(linked) : NO_PROOF,
       experienceKeys: linked.map((e) => e.id),
     }];
   });
+
+  capTop(skills, byId);
 
   const userSkills: UserSkill[] = skills.map((s) => {
     const joys = s.experienceKeys.map((k) => byId.get(k)!.enjoyment).filter((j): j is number => j !== null);

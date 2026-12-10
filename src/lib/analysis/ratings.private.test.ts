@@ -211,4 +211,17 @@ describe.skipIf(!NEW || !existsSync(NEW) || !existsSync(OLD))("skill levels on b
     // The lock-in counts from the draft before the sentence.
     expect(profileStrength(locked, NOW).percent).toBeGreaterThan(profileStrength(d, NOW).percent);
   });
+  it("round 3: at most 15% at 9-10, a skill unused since 2020 at 5 or below, no junk or awards as skills", async () => {
+    const { merged } = await drafts();
+    const quiz = toAnswers(tidySkills(merged));
+    const p = buildProfile(quiz, demoAnalysis(quiz, 2026), 2026);
+    expect(p.skills.filter((s) => s.level >= 9).length).toBeLessThanOrEqual(Math.floor(p.skills.length * 0.15));
+    const web = p.skills.find((s) => /website/i.test(s.name));
+    expect(web && web.level).toBeLessThanOrEqual(5);
+    const names = p.skills.map((s) => s.name.toLowerCase());
+    for (const junk of ["wedding", "a weekend", "000+ guests", "cities", "by referral", "michelin", "gambero", "jre", "gault", "50 best"]) {
+      expect(names.filter((n) => n.includes(junk))).toEqual([]);
+    }
+    for (const s of p.skills.filter((x) => x.evidenceNote !== NO_PROOF)) expect(s.evidenceNote).toMatch(/^[^,]+ · [^,]+(, [^,]+ · [^,]+)?( \+\d+)?$/);
+  });
 });

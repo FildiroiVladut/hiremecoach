@@ -37,6 +37,8 @@ export const ExperienceSchema = z.object({
   recognitions: z.array(z.string().trim().min(1).max(80)).max(12).optional(),
   /** Null when the person didn't say: nothing is assumed. */
   enjoyment: rating.nullable(),
+  /** Some CV or LinkedIn file holds it. False: only the person's words do, so the CV undersells. */
+  inCv: z.boolean().optional(),
 });
 export type Experience = z.infer<typeof ExperienceSchema>;
 
@@ -58,6 +60,8 @@ function migrateQuiz(raw: unknown): unknown {
 export const QuizAnswersSchema = z.preprocess(migrateQuiz, z.object({
   /** Work domains picked on the dial. Older answers have none. */
   domains: z.array(z.enum(DOMAIN_IDS)).default([]),
+  /** Profile strength 0-100 from the editor (see quiz/strength.ts), when it was sent. */
+  strength: z.number().int().min(0).max(100).optional(),
   /** Step "Despre tine": picked answers only, used as job filters (see about.ts). */
   about: AboutShape.refine((a) => a.locations.length > 0, { message: "Alege din listă cel puțin un loc unde vrei să lucrezi." }),
   experiences: z.array(ExperienceSchema).min(1, "Adaugă cel puțin o experiență"),

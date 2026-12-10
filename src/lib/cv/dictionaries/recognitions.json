@@ -1,0 +1,9 @@
+[
+  { "name": "MICHELIN Guide", "patterns": ["michelin", "bib gourmand"] },
+  { "name": "Gambero Rosso", "patterns": ["gambero rosso"] },
+  { "name": "JRE", "patterns": ["jre", "jeunes restaurateurs"] },
+  { "name": "Gault&Millau", "patterns": ["gault & millau", "gault&millau", "gault millau", "gault et millau"] },
+  { "name": "50 Best", "patterns": ["50 best", "50best", "world's 50 best", "worlds 50 best"] },
+  { "name": "Forbes Travel Guide", "patterns": ["forbes travel guide", "forbes travel"] },
+  { "name": "Relais & Châteaux", "patterns": ["relais & chateaux", "relais et chateaux", "relais chateaux", "relais & châteaux"] }
+]
