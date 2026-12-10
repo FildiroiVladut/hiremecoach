@@ -1,0 +1,360 @@
+"use client";
+
+import { useEffect, useLayoutEffect, useRef, useState, useTransition, type KeyboardEvent, type PointerEvent } from "react";
+import { changeDirection } from "@/app/actions";
+import type { Results } from "@/lib/results";
+import { fitScore } from "@/lib/scoring/fit";
+
+/**
+ * "Real chances": the Fit × Pull map, the Standings under it, and the selected
+ * role. Pull can be set by dragging a marker, with ↑/↓ on it, or on a row's
+ * segments; it saves at once and the fit follows, as on the server.
+ */
+
+type Role = Results["roles"][number];
+
+const SWEET_FIT = 82;
+const SWEET_PULL = 3.5;
+const isSweet = (r: Role) => r.fit >= SWEET_FIT && r.pull >= SWEET_PULL;
+const LEVEL: Record<string, string> = { intern: "intern", junior: "junior", mid: "mid", senior: "senior" };
+
+function H({ n, title, note }: { n: string; title: string; note?: string }) {
+  return (
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p className="label m-0 mb-2">{n}</p>
+        <h2 className="m-0 text-[clamp(2.4rem,4vw,3.8rem)]">{title}</h2>
+      </div>
+      {note && <p className="label m-0 max-w-xs text-right !text-[9px]">{note}</p>}
+    </div>
+  );
+}
+
+export function Chances({ roles: initial }: { roles: Role[] }) {
+  const [roles, setRoles] = useState(initial);
+  const [selected, setSelected] = useState(initial[0]?.id ?? 0);
+  const [hover, setHover] = useState<number | null>(null);
+  const [flash, setFlash] = useState<number | null>(null);
+  const [, start] = useTransition();
+  const plot = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(900);
+
+  useLayoutEffect(() => {
+    const el = plot.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Rank by fit, as the server orders them.
+  const ranked = [...roles].sort((a, b) => b.fit - a.fit || a.id - b.id);
+  const rank = (id: number) => ranked.findIndex((r) => r.id === id) + 1;
+  const current = roles.find((r) => r.id === selected) ?? ranked[0];
+
+  const setPull = (id: number, pull: number) => {
+    const before = roles.find((r) => r.id === id);
+    if (!before || (before.pull === pull && !before.pullEstimated)) return;
+    const after = { ...before, pull, pullEstimated: false, fit: fitScore(before.fitParts, pull) };
+    setRoles((rs) => rs.map((r) => (r.id === id ? after : r)));
+    if (!isSweet(before) && isSweet(after)) {
+      setFlash(id);
+      setTimeout(() => setFlash(null), 700);
+    }
+    start(() => changeDirection({ id, interest: pull }));
+  };
+  const follow = (id: number) => {
+    const r = roles.find((x) => x.id === id);
+    if (!r) return;
+    setRoles((rs) => rs.map((x) => (x.id === id ? { ...x, following: !x.following } : x)));
+    start(() => changeDirection({ id, confirmed: !r.following }));
+  };
+  const select = (id: number) => {
+    setSelected(id);
+    // On a phone the map is far above the row: bring it into view.
+    if (window.matchMedia("(max-width: 767px)").matches) plot.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+
+  // F follows the selected role, unless typing somewhere.
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "f" || e.metaKey || e.ctrlKey || e.altKey) return;
+      if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable]")) return;
+      if (current) follow(current.id);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  if (!roles.length) return null;
+
+  // Axes: fit from a little under the lowest to a little over the highest.
+  const fits = roles.map((r) => r.fit);
+  const x0 = Math.floor(Math.min(...fits)) - 4;
+  const x1 = Math.max(...fits) + 4;
+  const fx = (f: number) => ((f - x0) / (x1 - x0)) * 100;
+  const py = (p: number) => 100 - ((p - 0.5) / 5) * 100;
+  // Markers on the same row closer than 40 px move apart, keeping the order by fit.
+  const nudge = new Map<number, number>();
+  for (const r of ranked) {
+    const near = ranked.filter((o) => o.id !== r.id && o.pull === r.pull && (Math.abs(fx(o.fit) - fx(r.fit)) * width) / 100 < 40);
+    if (near.length) nudge.set(r.id, near.some((o) => o.fit > r.fit || (o.fit === r.fit && o.id < r.id)) ? -1.2 : 1.2);
+  }
+
+  const drag = (r: Role) => (e: PointerEvent<HTMLButtonElement>) => {
+    const box = plot.current!.getBoundingClientRect();
+    const at = (y: number) => Math.min(5, Math.max(1, Math.round(0.5 + (1 - (y - box.top) / box.height) * 5)));
+    e.currentTarget.setPointerCapture(e.pointerId);
+    let moved = false;
+    let last = r.pull;
+    const move = (ev: globalThis.PointerEvent) => {
+      const p = at(ev.clientY);
+      if (p !== last) {
+        moved = true;
+        last = p;
+        setRoles((rs) => rs.map((x) => (x.id === r.id ? { ...x, pull: p } : x)));
+      }
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      if (moved) {
+        setRoles((rs) => rs.map((x) => (x.id === r.id ? { ...x, pull: r.pull } : x)));
+        setPull(r.id, last);
+      }
+      setSelected(r.id);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  const keys = (r: Role) => (e: KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      e.preventDefault();
+      setPull(r.id, Math.min(5, Math.max(1, r.pull + (e.key === "ArrowUp" ? 1 : -1))));
+    }
+  };
+  const ticks = Array.from({ length: x1 - x0 + 1 }, (_, i) => x0 + i);
+
+  return (
+    <section aria-label="Șanse reale">
+      <H n="01 — Șanse reale" title="Potrivire × atracție." note="Dreapta = experiența ta o dovedește. Sus = te atrage (estimat; trage de pătrat ca să corectezi)." />
+
+      <div className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-2 sm:grid-cols-[2rem_minmax(0,1fr)]">
+        <div className="relative">
+          <span className="label absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-90 whitespace-nowrap">Atracție →</span>
+        </div>
+        <div>
+          <div ref={plot} className="relative h-[340px] touch-none bg-[#121211] sm:h-[460px]" role="group" aria-label="Harta rolurilor: potrivire pe orizontală, atracție pe verticală">
+            {SWEET_FIT < x1 && (
+              <div className="absolute bg-[#1f1e1c]" style={{ left: `${fx(Math.max(SWEET_FIT, x0))}%`, right: 0, top: 0, bottom: `${100 - py(SWEET_PULL)}%` }}>
+                <span className="label absolute top-3 right-3 !text-bone">Zona bună</span>
+              </div>
+            )}
+            {ticks.filter((f) => f % 2 === 0).map((f) => (
+              <span key={f} className="absolute inset-y-0 w-px bg-[#1f1e1c]" style={{ left: `${fx(f)}%` }} />
+            ))}
+            {[1, 2, 3, 4, 5].map((p) => (
+              <span key={p} className="absolute inset-x-0 h-px bg-[#1f1e1c]" style={{ top: `${py(p)}%` }} />
+            ))}
+            {[1, 2, 3, 4, 5].map((p) => (
+              <span key={p} className="label absolute left-2 -translate-y-1/2 !text-[9px]" style={{ top: `${py(p)}%` }}>
+                {p}
+              </span>
+            ))}
+            {ranked.map((r, i) => {
+              const sweet = isSweet(r);
+              const on = r.id === current.id;
+              const lit = hover === r.id;
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  aria-label={`${i + 1}. ${r.role}: potrivire ${r.fit}, atracție ${r.pull} din 5${r.pullEstimated ? " (estimat)" : ""}. Săgeți sus/jos schimbă atracția.`}
+                  aria-pressed={on}
+                  onPointerDown={drag(r)}
+                  onKeyDown={keys(r)}
+                  onClick={() => setSelected(r.id)}
+                  onMouseEnter={() => setHover(r.id)}
+                  onMouseLeave={() => setHover(null)}
+                  onFocus={() => setHover(r.id)}
+                  onBlur={() => setHover(null)}
+                  className={`map-marker display absolute flex size-9 -translate-x-1/2 -translate-y-1/2 cursor-grab items-center justify-center p-0 text-xl transition-[top,left] duration-300 active:cursor-grabbing ${
+                    sweet ? "bg-bone !text-[#0a0a0a]" : r.unexpected ? "border-2 border-dashed border-bone bg-[#121211]" : "border-0 bg-[#3a3835]"
+                  } ${on || lit ? "outline-2 outline-offset-4 outline-bone" : ""} ${flash === r.id ? "sweet-flash" : ""}`}
+                  style={{ left: `${fx(r.fit) + (nudge.get(r.id) ?? 0)}%`, top: `${py(r.pull)}%`, animationDelay: `${i * 60}ms` }}
+                >
+                  {i + 1}
+                </button>
+              );
+            })}
+          </div>
+          <div className="relative mt-1 h-3" aria-hidden="true">
+            {ticks.map((f) => (
+              <span key={f} className={`absolute top-0 ${f % 2 === 0 ? "h-3 w-[2px] bg-bone" : "h-1.5 w-px bg-[#4a4844]"}`} style={{ left: `${fx(f)}%` }} />
+            ))}
+          </div>
+          <div className="relative mt-1 h-4" aria-hidden="true">
+            {ticks.filter((f) => f % 4 === 0).map((f) => (
+              <span key={f} className="label absolute -translate-x-1/2 !text-[9px]" style={{ left: `${fx(f)}%` }}>
+                {f}
+              </span>
+            ))}
+            <span className="label absolute right-0 bg-[#0a0a0a] pl-1 !text-[9px]">Potrivire →</span>
+          </div>
+        </div>
+      </div>
+
+      <Standings ranked={ranked} current={current.id} hover={hover} onHover={setHover} onSelect={select} onPull={setPull} onFollow={follow} />
+
+      <div className="mt-6 grid grid-cols-1 gap-[3px] md:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="border-2 border-bone p-6" aria-live="polite">
+          <p className="label m-0 !text-bone">
+            Selectat · #{rank(current.id)} din {roles.length}
+          </p>
+          <div className="mt-2 flex flex-wrap items-baseline gap-x-6 gap-y-1">
+            <p className="display m-0 text-[clamp(2.2rem,4vw,3rem)]">{current.role}</p>
+            <p className="display m-0 text-[clamp(2.2rem,4vw,3rem)] !text-muted tabular-nums">{current.fit}</p>
+          </div>
+          <p className="m-0 mt-3 text-lg">{current.why}</p>
+          <p className="label m-0 mt-3">Lipsește: {current.gap}</p>
+        </div>
+        <div className="flex flex-col justify-between gap-4 bg-[#1a1918] p-6">
+          <div>
+            <p className="label m-0">Cât te atrage?</p>
+            <div className="mt-3 flex h-16 items-end gap-[3px]" role="radiogroup" aria-label={`Cât te atrage ${current.role}`}>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  role="radio"
+                  aria-checked={current.pull === n}
+                  aria-label={`${n} din 5`}
+                  onClick={() => setPull(current.id, n)}
+                  className={`flex-1 cursor-pointer border-0 p-0 ${n <= current.pull ? "bg-bone" : "bg-[#2b2a27] hover:bg-[#34332f]"}`}
+                  style={{ height: `${20 + n * 16}%` }}
+                />
+              ))}
+            </div>
+            <p className="label m-0 mt-2 !text-[9px]">{current.pullEstimated ? `estimat ${current.pull}/5` : `${current.pull}/5`}</p>
+          </div>
+          <button type="button" aria-pressed={current.following} onClick={() => follow(current.id)} className="flex min-h-12 cursor-pointer items-center justify-between border-0 bg-bone px-4 text-[#0a0a0a]">
+            <span className="display text-2xl !text-[#0a0a0a]">{current.following ? "✓ Urmărit" : "Urmărește"}</span>
+            <span className="font-mono text-xs">F</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Standings({
+  ranked,
+  current,
+  hover,
+  onHover,
+  onSelect,
+  onPull,
+  onFollow,
+}: {
+  ranked: Role[];
+  current: number;
+  hover: number | null;
+  onHover: (id: number | null) => void;
+  onSelect: (id: number) => void;
+  onPull: (id: number, pull: number) => void;
+  onFollow: (id: number) => void;
+}) {
+  const COLS = "md:grid-cols-[5rem_minmax(0,1.3fr)_minmax(0,1fr)_9rem_8rem]";
+  return (
+    <div className="mt-6">
+      <div className={`mb-2 hidden gap-6 px-4 md:grid ${COLS}`} aria-hidden="true">
+        {["#", "Rol", "Potrivire", "Atracție", ""].map((t) => (
+          <span key={t} className="label !text-[9px]">
+            {t}
+          </span>
+        ))}
+      </div>
+      <ol className="m-0 flex list-none flex-col gap-[3px] p-0" aria-label="Clasament">
+        {ranked.map((r, i) => {
+          const top = i === 0;
+          const on = r.id === current;
+          const lit = hover === r.id;
+          return (
+            <li
+              key={r.id}
+              onMouseEnter={() => onHover(r.id)}
+              onMouseLeave={() => onHover(null)}
+              onClick={(e) => !(e.target as HTMLElement).closest("button") && onSelect(r.id)}
+              className={`grid cursor-pointer grid-cols-[3rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 px-4 transition-[filter] md:gap-6 ${COLS} ${
+                top ? "bg-bone py-6 text-[#0a0a0a]" : "bg-[#1a1918] py-4"
+              } ${on ? "outline-2 -outline-offset-2 outline-bone" : ""} ${lit && !on ? "brightness-125" : ""} ${top && on ? "!outline-[#0a0a0a]" : ""}`}
+            >
+              <span
+                className={`display tabular-nums ${top ? "text-5xl !text-[#0a0a0a] md:text-7xl" : "text-4xl !text-transparent md:text-6xl"}`}
+                style={top ? undefined : { WebkitTextStroke: "1px var(--color-bone)" }}
+              >
+                {String(i + 1).padStart(2, "0")}
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <button
+                    type="button"
+                    onClick={() => onSelect(r.id)}
+                    className={`display min-w-0 cursor-pointer truncate border-0 bg-transparent p-0 text-left ${top ? "text-3xl !text-[#0a0a0a] md:text-5xl" : "text-2xl md:text-3xl"}`}
+                  >
+                    {r.role}
+                  </button>
+                  {r.unexpected && <span className={`label shrink-0 px-2 py-1 !text-[9px] ${top ? "border border-[#0a0a0a] !text-[#0a0a0a]" : "bg-bone !text-[#0a0a0a]"}`}>Wild card</span>}
+                  {r.explore && <span className={`label shrink-0 border px-2 py-1 !text-[9px] ${top ? "border-[#0a0a0a] !text-[#0a0a0a]" : "border-line"}`}>De explorat</span>}
+                </div>
+                <p className={`m-0 mt-1 truncate text-xs ${top ? "text-[#0a0a0a]/70" : "text-muted"}`}>
+                  {r.area} · {LEVEL[r.level] ?? r.level} — {r.why}
+                </p>
+              </div>
+              <div className="col-span-2 flex items-center gap-4 md:col-span-1">
+                <div className="flex flex-1 gap-[2px] md:gap-[3px]" aria-hidden="true">
+                  {Array.from({ length: 20 }, (_, k) => (
+                    <span
+                      key={k}
+                      className={`fit-seg h-5 flex-1 md:h-6 ${k < Math.round(r.fit / 5) ? (top ? "bg-[#0a0a0a]" : "bg-bone") : top ? "bg-[#0a0a0a]/15" : "bg-[#2b2a27]"}`}
+                      style={{ animationDelay: `${k * 25}ms` }}
+                    />
+                  ))}
+                </div>
+                <span className={`display tabular-nums ${top ? "text-5xl !text-[#0a0a0a] md:text-6xl" : "text-4xl"}`} aria-label={`Potrivire ${r.fit}`}>
+                  {r.fit}
+                </span>
+              </div>
+              <div className="col-span-2 flex items-center justify-between gap-4 md:contents">
+              <div className="w-40 md:w-auto">
+                <div className="flex gap-[3px]" role="radiogroup" aria-label={`Atracție pentru ${r.role}`}>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      role="radio"
+                      aria-checked={r.pull === n}
+                      aria-label={`${n} din 5`}
+                      onClick={() => onPull(r.id, n)}
+                      className={`h-5 flex-1 cursor-pointer border-0 p-0 ${n <= r.pull ? (top ? "bg-[#0a0a0a]" : "bg-bone") : top ? "bg-[#0a0a0a]/15" : "bg-[#2b2a27] hover:bg-[#34332f]"}`}
+                    />
+                  ))}
+                </div>
+                <p className={`label m-0 mt-1 !text-[9px] ${top ? "!text-[#0a0a0a]/60" : ""}`}>{r.pullEstimated ? `est. ${r.pull}/5` : `${r.pull}/5`}</p>
+              </div>
+              <button
+                type="button"
+                aria-pressed={r.following}
+                onClick={() => onFollow(r.id)}
+                className={`chip justify-self-end text-center ${top ? "!border-[#0a0a0a] !text-[#0a0a0a]" : ""} ${r.following ? (top ? "!bg-[#0a0a0a] !text-bone" : "!bg-bone !text-[#0a0a0a]") : ""}`}
+              >
+                {r.following ? "✓ Urmărit" : "Urmărește"}
+              </button>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}

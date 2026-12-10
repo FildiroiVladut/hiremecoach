@@ -1,0 +1,357 @@
+import { recognitionsOf, type Recognition } from "@/lib/analysis/recognitions";
+import { NO_PROOF } from "@/lib/analysis/build";
+import { LEADERSHIP_TITLE } from "@/lib/analysis/synonyms";
+import { laneFor, laneName } from "@/lib/cv/lanes";
+import { fold } from "@/lib/cv/rules/text";
+import { CEFR_LEVELS } from "@/lib/quiz/about";
+import type { Experience, QuizAnswers } from "@/lib/quiz/schema";
+import { coveredYears } from "@/lib/scoring/evidence";
+import { findSkill, type FitParts } from "@/lib/scoring/fit";
+
+/**
+ * The results page as data: every sentence on it comes from a rule here, so
+ * the page reads the same with or without AI and can be tested.
+ */
+
+export interface ResultsInput {
+  profile: {
+    version: number;
+    createdAt: Date;
+    analyzedBy: string;
+    quizAnswers: Pick<QuizAnswers, "domains" | "about" | "experiences" | "skills" | "goals" | "strength"> & { cv: { text: string } };
+  };
+  skills: { name: string; level: number; selfRating: number | null; calibration: string | null; evidenceNote: string; experienceKeys: string[] }[];
+  directions: {
+    id: number;
+    role: string;
+    domain: string;
+    seniority: string;
+    fit: number;
+    interest: number | null;
+    estimatedInterest: number;
+    unexpected: boolean;
+    why: string;
+    missing: string;
+    confirmed: boolean;
+    explore: boolean;
+    fitParts: FitParts;
+    requiredSkills: { name: string; mandatory: boolean; minLevel: number }[];
+  }[];
+}
+
+export type FixKind = "Subevaluează" | "Supraevaluează" | "Etichetat greșit" | "Titlu" | "Fără cifre";
+
+export interface Results {
+  version: number;
+  analysedAt: Date;
+  method: "rules" | "ai";
+  archetype: string;
+  seniority: string;
+  years: number;
+  city: string;
+  lanes: { domain: string; label: string; roles: number }[];
+  strength: number | null;
+  honestPicture: { lead: string; muted: string; tail: string };
+  recognitions: Recognition[];
+  roles: {
+    id: number;
+    role: string;
+    area: string;
+    level: string;
+    fit: number;
+    pull: number;
+    pullEstimated: boolean;
+    unexpected: boolean;
+    why: string;
+    gap: string;
+    following: boolean;
+    /** Under 50% of what it asks: only intern and junior posts are searched for it. */
+    explore: boolean;
+    /** Everything but the pull, so the fit can follow a new pull the way the server computes it. */
+    fitParts: FitParts;
+  }[];
+  skills: { name: string; level: number; selfRating: number | null; evidence: string; tag: "Subevaluat" | "Supraevaluat" | null }[];
+  strengths: { title: string; detail: string }[];
+  gaps: { title: string; detail: string }[];
+  /** `target`: the experience to open in the Spec sheet; null opens the master profile. */
+  cvFixes: { kind: FixKind; text: string; target: string | null }[];
+}
+
+// ---------- domains ----------
+
+/** One word per domain for the archetype, and how the headline says it. */
+const NOUNS: Record<string, { noun: string; plural: string; place: string }> = {
+  hospitality: { noun: "Chef", plural: "bucătari", place: "bucătării" },
+  software: { noun: "Constructor", plural: "programatori", place: "software" },
+  sales: { noun: "Negociator", plural: "oameni de vânzări", place: "vânzări" },
+  data: { noun: "Analist", plural: "analiști", place: "date" },
+  design: { noun: "Creator", plural: "designeri", place: "design" },
+  operations: { noun: "Operator", plural: "oameni de operațiuni", place: "operațiuni" },
+  people: { noun: "Coach", plural: "oameni de HR", place: "oameni" },
+  education: { noun: "Profesor", plural: "profesori", place: "educație" },
+  support: { noun: "Ghid", plural: "oameni de suport", place: "suport" },
+  marketing: { noun: "Povestitor", plural: "marketeri", place: "marketing" },
+};
+const nounOf = (lane: string) => NOUNS[lane] ?? { noun: laneName(lane), plural: "oameni din domeniu", place: laneName(lane).toLowerCase() };
+
+const MANAGEMENT = /management|project|proiect|operations|operațiuni|coordon|planning|planificare/i;
+
+const PAID = new Set(["job", "freelance", "stagiu"]);
+const paid = (e: Experience) => PAID.has(e.kind);
+const orgOf = (e: Experience) => e.organization.split(/\s*,\s*/)[0];
+const titleOf = (e: Experience) => e.role.split(/\s*,\s*/)[0];
+
+/** Paid experiences per lane, largest first. */
+export function lanesOf(exps: Experience[]): Results["lanes"] {
+  const counts = new Map<string, number>();
+  for (const e of exps.filter(paid)) {
+    const lane = laneFor(e);
+    counts.set(lane, (counts.get(lane) ?? 0) + 1);
+  }
+  return [...counts]
+    .sort((a, b) => b[1] - a[1])
+    .map(([domain, roles]) => ({ domain, label: laneName(domain), roles }));
+}
+
+/**
+ * "Chef-operator": the main domain's noun, then a second one when it is earned:
+ * a management or project skill at 6+ gives "operator"; otherwise the second
+ * lane, if it has 2+ roles or 2+ skills at 5+.
+ */
+export function archetypeOf(lanes: Results["lanes"], skills: ResultsInput["skills"], exps: Experience[]): string {
+  if (!lanes.length) return "Profil în lucru";
+  const main = nounOf(lanes[0].domain).noun;
+  let second: string | null = null;
+  if (skills.some((s) => s.level >= 6 && MANAGEMENT.test(s.name)) && lanes[0].domain !== "operations") second = "operator";
+  else if (lanes[1]) {
+    const lane = lanes[1].domain;
+    const inLane = new Set(exps.filter((e) => paid(e) && laneFor(e) === lane).map((e) => e.id));
+    const strong = skills.filter((s) => s.level >= 5 && s.experienceKeys.some((k) => inLane.has(k))).length;
+    if (lanes[1].roles >= 2 || strong >= 2) second = nounOf(lane).noun.toLowerCase();
+  }
+  return second ? `${main}-${second}` : main;
+}
+
+/**
+ * The first title that leads people in the main lane, and when that lane
+ * started: a chef's "IT Project Manager" year says nothing about the kitchen.
+ */
+function firstSenior(exps: Experience[]) {
+  const main = lanesOf(exps)[0]?.domain;
+  const work = exps.filter((e) => paid(e) && laneFor(e) === main).sort((a, b) => a.startYear - b.startYear);
+  const start = work[0]?.startYear ?? null;
+  const senior = work.find((e) => LEADERSHIP_TITLE.test(e.role)) ?? null;
+  return { start, senior, first: work[0] ?? null };
+}
+
+function seniorityOf(exps: Experience[], years: number): string {
+  if (firstSenior(exps).senior || years >= 6) return "Senior";
+  return years >= 2 ? "Mid" : "Junior";
+}
+
+/** "a, b și c" */
+const listOf = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} și ${xs[xs.length - 1]}`);
+const after = (k: number) => (k <= 0 ? "din primul an" : `după ${k === 1 ? "un an" : `${k} ani`}`);
+const YEAR_WORDS = ["zero", "un", "doi", "trei", "patru", "cinci", "șase", "șapte", "opt", "nouă", "zece"];
+const yearsWord = (n: number) => (n === 1 ? "Un an" : `${n <= 10 ? YEAR_WORDS[n][0].toUpperCase() + YEAR_WORDS[n].slice(1) : n}${n >= 20 ? " de" : ""} ani`);
+
+export function honestPicture(exps: Experience[], lanes: Results["lanes"], years: number, topSkill: string | null): Results["honestPicture"] {
+  if (!lanes.length) return { lead: "Încă nu avem destule experiențe.", muted: "", tail: "Adaugă-le în quiz și revino." };
+  const main = nounOf(lanes[0].domain);
+  // Whole years only: 10.6 is "ten years", not eleven.
+  const n = Math.max(1, Math.floor(years));
+  const lead = `${yearsWord(n)} în ${main.place}.`;
+  const { start, senior } = firstSenior(exps);
+  const muted = senior && start !== null ? `${titleOf(senior)} ${after(senior.startYear - start)}.` : "";
+  const others = lanes.slice(1).flatMap((l) => l.label.split(" · ")).map((w) => (/^[A-Z]{2,}$/.test(w) ? w : w.toLowerCase()));
+  const tail = others.length
+    ? `Și o a doua viață, discretă, în ${listOf(others)}, pe care puțini ${main.plural} o au.`
+    : topSkill
+      ? `Cea mai solidă dovadă: ${topSkill}.`
+      : "";
+  return { lead, muted, tail };
+}
+
+// ---------- strengths, gaps, fixes ----------
+
+const FROM_ZERO = /\b(?:founded|opened|launched|from (?:zero|scratch)|built (?:it )?from|am deschis|am [iî]nfiin[tț]at|de la zero|am lansat|am pornit)\b/i;
+
+export function strengthsOf(exps: Experience[], lanes: Results["lanes"]): Results["strengths"] {
+  const out: Results["strengths"] = [];
+  const { start, senior, first } = firstSenior(exps);
+  if (senior && start !== null && first) {
+    const k = senior.startYear - start;
+    out.push({
+      title: `${titleOf(senior)} ${after(k)}`,
+      detail: `De la ${titleOf(first)} în ${start} la ${titleOf(senior)}${orgOf(senior) ? ` la ${orgOf(senior)}` : ""} în ${senior.startYear}.`,
+    });
+  }
+  const zero = exps.find((e) => FROM_ZERO.test(`${e.description} ${e.result}`));
+  if (zero) {
+    const sentence = `${zero.description} ${zero.result}`.split(/(?<=[.!?;])\s+/).find((t) => FROM_ZERO.test(t)) ?? "";
+    out.push({ title: "Construit de la zero", detail: `${orgOf(zero) || titleOf(zero)}: ${sentence.trim().replace(/\.$/, "")}.` });
+  }
+  if (lanes.length >= 2) {
+    const [a, ...rest] = lanes;
+    const roles = exps.filter((e) => paid(e) && rest.some((l) => l.domain === laneFor(e)));
+    out.push({
+      title: [a, ...rest].map((l) => l.label.split(" · ")[0]).join(" + "),
+      detail: `${roles.slice(0, 2).map((e) => `${titleOf(e)}${orgOf(e) ? ` la ${orgOf(e)}` : ""}`).join(" și ")}. O combinație rară pentru un ${nounOf(a.domain).noun.toLowerCase()}.`,
+    });
+  }
+  return out.slice(0, 3);
+}
+
+/** The main language of a country, for "a top role's region needs it". */
+const COUNTRY_LANGUAGE: Record<string, [code: string, name: string]> = {
+  IT: ["it", "Italiană"], FR: ["fr", "Franceză"], ES: ["es", "Spaniolă"], DE: ["de", "Germană"], AT: ["de", "Germană"], CH: ["de", "Germană"],
+  PT: ["pt", "Portugheză"], NL: ["nl", "Olandeză"], GB: ["en", "Engleză"], IE: ["en", "Engleză"], US: ["en", "Engleză"], HU: ["hu", "Maghiară"],
+};
+const below = (lvl: string | undefined, min: string) => !lvl || (lvl !== "nativ" && CEFR_LEVELS.indexOf(lvl as never) < CEFR_LEVELS.indexOf(min as never));
+
+export function gapsOf(input: ResultsInput): Results["gaps"] {
+  const { quizAnswers: q } = input.profile;
+  const out: Results["gaps"] = [];
+  const bare = q.experiences.filter((e) => paid(e) && !/\d/.test(e.result));
+  if (bare.length) {
+    const lane = lanesOf(q.experiences)[0]?.domain;
+    out.push({
+      title: lane === "hospitality" ? "Fără cifre la bucătăriile tale" : `Fără cifre la ${bare.length} experiențe`,
+      detail:
+        lane === "hospitality"
+          ? "Porții pe seară, food cost %, mărimea echipei. Adaugă 3 și CV-ul devine de două ori mai concret."
+          : "Clienți, volume, procente, mărimea echipei. Trei cifre fac CV-ul de două ori mai concret.",
+    });
+  }
+  // The key skill most of the top five roles ask for and the profile doesn't prove.
+  const have = input.skills.map((s) => ({ name: s.name, level: s.level, enjoyment: null }));
+  const missing = new Map<string, number>();
+  for (const d of input.directions.slice(0, 5)) {
+    for (const r of d.requiredSkills) {
+      const s = findSkill(r.name, have);
+      if (!s || s.level < r.minLevel) missing.set(r.name, (missing.get(r.name) ?? 0) + (r.mandatory ? 2 : 1));
+    }
+  }
+  const [key] = [...missing].sort((a, b) => b[1] - a[1]);
+  if (key) {
+    const asks = input.directions.slice(0, 5).filter((d) => d.requiredSkills.some((r) => r.name === key[0])).length;
+    out.push({ title: `${key[0]}: dovadă subțire`, detail: `${asks === 1 ? "Îl cere unul" : `Îl cer ${asks}`} din primele 5 roluri. Spune-l acolo unde l-ai făcut, cu un exemplu.` });
+  }
+  for (const place of q.about.locations) {
+    const need = COUNTRY_LANGUAGE[place.countryCode];
+    if (!need || place.countryCode === "RO") continue;
+    const level = q.about.languages.find((l) => l.code === need[0])?.level;
+    if (below(level, "B1")) {
+      out.push({ title: `${need[1]} ${level ?? "lipsă"}`, detail: `B1 deschide joburile din ${place.name}, unde vrei să lucrezi.` });
+      break;
+    }
+  }
+  return out.slice(0, 3);
+}
+
+const SKILLS_HEADING = /^(?:skills?|competen[tț]e|abilit[aă][tț]i|key skills|core skills|aptitudini)\b/i;
+const HEADING = /^[A-ZĂÂÎȘȚ][A-ZĂÂÎȘȚ &/]{3,}$/;
+
+/** Recognitions written in the CV's skills section. */
+function awardsInSkills(cv: string): string[] {
+  const out: string[] = [];
+  let inSkills = false;
+  for (const line of cv.split(/\n/).map((l) => l.trim())) {
+    if (SKILLS_HEADING.test(line)) inSkills = true;
+    else if (HEADING.test(line)) inSkills = false;
+    else if (inSkills)
+      for (const m of fold(line).matchAll(/michelin|gambero rosso|\bjre\b|gault|50 best|forbes|relais/g)) out.push(m[0]);
+  }
+  return [...new Set(out)];
+}
+
+const SHOW: Record<string, string> = { michelin: "MICHELIN", "gambero rosso": "Gambero Rosso", jre: "JRE", gault: "Gault&Millau", "50 best": "50 Best", forbes: "Forbes", relais: "Relais & Châteaux" };
+const span = (e: Experience) => (e.endYear && e.endYear !== e.startYear ? `${e.startYear}–${e.endYear}` : e.endYear === null ? `${e.startYear}–prezent` : `${e.startYear}`);
+
+export function cvFixesOf(input: ResultsInput, now = new Date()): Results["cvFixes"] {
+  const { quizAnswers: q } = input.profile;
+  const out: Results["cvFixes"] = [];
+  for (const e of q.experiences.filter((x) => x.inCv === false && x.kind !== "curs")) {
+    out.push({ kind: "Subevaluează", text: `${titleOf(e)}${orgOf(e) ? ` la ${orgOf(e)}` : ""} (${span(e)}) lipsește din CV.`, target: e.id });
+  }
+  const awards = awardsInSkills(q.cv.text);
+  if (awards.length) {
+    out.push({ kind: "Etichetat greșit", text: `${awards.map((a) => SHOW[a] ?? a).join(", ")} ${awards.length > 1 ? "erau trecute" : "era trecut"} la skilluri. Acum sunt recunoașteri.`, target: null });
+  }
+  // A year with three roles or more: the headline has to choose.
+  const year = now.getFullYear();
+  for (let y = year; y >= year - 15; y--) {
+    const roles = q.experiences.filter((e) => paid(e) && e.startYear <= y && (e.endYear ?? year) >= y);
+    if (roles.length >= 3) {
+      const lead = [...roles].sort((a, b) => Number(b.endYear === null) - Number(a.endYear === null) || b.startYear - a.startYear)[0];
+      out.push({ kind: "Titlu", text: `${y} are ${roles.length} roluri. Pune în față ${titleOf(lead)} și ține restul pe un rând.`, target: lead.id });
+      break;
+    }
+  }
+  for (const s of input.skills.filter((x) => x.evidenceNote === NO_PROOF).slice(0, 2)) {
+    out.push({ kind: "Supraevaluează", text: `${s.name} e trecut la skilluri, dar nicio experiență nu-l arată.`, target: null });
+  }
+  return out;
+}
+
+// ---------- strength fallback ----------
+
+/** For profiles sent before the strength travelled with the answers: the same four terms, from what was stored. */
+function strengthFrom(q: ResultsInput["profile"]["quizAnswers"]): number {
+  const exps = q.experiences;
+  if (!exps.length) return 0;
+  const done = (e: Experience) => [e.role, e.organization, e.startYear, e.description, e.enjoyment !== null].filter(Boolean).length + 1;
+  const completeness = exps.reduce((a, e) => a + done(e) / 6, 0) / exps.length;
+  const metrics = exps.filter((e) => /\d/.test(e.result)).length / exps.length;
+  const sources = q.cv.text.trim() ? 1 / 3 : 0;
+  return Math.round(100 * (0.55 * completeness + 0.15 * metrics + 0.15 * sources + 0.15));
+}
+
+// ---------- all of it ----------
+
+export function buildResults(input: ResultsInput, now = new Date()): Results {
+  const { profile } = input;
+  const q = profile.quizAnswers;
+  const exps = q.experiences;
+  const lanes = lanesOf(exps);
+  const years = Math.round(coveredYears(exps.filter(paid), now.getFullYear()) * 10) / 10;
+  const skills = [...input.skills].sort((a, b) => b.level - a.level);
+  return {
+    version: profile.version,
+    analysedAt: profile.createdAt,
+    method: profile.analyzedBy === "claude" ? "ai" : "rules",
+    archetype: archetypeOf(lanes, skills, exps),
+    seniority: seniorityOf(exps, years),
+    years,
+    city: q.about.locations.find((p) => p.type !== "remote" && p.type !== "eu")?.name ?? q.about.legacyLocation ?? "",
+    lanes,
+    strength: q.strength ?? strengthFrom(q),
+    honestPicture: honestPicture(exps, lanes, years, skills[0]?.name ?? null),
+    recognitions: recognitionsOf(exps),
+    roles: input.directions.map((d) => ({
+      id: d.id,
+      role: d.role,
+      area: d.domain,
+      level: d.seniority,
+      fit: d.fit,
+      pull: d.interest ?? d.estimatedInterest,
+      pullEstimated: d.interest === null,
+      unexpected: d.unexpected,
+      why: d.why,
+      gap: d.missing,
+      following: d.confirmed,
+      explore: d.explore,
+      fitParts: d.fitParts,
+    })),
+    skills: skills.map((s) => ({
+      name: s.name,
+      level: s.level,
+      selfRating: s.selfRating,
+      evidence: s.evidenceNote,
+      tag: s.calibration === "subevaluat" ? "Subevaluat" : s.calibration === "supraevaluat" ? "Supraevaluat" : null,
+    })),
+    strengths: strengthsOf(exps, lanes),
+    gaps: gapsOf(input),
+    cvFixes: cvFixesOf(input, now),
+  };
+}

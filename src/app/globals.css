@@ -442,3 +442,20 @@
   .lock-drop, .tl-lane-in, .deck-out, .deck-in { animation: none; }
   .lock-drop { outline: 2px solid var(--color-bone); outline-offset: 4px; }
 }
+
+/* Results page, first load after an analysis only ([data-intro] is set by the page). */
+[data-intro] .player-in { animation: player-in 0.4s cubic-bezier(0.2, 0.7, 0, 1) both; }
+@keyframes player-in { from { transform: translateX(-24px); opacity: 0; } }
+[data-intro] .map-marker { animation: marker-pop 0.35s cubic-bezier(0.2, 0.7, 0, 1.4) both; }
+@keyframes marker-pop { from { scale: 0.6; opacity: 0; } }
+[data-intro] .fit-seg { animation: seg-in 0.12s ease-out both; }
+@keyframes seg-in { from { opacity: 0; } }
+[data-intro] .wall-fill { animation: wall-fill 0.6s cubic-bezier(0.2, 0.7, 0, 1) both; transform-origin: bottom; }
+@keyframes wall-fill { from { scale: 1 0; } }
+/* A marker that enters the sweet spot flashes bone once. */
+.sweet-flash { animation: sweet-flash 0.6s ease-out; }
+@keyframes sweet-flash { 0% { box-shadow: 0 0 0 0 var(--color-bone); } 40% { box-shadow: 0 0 0 10px rgb(235 232 225 / 0.5); } 100% { box-shadow: 0 0 0 16px transparent; } }
+@media (prefers-reduced-motion: reduce) {
+  [data-intro] .player-in, [data-intro] .map-marker, [data-intro] .fit-seg, [data-intro] .wall-fill, .sweet-flash { animation: none; }
+  .map-marker { transition: none; }
+}

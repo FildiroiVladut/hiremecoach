@@ -35,11 +35,22 @@ export { loadDraft } from "./load";
 
 export function QuizForm({ initial }: { initial: Draft | null }) {
   const [draft, setDraft] = useState<Draft>(() => initial ?? emptyDraft());
-  const [step, setStep] = useState(0);
-  const [openExp, setOpenExp] = useState(() => (initial ?? emptyDraft()).experiences[0]?.id ?? "");
-  const [openDone, setOpenDone] = useState<string | null>(null);
+  // Links from the results page: ?edit=<block> opens its Spec sheet, ?pas=profil the master profile.
+  const [link] = useState(() => {
+    const q = new URLSearchParams(window.location.search);
+    const e = (initial?.experiences ?? []).find((x) => x.id === q.get("edit"));
+    return { exp: e ?? null, profil: q.get("pas") === "profil" };
+  });
+  const [step, setStep] = useState(() => STEPS.findIndex((x) => x.key === (link.exp ? "experiente" : link.profil ? "profil" : STEPS[0].key)));
+  const [openExp, setOpenExp] = useState(() => link.exp?.id ?? (initial ?? emptyDraft()).experiences[0]?.id ?? "");
+  const [openDone, setOpenDone] = useState<string | null>(() => (link.exp && link.exp.state !== "new" && link.exp.state !== "check" && link.exp.startYear && link.exp.role.trim() ? link.exp.id : null));
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  // A block opened from a link: bring its Spec sheet into view once.
+  useEffect(() => {
+    if (link.exp) requestAnimationFrame(() => document.getElementById(`bloc-${link.exp!.id}`)?.scrollIntoView({ block: "start" }));
+  }, [link]);
 
   // Autosave every change.
   useEffect(() => {
@@ -289,7 +300,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
               total > 0 && <p className="display m-0 text-[clamp(2rem,4vw,3rem)]">Totul e confirmat.</p>
             )}
             {done.length > 0 && (
-              <details className="group" open={queue.length === 0}>
+              <details className="group" open={queue.length === 0 || !!openDone}>
                 <summary className="caption cursor-pointer list-none py-2 hover:text-bone">
                   ✓ {done.length} confirmate · deschide ca să editezi
                 </summary>

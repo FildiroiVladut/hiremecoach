@@ -3,6 +3,7 @@ import type { Field } from "@/lib/cv/rules";
 import type { Source } from "@/lib/cv/entry";
 import { NO_SALARY, type About } from "@/lib/quiz/about";
 import { DOMAINS, type DomainId } from "@/lib/quiz/domains";
+import { profileStrength } from "./strength";
 
 /**
  * The form's working copy. Numbers stay strings while typing (an empty year
@@ -302,13 +303,21 @@ export function toAnswers(d: Draft): QuizAnswers {
       recognitions: e.recognitions ?? [],
       result: e.result.trim(),
       enjoyment: e.enjoyment,
+      ...(d.sources?.length ? { inCv: inCvFile(d, e) } : {}),
     })),
+    strength: profileStrength(d).percent,
     skills: d.skills
       .filter((s) => s.name.trim())
       .map((s) => ({ name: s.name.trim(), years: Number(s.years) || 0, selfRating: s.selfRating })),
     goals: d.goals,
     cv: { text: d.cv.text, pdfBase64: d.cv.pdfBase64, pdfName: d.cv.pdfName },
   };
+}
+
+/** Some CV or LinkedIn file read this block (the person's own sentences don't count). */
+function inCvFile(d: Draft, e: DraftExperience): boolean {
+  const files = new Set((d.sources ?? []).filter((s) => s.kind === "cv" || s.kind === "linkedin").map((s) => s.id));
+  return !!e.fromCv || (e.mergedFrom ?? []).some((id) => files.has(id.split(":")[0]));
 }
 
 export const isBlank = (e: DraftExperience) => !e.role.trim() && !e.description.trim() && !e.organization.trim();

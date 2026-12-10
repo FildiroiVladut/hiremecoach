@@ -1,0 +1,71 @@
+import Link from "next/link";
+import type { Results } from "@/lib/results";
+
+/** "+ Play to" and "− Close", then the CV fix list. */
+
+function H({ n, title }: { n: string; title: string }) {
+  return (
+    <div className="mb-5">
+      <p className="label m-0 mb-2">{n}</p>
+      <h2 className="m-0 text-[clamp(2.4rem,4vw,3.8rem)]">{title}</h2>
+    </div>
+  );
+}
+
+function Items({ items, filled }: { items: { title: string; detail: string }[]; filled: boolean }) {
+  return (
+    <ol className="m-0 flex list-none flex-col gap-4 p-0">
+      {items.map((it, i) => (
+        <li key={it.title} className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-3">
+          <span className={`display self-start py-1 text-center text-2xl ${filled ? "bg-bone !text-[#0a0a0a]" : "border border-bone"}`}>{i + 1}</span>
+          <div className="min-w-0">
+            <p className="display m-0 text-2xl leading-none">{it.title}</p>
+            <p className="m-0 mt-1 text-sm text-muted">{it.detail}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function PlayAndClose({ r }: { r: Results }) {
+  if (!r.strengths.length && !r.gaps.length) return null;
+  return (
+    <section aria-label="Atuuri și lipsuri" className="grid grid-cols-1 gap-[3px] md:grid-cols-2">
+      <div className="bg-[#1a1918] p-6">
+        <H n="03" title="+ Joacă pe." />
+        {r.strengths.length ? <Items items={r.strengths} filled /> : <p className="m-0 text-sm text-muted">Adaugă experiențe ca să apară.</p>}
+      </div>
+      <div className="border-2 border-dashed border-line p-6">
+        <H n="04" title="− Închide." />
+        {r.gaps.length ? <Items items={r.gaps} filled={false} /> : <p className="m-0 text-sm text-muted">Nimic esențial pentru rolurile de mai sus.</p>}
+      </div>
+    </section>
+  );
+}
+
+export function FixList({ fixes, hasCv }: { fixes: Results["cvFixes"]; hasCv: boolean }) {
+  return (
+    <section id="corecturi" aria-label="CV vs realitate" className="scroll-mt-24">
+      <H n="05 — CV vs realitate" title="De corectat." />
+      {fixes.length ? (
+        <ol className="m-0 flex list-none flex-col gap-[3px] p-0">
+          {fixes.map((f, i) => (
+            <li key={f.text} className="grid grid-cols-[3rem_minmax(0,1fr)] items-center gap-x-6 gap-y-2 bg-[#1a1918] px-5 py-4 md:grid-cols-[4rem_10rem_minmax(0,1fr)_auto]">
+              <span className="display row-span-2 text-4xl !text-transparent md:row-span-1" style={{ WebkitTextStroke: "1px var(--color-bone)" }}>
+                {String(i + 1).padStart(2, "0")}
+              </span>
+              <span className="label !text-bone">{f.kind}</span>
+              <span className="text-lg leading-snug md:col-auto">{f.text}</span>
+              <Link href={f.target ? `/quiz?edit=${encodeURIComponent(f.target)}` : "/quiz?pas=profil"} className="chip col-start-2 justify-self-start no-underline md:col-start-auto md:justify-self-end">
+                Corectează în CV →
+              </Link>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="m-0 text-body">{hasCv ? "CV-ul spune aceeași poveste ca profilul. Nimic de corectat." : "Nu ai încărcat un CV. Adaugă-l în quiz ca să vezi comparația."}</p>
+      )}
+    </section>
+  );
+}
