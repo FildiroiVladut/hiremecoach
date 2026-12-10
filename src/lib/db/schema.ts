@@ -55,7 +55,8 @@ export const experiences = pgTable("experiences", {
   endYear: integer("end_year"),
   description: text("description").notNull(),
   result: text("result").notNull(),
-  enjoyment: integer("enjoyment").notNull(),
+  /** 1–5, or null when the person didn't say. */
+  enjoyment: integer("enjoyment"),
 });
 
 export const profileSkills = pgTable("profile_skills", {

@@ -19,7 +19,12 @@ export interface DraftExperience {
   ongoing: boolean;
   description: string;
   result: string;
-  enjoyment: number;
+  /** 1–5; null until the person says. Never preselected. */
+  enjoyment: number | null;
+  /** "No name": freelance or an own project, so the company is done without one. */
+  noOrg?: boolean;
+  /** What was done, as short picked phrases ("CRM data entry & cleanup"). */
+  activities?: string[];
   /** Filled in from the CV and not yet checked by the person. */
   fromCv?: boolean;
   /** How sure the CV reading was, per field; a field leaves this once the person edits it. */
@@ -132,7 +137,7 @@ export const emptyExperience = (id: string): DraftExperience => ({
   ongoing: false,
   description: "",
   result: "",
-  enjoyment: 3,
+  enjoyment: null,
 });
 
 export const emptyDraft = (): Draft => ({
@@ -302,7 +307,7 @@ export function toAnswers(d: Draft): QuizAnswers {
   };
 }
 
-const isBlank = (e: DraftExperience) => !e.role.trim() && !e.description.trim() && !e.organization.trim();
+export const isBlank = (e: DraftExperience) => !e.role.trim() && !e.description.trim() && !e.organization.trim();
 
 /** True when the draft already has filled-in experiences, so importing should ask before replacing them. */
 export const hasExperiences = (d: Draft) => d.experiences.some((e) => !isBlank(e));

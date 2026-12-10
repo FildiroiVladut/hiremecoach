@@ -219,7 +219,7 @@ export function ExperienceRow({ exp, onOpen }: { exp: DraftExperience; onOpen: (
         </p>
         <p className="m-0 mt-1 flex flex-wrap items-center gap-2 text-[13px] text-muted">
           {exp.startYear || "?"}
-          {exp.ongoing ? " – prezent" : exp.endYear && exp.endYear !== exp.startYear ? ` – ${exp.endYear}` : ""} · plăcere {exp.enjoyment}/5
+          {exp.ongoing ? " – prezent" : exp.endYear && exp.endYear !== exp.startYear ? ` – ${exp.endYear}` : ""} · {exp.enjoyment ? `plăcere ${exp.enjoyment}/5` : "plăcere nespusă"}
           {exp.fromCv && <span className="chip bg-accent-soft text-ink">{open ? `din CV · ${open} de verificat` : "din CV"}</span>}
         </p>
       </div>

@@ -72,11 +72,11 @@ export async function addCustomSource(userId: string, name: string, url: string)
 function inputsFrom(data: LatestProfile, exps: (typeof experiences.$inferSelect)[]) {
   const quiz = data.profile.quizAnswers;
   const skills: CvSkill[] = data.skills.map((s) => {
-    const linked = exps.filter((e) => s.experienceKeys.includes(e.key));
+    const linked = exps.filter((e) => s.experienceKeys.includes(e.key) && e.enjoyment !== null);
     return {
       name: s.name,
       level: s.level,
-      enjoyment: linked.length ? linked.reduce((a, e) => a + e.enjoyment, 0) / linked.length : null,
+      enjoyment: linked.length ? linked.reduce((a, e) => a + (e.enjoyment ?? 0), 0) / linked.length : null,
       experienceKeys: s.experienceKeys,
     };
   });

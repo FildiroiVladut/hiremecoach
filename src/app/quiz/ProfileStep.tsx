@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { profileStrength } from "./strength";
 import type { CvImport } from "@/lib/cv/rules";
 import type { Source } from "@/lib/cv/entry";
 import { laneName, laneOrder, OTHER_LANE, STUDY_LANE } from "@/lib/cv/lanes";
@@ -160,6 +161,7 @@ export function ProfileStep({
   const emptyLanes = draft.domains.filter((d) => !used.includes(d));
   const allLanes = [...new Set([...lanes, ...draft.domains, OTHER_LANE, STUDY_LANE])];
   const stats = statsOf(exps, now);
+  const strength = profileStrength(draft, now).percent;
   const gaps = gapsOf(placed, draft.dismissedGaps, now);
   const entries = useMemo(() => entryMap(draft), [draft]);
   const files = draft.sources.filter((s) => s.kind !== "text");
@@ -331,6 +333,7 @@ export function ProfileStep({
           <StatTile value={stats.years} decimals={stats.years % 1 ? 1 : 0} label="ani" />
           <StatTile value={stats.domains} label="domenii" />
           <StatTile value={stats.merged} label="unite" />
+          <StatTile value={strength} label="% putere" />
         </div>
       </header>
 

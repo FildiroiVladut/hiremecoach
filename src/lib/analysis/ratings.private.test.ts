@@ -9,6 +9,7 @@ import { demoAnalysis } from "./demo";
 import { buildProfile, NO_PROOF } from "./build";
 import { repeatedJobs } from "@/lib/quiz/repeated";
 import { tidySkills } from "@/app/quiz/skills";
+import { cardScore, gapMonths, profileStrength } from "@/app/quiz/strength";
 import { checkSkills, FRAGMENTS } from "../../../test/skills-check";
 
 /**
@@ -126,5 +127,16 @@ describe.skipIf(!NEW || !existsSync(NEW) || !existsSync(OLD))("skill levels on b
     const t = tidySkills(withOld, 2026);
     checkSkills(t);
     console.log("SKILLS", t.skills.map((s) => `${s.name}=${s.years}`).join(" · "));
+  });
+  it("task 9: profile strength follows the formula on both CVs", async () => {
+    const { merged } = await drafts();
+    const exps = merged.experiences;
+    const expected = Math.round(
+      100 * (0.55 * (exps.reduce((a, e) => a + cardScore(e).done / 6, 0) / exps.length) + 0.15 * (exps.filter((e) => /\d/.test(e.result)).length / exps.length) + 0.15 * (Math.min(merged.sources.length, 3) / 3) + 0.15 * (1 - gapMonths(exps, NOW) / 120)),
+    );
+    const s = profileStrength(merged, NOW);
+    expect(s.percent).toBe(expected);
+    expect(exps.every((e) => e.enjoyment === null)).toBe(true);
+    console.log("STRENGTH", JSON.stringify(s));
   });
 });

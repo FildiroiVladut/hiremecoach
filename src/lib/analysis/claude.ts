@@ -56,7 +56,7 @@ function describeQuiz(q: QuizAnswers, language: ResultsLanguage): string {
   const exps = q.experiences
     .map(
       (e) =>
-        `[${e.id}] ${e.kind} · ${e.role}${e.organization ? ` @ ${e.organization}` : ""} · ${e.startYear}–${e.endYear ?? "prezent"} · plăcere ${e.enjoyment}/5\n  Ce a făcut: ${e.description || "—"}\n  Rezultat: ${e.result || "—"}${e.recognitions?.length ? `\n  Recunoașteri ale locului (dovezi pentru meserie, NU skilluri): ${e.recognitions.join(", ")}` : ""}`,
+        `[${e.id}] ${e.kind} · ${e.role}${e.organization ? ` @ ${e.organization}` : ""} · ${e.startYear}–${e.endYear ?? "prezent"} · plăcere ${e.enjoyment ? `${e.enjoyment}/5` : "nespusă"}\n  Ce a făcut: ${e.description || "—"}\n  Rezultat: ${e.result || "—"}${e.recognitions?.length ? `\n  Recunoașteri ale locului (dovezi pentru meserie, NU skilluri): ${e.recognitions.join(", ")}` : ""}`,
     )
     .join("\n");
   const skills = q.skills.length

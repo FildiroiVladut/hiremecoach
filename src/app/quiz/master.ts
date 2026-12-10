@@ -228,7 +228,7 @@ export function addSource(input: Draft, source: Source, now = new Date()): Added
       exps = exps.map((e, i) => (i === index ? { ...e, asks: [...(e.asks ?? []), ask], state: e.state === "confirmed" ? "check" : e.state } : e));
       continue;
     }
-    const block = blockFrom([entry], { ...emptyExperience(id()), enjoyment: 3 });
+    const block = blockFrom([entry], emptyExperience(id()));
     if (decision === "ask") {
       const other = exps[index];
       block.asks = [
@@ -284,7 +284,7 @@ export function resolveConflict(d: Draft, blockId: string, askId: string, choice
   const answered = [...(block.answered ?? []), askId];
   const asks = (block.asks ?? []).filter((a) => a.id !== askId);
   if (choice === "both") {
-    const alone = blockFrom([entry], { ...emptyExperience(nextId(d.experiences)()), enjoyment: 3 });
+    const alone = blockFrom([entry], emptyExperience(nextId(d.experiences)()));
     const rest = { ...block, asks, answered };
     rest.state = settle(rest);
     return { ...d, experiences: [...d.experiences.map((e) => (e.id === blockId ? rest : e)), alone].sort(byStart) };
@@ -439,7 +439,7 @@ export function undoMerge(d: Draft, blockId: string, entryId: string): Draft {
   if (!block || !entry || !block.mergedFrom?.includes(entryId)) return d;
   const rest = block.mergedFrom.filter((x) => x !== entryId).map((x) => map.get(x)).filter((x): x is SourceEntry => !!x);
   const id = nextId(d.experiences)();
-  const alone = blockFrom([entry], { ...emptyExperience(id), enjoyment: 3, answered: [`same:${blockId}`] });
+  const alone = blockFrom([entry], { ...emptyExperience(id), answered: [`same:${blockId}`] });
   return {
     ...d,
     experiences: [...d.experiences.flatMap((e) => (e.id !== blockId ? [e] : rest.length ? [blockFrom(rest, e)] : [])), alone].sort(byStart),

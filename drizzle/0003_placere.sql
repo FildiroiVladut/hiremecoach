@@ -1,0 +1,1 @@
+ALTER TABLE "experiences" ALTER COLUMN "enjoyment" DROP NOT NULL;
