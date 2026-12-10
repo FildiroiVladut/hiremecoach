@@ -99,15 +99,21 @@ export const conceptsFor = (skillName: string) => CONCEPTS.filter((k) => k.name_
 
 const STOP = new Set(["and", "with", "for", "the", "control", "skills", "skill", "basic", "advanced", "avansat", "mediu", "pentru", "sau", "cu", "de", "din", "management", "large", "general"]);
 
+/** Words for how work is done, not what it is about: they prove a skill only when its name has nothing else. */
+const PROCESS = /^(?:coordinat|coordonar|communicat|comunicar|organi[sz]at|organizar|maintenan|mentenan|setup|building|relations|rela[tț]ii|operations|opera[tț]iuni|development|dezvoltar|planning|planificar|support|suport)/;
+
 /**
  * Last resort for a name no concept covers: its distinctive words, matched as
  * word starts ("Sushi rolling" → sushi, rolling).
  */
 export function wordsPattern(skillName: string): RegExp | null {
-  const words = skillName
+  let words = skillName
     .toLowerCase()
     .split(/[^\p{L}\d+#]+/u)
     .filter((w) => w.length >= 4 && !STOP.has(w));
+  // "Sales & marketing coordination" is proven by sales or marketing: "team coordination" in a kitchen says nothing about it.
+  const distinct = words.filter((w) => !PROCESS.test(w));
+  if (distinct.length) words = distinct;
   if (!words.length) return null;
   const esc = words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   return new RegExp(`(?:^|[^\\p{L}])(?:${esc.join("|")})`, "iu");

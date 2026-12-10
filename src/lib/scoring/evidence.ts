@@ -61,6 +61,10 @@ export function coveredYears(exps: Experience[], currentYear: number): number {
   return Math.round(total * 100) / 100;
 }
 
+/** "6 months", "in 2 months", "a 20-year-established restaurant", "2019": how long or when, not how much. */
+const DURATION = /\b\d+[\s-]*(?:\+\s*)?(?:years?|yrs?|months?|weeks?|days?|ani|an|luni|lun[aă]|s[aă]pt[aă]m[aâ]ni|zile)\b(?:[\s-]*(?:old|established|long))?|\b(?:19|20)\d{2}\b/gi;
+export const withoutDurations = (s: string) => s.replace(DURATION, "");
+
 export function collectFacts(
   linked: Experience[],
   ledOrTaught: boolean,
@@ -74,7 +78,7 @@ export function collectFacts(
   return {
     paidYears: coveredYears(paid, currentYear),
     hasPractice: linked.some((e) => e.kind !== "curs"),
-    quantified: linked.some((e) => /\d/.test(e.result) || QUANTITY.test(e.description)),
+    quantified: linked.some((e) => /\d/.test(withoutDurations(e.result)) || QUANTITY.test(e.description)),
     leadershipTitle: leadsPeople && paid.some((e) => LEADERSHIP_TITLE.test(e.role)),
     recognition: recognised ?? linked.some((e) => (e.recognitions ?? []).length > 0 || RECOGNITION.test(`${e.role} ${e.organization} ${e.description} ${e.result}`)),
     lastUsedYear: linked.length

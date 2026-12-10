@@ -74,10 +74,7 @@ async function ProfileView() {
       <PlayAndClose r={r} />
       <FixList fixes={r.cvFixes} hasCv={!!profile.quizAnswers.cv.text.trim()} />
 
-      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6">
-        <p className="m-0 text-sm text-muted">
-          Pasul următor: alegerea site-urilor de joburi și alertele. Vine în etapa 2.
-        </p>
+      <div className="flex flex-wrap items-center justify-end gap-4 border-t border-line pt-6">
         <Link href="/quiz" className="btn no-underline">Refă quizul (versiune nouă)</Link>
       </div>
       </div>
