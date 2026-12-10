@@ -37,6 +37,39 @@ const LEAD_IN =
 const MARKER = /\s+(?:la firma|la compania|la|at|pentru|for)\s+|\s*@\s*/u;
 const NO_NAME =
   /^(?:o|un|a|an|the)\s+(firma|firmă|companie|company|business|startup|agentie|agency|restaurant|hotel|magazin|shop|fabrica|factory)(?:\s+(?:de|din|in|of|cu|that does|from)\s+(?:domeniul\s+)?)?\s*(.*)$/u;
+/**
+ * A company named in the sentence, not just pointed at: "la o firmă ce se numește
+ * Soare energy", "a company called Soare Energy", "compania Soare Energy".
+ * Group 1 is where the name starts; the name runs to a comma, a period, " - ",
+ * "din / from / în / in", or the end (the period is already cut out).
+ */
+const COMPANY_NOUN = "(?:firma|firmă|companie|compania|societate|societatea|company|firm|business|startup)";
+const NAMED: [RegExp, number, boolean][] = [
+  // "(la) o firmă ce se numește X"
+  [new RegExp(`(?:^|\\s)(?:(?:la|at|pentru|for)\\s+)?(?:(?:o|un|a|an|the)\\s+)?${COMPANY_NOUN}\\s+(?:ce|care|that|which)\\s+(?:se\\s+)?(?:numeste|numea|chema|cheama|is called|was called|is named|was named)\\s+(?=\\S)`, "u"), 0.85, false],
+  // "numită X", "called X"
+  [new RegExp(`(?:^|\\s)(?:(?:la|at|pentru|for)\\s+)?(?:(?:o|un|a|an|the)\\s+)?(?:${COMPANY_NOUN}\\s+)?(?:numita|denumita|called|named)\\s+(?=\\S)`, "u"), 0.85, false],
+  // "compania X", only when X starts with a capital letter in the original text
+  [new RegExp(`(?:^|\\s)(?:(?:la|at|pentru|for)\\s+)?(?:firma|compania|societatea)\\s+(?=\\S)`, "u"), 0.85, true],
+];
+const NAME_END = /\s*(?:[,;]|\.(?:\s|$)|\s[-–—]\s|\s(?:din|from|in|în)\s)/u;
+
+/** The named company of an item: where its phrase starts, the name (title-cased) and its confidence. */
+function namedCompany(rest: string): { at: number; name: string; sure: number } | null {
+  const folded = fold(rest);
+  for (const [re, sure, needsCapital] of NAMED) {
+    const m = folded.match(re);
+    if (m?.index === undefined) continue;
+    const start = m.index + m[0].length;
+    if (needsCapital && !/^\p{Lu}/u.test(rest.charAt(start))) continue;
+    const tail = rest.slice(start);
+    const end = fold(tail).search(NAME_END);
+    const name = tidy(end < 0 ? tail : tail.slice(0, end));
+    if (name) return { at: m.index, name: titleCase(name), sure };
+  }
+  return null;
+}
+
 const KIND_RULES: [RegExp, ExperienceKind][] = [
   [/\b(?:freelanc\w*|pfa|independent|colaborator)\b/u, "freelance"],
   [/\bvoluntar\w*|\bvolunteer\w*/u, "voluntariat"],
@@ -149,9 +182,16 @@ function readItem(item: string, opts: Required<Omit<Options, "from">>, id: strin
   let organization = "";
   let sector = "";
   let location = "";
+  let orgSure = 0.8;
   const folded = fold(rest);
-  const m = folded.match(MARKER);
-  if (m?.index !== undefined && m.index > 0) {
+  const named = namedCompany(rest);
+  const m = named ? null : folded.match(MARKER);
+  if (named) {
+    // "Analist - la o firmă ce se numește X": the title is what comes before.
+    role = rest.slice(0, named.at);
+    organization = named.name;
+    orgSure = named.sure;
+  } else if (m?.index !== undefined && m.index > 0) {
     role = rest.slice(0, m.index);
     const after = rest.slice(m.index + m[0].length);
     const [orgPart, ...tail] = after.split(/\s*[,;]\s*|\.\s+/);
@@ -186,7 +226,7 @@ function readItem(item: string, opts: Required<Omit<Options, "from">>, id: strin
     roleSure: !title ? 0 : isRole(role) ? 0.85 : 0.6,
     roleOptions: [],
     organization,
-    orgSure: organization ? 0.8 : 0,
+    orgSure: organization ? orgSure : 0,
     orgOptions: [],
     location,
     sector,

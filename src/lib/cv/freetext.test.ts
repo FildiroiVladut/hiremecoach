@@ -50,3 +50,29 @@ describe("free text → blocks", () => {
     expect(textLanguage("Am condus bucătăria și am făcut meniul cu echipa")).toBe("ro");
   });
 });
+
+describe("a company named in the sentence", () => {
+  it("'o firmă ce se numește X', with the title before ' - la'", () => {
+    expect(one("Analist - la o firma ce se numeste Soare energy, 2022-2024")).toMatchObject({
+      role: "Analyst",
+      organization: "Soare Energy",
+      orgSure: 0.85,
+      sector: "",
+      start: "2022-01",
+      end: "2024-12",
+    });
+    expect(one("am fost contabil la o firmă care se numea alfa consult din 2019 până în 2021", "ro")).toMatchObject({ role: "Contabil", organization: "Alfa Consult", start: "2019-01" });
+  });
+  it("'numită / called / named X'", () => {
+    expect(one("operator CRM la o companie numită Verde Solar, 2023", "ro")).toMatchObject({ organization: "Verde Solar", orgSure: 0.85 });
+    expect(one("sales analyst at a company called blue harbor - 2021")).toMatchObject({ role: "Sales Analyst", organization: "Blue Harbor" });
+  });
+  it("'compania X' only when X is written with a capital", () => {
+    expect(one("analist la compania Soare Energy, 2023", "ro")).toMatchObject({ organization: "Soare Energy", orgSure: 0.85 });
+    expect(one("ospătar la compania mea, 2023", "ro")).toMatchObject({ organization: "mea" });
+  });
+  it("'la X' still works, and the named phrase alone is never the title", () => {
+    expect(one("ospătar la Hilton, 2019", "ro")).toMatchObject({ role: "Ospătar", organization: "Hilton", orgSure: 0.8 });
+    expect(one("o firmă ce se numește Soare energy", "ro")).toMatchObject({ role: "", organization: "Soare Energy" });
+  });
+});
