@@ -9,6 +9,7 @@ import { demoAnalysis } from "./demo";
 import { buildProfile, NO_PROOF } from "./build";
 import { repeatedJobs } from "@/lib/quiz/repeated";
 import { tidySkills } from "@/app/quiz/skills";
+import { suggestActivities } from "@/lib/cv/activities";
 import { cardScore, gapMonths, profileStrength } from "@/app/quiz/strength";
 import { checkSkills, FRAGMENTS } from "../../../test/skills-check";
 
@@ -138,5 +139,15 @@ describe.skipIf(!NEW || !existsSync(NEW) || !existsSync(OLD))("skill levels on b
     expect(s.percent).toBe(expected);
     expect(exps.every((e) => e.enjoyment === null)).toBe(true);
     console.log("STRENGTH", JSON.stringify(s));
+  });
+  it("task 10: every chef block gets kitchen suggestions", async () => {
+    const { merged } = await drafts();
+    const KITCHEN = /menu|prep|mise en place|line|pasta|haccp|training|supplier|food cost|diets|event|rotas|bespoke|sourcing|dinners|service|hygiene|sauces/i;
+    const chefs = merged.experiences.filter((e) => /chef|cook/i.test(e.role));
+    expect(chefs.length).toBeGreaterThanOrEqual(8);
+    for (const e of chefs) {
+      const s = suggestActivities(e);
+      expect([e.role, s.length >= 3 && s.every((x) => KITCHEN.test(x))]).toEqual([e.role, true]);
+    }
   });
 });
