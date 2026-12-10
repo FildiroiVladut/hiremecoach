@@ -62,7 +62,7 @@ const input = (over: Partial<ResultsInput["profile"]["quizAnswers"]> = {}): Resu
     },
   },
   skills: [skill("Kitchen leadership", 9), { ...skill("Negociere", 2), evidenceNote: "Declarat, fără o experiență care să-l dovedească" }],
-  directions: [{ id: 1, role: "Head Chef", domain: "HoReCa", seniority: "senior", fit: 88, interest: null, estimatedInterest: 3, unexpected: false, why: "w", missing: "m", confirmed: false, requiredSkills: [{ name: "Food cost", mandatory: true, minLevel: 6 }] }],
+  directions: [{ id: 1, role: "Head Chef", domain: "HoReCa", seniority: "senior", fit: 88, interest: null, estimatedInterest: 3, unexpected: false, why: "w", missing: "m", confirmed: false, explore: false, fitParts: { coverage: 80, coveragePct: 80, motivation: 50, market: 66, seniority: 100 }, requiredSkills: [{ name: "Food cost", mandatory: true, minLevel: 6 }] }],
 });
 
 describe("CV fixes", () => {

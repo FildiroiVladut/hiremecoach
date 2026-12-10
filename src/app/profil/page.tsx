@@ -6,7 +6,7 @@ import { buildResults } from "@/lib/results";
 import { HonestPicture, PlayerCard } from "./PlayerCard";
 import { getUserId } from "@/lib/session";
 import { repeatedJobs } from "@/lib/quiz/repeated";
-import { DirectionCard } from "./DirectionCard";
+import { Chances } from "./Chances";
 import { RedoAnalysis } from "./RedoAnalysis";
 
 export const metadata: Metadata = { title: "Profilul tău" };
@@ -37,12 +37,9 @@ async function ProfileView() {
     );
   }
 
-  const { profile, skills, directions } = data;
+  const { profile, skills } = data;
   // Analysed before every source was merged: the same job counted two or three times.
   const repeated = repeatedJobs(profile.quizAnswers.experiences);
-  const main = directions.filter((d) => !d.explore);
-  const explore = directions.filter((d) => d.explore);
-  const followed = directions.filter((d) => d.confirmed).length;
   const r = buildResults(data);
   const before = await previousStrength(profile.userId, profile.version);
 
@@ -57,50 +54,7 @@ async function ProfileView() {
       {repeated.length > 0 && <RedoAnalysis entries={profile.quizAnswers.experiences.length} repeated={repeated} />}
       <HonestPicture r={r} />
 
-      <section className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="m-0 text-2xl">Unde ai șanse reale</h2>
-            <p className="m-0 mt-1.5 text-sm text-muted">
-              Notează cât te atrage fiecare rol și urmărește-le pe cele care contează.
-            </p>
-          </div>
-          <span className="neu-in rounded-none px-4 py-2.5 text-sm font-semibold text-accent-ink">
-            {followed === 1 ? "1 direcție urmărită" : `${followed} direcții urmărite`}
-          </span>
-        </div>
-        {main.length ? (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {main.map((d) => (
-              <DirectionCard key={d.id} direction={d} />
-            ))}
-          </div>
-        ) : (
-          <p className="m-0 text-body">Nicio direcție nu trece de limitele tale. Încearcă să le relaxezi în quiz.</p>
-        )}
-      </section>
-
-      {explore.length > 0 && (
-        <section className="neu flex flex-col gap-3 rounded-none p-[22px]">
-          <h2 className="m-0 text-xl">Roluri de explorat</h2>
-          <p className="m-0 text-sm text-muted">
-            Te atrag mult, dar acoperi încă sub 50% din ce cer. Pentru ele căutăm doar posturi de
-            intern și junior, fără aplicare automată.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            {explore.map((d) => (
-              <div key={d.id} className="neu flex flex-[1_1_300px] flex-col gap-1.5 rounded-none p-4">
-                <p className="m-0 font-semibold">{d.role}</p>
-                <p className="m-0 text-[13px] text-muted">
-                  Interes {d.interest ?? d.estimatedInterest}/5 · acoperire {d.fitParts.coverage}%
-                  {d.monthsToLearn > 0 && ` · ~${d.monthsToLearn} luni de învățare`}
-                </p>
-                <p className="m-0 text-[13px] leading-normal text-body">{d.learningPath}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      <Chances roles={r.roles} />
 
       <section className="flex flex-col gap-4">
         <h2 className="m-0 text-2xl">Skilluri, notate pe dovezi</h2>

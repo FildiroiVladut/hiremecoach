@@ -6,7 +6,7 @@ import { fold } from "@/lib/cv/rules/text";
 import { CEFR_LEVELS } from "@/lib/quiz/about";
 import type { Experience, QuizAnswers } from "@/lib/quiz/schema";
 import { coveredYears } from "@/lib/scoring/evidence";
-import { findSkill } from "@/lib/scoring/fit";
+import { findSkill, type FitParts } from "@/lib/scoring/fit";
 
 /**
  * The results page as data: every sentence on it comes from a rule here, so
@@ -33,6 +33,8 @@ export interface ResultsInput {
     why: string;
     missing: string;
     confirmed: boolean;
+    explore: boolean;
+    fitParts: FitParts;
     requiredSkills: { name: string; mandatory: boolean; minLevel: number }[];
   }[];
 }
@@ -63,6 +65,10 @@ export interface Results {
     why: string;
     gap: string;
     following: boolean;
+    /** Under 50% of what it asks: only intern and junior posts are searched for it. */
+    explore: boolean;
+    /** Everything but the pull, so the fit can follow a new pull the way the server computes it. */
+    fitParts: FitParts;
   }[];
   skills: { name: string; level: number; selfRating: number | null; evidence: string; tag: "Subevaluat" | "Supraevaluat" | null }[];
   strengths: { title: string; detail: string }[];
@@ -334,6 +340,8 @@ export function buildResults(input: ResultsInput, now = new Date()): Results {
       why: d.why,
       gap: d.missing,
       following: d.confirmed,
+      explore: d.explore,
+      fitParts: d.fitParts,
     })),
     skills: skills.map((s) => ({
       name: s.name,
