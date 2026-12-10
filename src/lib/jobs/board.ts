@@ -13,6 +13,7 @@ import { jobProfileOf } from "./profileFor";
 import { drawJobs, SOURCES, type JobScope, type Query } from "./sources/index";
 import { fetchPage, fromText } from "./sources/paste";
 import { DEFAULT_SCOPE } from "./sources/types";
+import { moveEntry } from "./pipeline";
 
 /** A job on the board: what the card shows. */
 export interface Card {
@@ -146,9 +147,10 @@ export async function decide(userId: string, jobId: number, move: { status: Pipe
       const [row] = await db.update(schema.pipeline).set({ skipReason: move.reason, updatedAt: at }).where(eq(schema.pipeline.id, had.id)).returning();
       return row;
     }
+    const next = moveEntry(had, move.status, at);
     const [row] = await db
       .update(schema.pipeline)
-      .set({ status: move.status, skipReason: move.reason ?? had.skipReason, history: [...had.history, { status: move.status, at: at.toISOString() }], updatedAt: at })
+      .set({ status: next.status, skipReason: move.reason ?? had.skipReason, history: next.history, updatedAt: at })
       .where(eq(schema.pipeline.id, had.id))
       .returning();
     return row;
@@ -206,4 +208,37 @@ export async function saveScope(userId: string, scope: JobScope) {
     .update(schema.profiles)
     .set({ quizAnswers: { ...quiz, goals: { ...quiz.goals, jobScope: { ...scope, ro: true } } } })
     .where(eq(schema.profiles.id, data.profile.id));
+}
+
+export interface PipelineCard {
+  id: number;
+  jobId: number;
+  title: string;
+  company: string;
+  location: string;
+  url: string;
+  status: PipelineStatus;
+  score: number | null;
+  history: { status: PipelineStatus; at: string }[];
+}
+
+export async function listPipeline(userId: string): Promise<PipelineCard[]> {
+  const db = await getDb();
+  const rows = await db
+    .select({ p: schema.pipeline, title: schema.jobs.title, company: schema.jobs.company, location: schema.jobs.location, url: schema.jobs.url })
+    .from(schema.pipeline)
+    .innerJoin(schema.jobs, eq(schema.jobs.id, schema.pipeline.jobId))
+    .where(eq(schema.pipeline.userId, userId))
+    .orderBy(desc(schema.pipeline.updatedAt));
+  return rows
+    .filter((r) => r.p.status !== "skipped")
+    .map((r) => ({ id: r.p.id, jobId: r.p.jobId, title: r.title, company: r.company, location: r.location, url: r.url, status: r.p.status, score: r.p.score, history: r.p.history }));
+}
+
+/** A card dragged to another column: only the person's own rows. */
+export async function moveCard(userId: string, id: number, status: PipelineStatus) {
+  const db = await getDb();
+  const [had] = await db.select().from(schema.pipeline).where(and(eq(schema.pipeline.userId, userId), eq(schema.pipeline.id, id)));
+  if (!had) return null;
+  return decide(userId, had.jobId, { status });
 }
