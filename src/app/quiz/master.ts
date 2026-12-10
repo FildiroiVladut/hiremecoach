@@ -598,7 +598,7 @@ export function addCv(
     return [];
   });
   const have = new Set(d.skills.map((s) => s.name.trim().toLowerCase()));
-  const skills = data.skills.filter((s) => !have.has(s.name.trim().toLowerCase())).map((s) => ({ name: s.name, years: s.years, selfRating: 3 }));
+  const skills = data.skills.filter((s) => !have.has(s.name.trim().toLowerCase())).map((s) => ({ name: s.name, years: s.years, selfRating: null }));
   return {
     ...added,
     draft: {

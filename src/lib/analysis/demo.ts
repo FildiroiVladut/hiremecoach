@@ -154,7 +154,7 @@ export function demoAnalysis(quiz: QuizAnswers, now = new Date().getFullYear()):
     // the broad concept only counts when nothing narrower matched.
     let concepts = conceptsFor(d.name);
     if (concepts.length > 1) concepts = concepts.filter((k) => !k.broad);
-    addSkill(def?.name ?? d.name, { def, concepts, declaredLevel: d.selfRating * 2 });
+    addSkill(def?.name ?? d.name, { def, concepts, declaredLevel: d.selfRating ? d.selfRating * 2 : 6 });
   }
   // Then skills the experiences show but the person did not list, unless a
   // declared skill already stands for the same thing.

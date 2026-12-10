@@ -8,6 +8,8 @@ import { addCv, adoptSaved } from "@/app/quiz/master";
 import { demoAnalysis } from "./demo";
 import { buildProfile, NO_PROOF } from "./build";
 import { repeatedJobs } from "@/lib/quiz/repeated";
+import { tidySkills } from "@/app/quiz/skills";
+import { checkSkills, FRAGMENTS } from "../../../test/skills-check";
 
 /**
  * Skill levels on the owner's two real CVs (private: never in the repo). Runs
@@ -117,5 +119,12 @@ describe.skipIf(!NEW || !existsSync(NEW) || !existsSync(OLD))("skill levels on b
       const jobs = s.experienceKeys.map((k) => `${byId.get(k)!.role} @ ${byId.get(k)!.organization}`);
       expect([s.name, jobs.length]).toEqual([s.name, new Set(jobs).size]);
     }
+  });
+  it("skills step: no fragments, no years over the career, one skill per concept", async () => {
+    const { merged } = await drafts();
+    const withOld = { ...merged, skills: [...merged.skills, ...FRAGMENTS.map((name) => ({ name, years: "2", selfRating: 3 })), { name: "Kitchen leadership", years: "16.5", selfRating: 4 }] };
+    const t = tidySkills(withOld, 2026);
+    checkSkills(t);
+    console.log("SKILLS", t.skills.map((s) => `${s.name}=${s.years}`).join(" · "));
   });
 });

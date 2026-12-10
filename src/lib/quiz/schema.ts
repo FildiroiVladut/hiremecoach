@@ -42,7 +42,8 @@ export type Experience = z.infer<typeof ExperienceSchema>;
 export const DeclaredSkillSchema = z.object({
   name: z.string().trim().min(1),
   years: z.number().min(0).max(60),
-  selfRating: rating,
+  /** Null when the person didn't rate it: the evidence alone decides. */
+  selfRating: rating.nullable(),
 });
 export type DeclaredSkill = z.infer<typeof DeclaredSkillSchema>;
 

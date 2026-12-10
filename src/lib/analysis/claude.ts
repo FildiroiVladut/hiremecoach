@@ -60,7 +60,7 @@ function describeQuiz(q: QuizAnswers, language: ResultsLanguage): string {
     )
     .join("\n");
   const skills = q.skills.length
-    ? q.skills.map((s) => `- ${s.name}: ${s.years} ani, auto-evaluare ${s.selfRating}/5`).join("\n")
+    ? q.skills.map((s) => `- ${s.name}: ${s.years} ani, ${s.selfRating ? `auto-evaluare ${s.selfRating}/5` : "fără auto-evaluare"}`).join("\n")
     : "(niciunul declarat)";
   const g = q.goals;
   return `## Despre

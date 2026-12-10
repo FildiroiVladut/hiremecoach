@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { submitQuiz } from "@/app/actions";
 import { repeatedError } from "@/lib/quiz/repeated";
+import { tidySkills } from "./skills";
 import { Pills, Rating } from "@/components/controls";
 import { AboutStep } from "./AboutStep";
 import { ProfileStep } from "./ProfileStep";
@@ -62,6 +63,8 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
     setError(null);
     // Cards typed by hand join the timeline as the saved profile, ready to merge with any CV.
     if (STEPS[next].key === "profil") setDraft((d) => adoptSaved(d));
+    // The skills list as the timeline now proves it: fragments out, one skill per concept, years from the evidence.
+    if (STEPS[next].key === "skilluri") setDraft((d) => tidySkills(d));
     setStep(next);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -311,7 +314,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
                   </label>
                   <label className="label w-24">
                     Ani
-                    <input className="field" inputMode="decimal" value={s.years} onChange={(ev) => set("skills", draft.skills.map((x, j) => (j === i ? { ...x, years: ev.target.value.replace(/[^\d.,]/g, "").replace(",", ".") } : x)))} />
+                    <input className="field" inputMode="decimal" value={s.years} onChange={(ev) => set("skills", draft.skills.map((x, j) => (j === i ? { ...x, years: ev.target.value.replace(/[^\d.,]/g, "").replace(",", "."), yearsEdited: true } : x)))} />
                   </label>
                   <Group label="Cât îți dai singur?">
                     <Rating label={`Auto-evaluare ${s.name || "skill"}`} value={s.selfRating} onChange={(selfRating) => set("skills", draft.skills.map((x, j) => (j === i ? { ...x, selfRating } : x)))} />
@@ -322,7 +325,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
                 </div>
               ))}
             </section>
-            <button type="button" className="btn self-start" onClick={() => set("skills", [...draft.skills, { name: "", years: "", selfRating: 3 }])}>
+            <button type="button" className="btn self-start" onClick={() => set("skills", [...draft.skills, { name: "", years: "", selfRating: null }])}>
               + Adaugă skill
             </button>
           </>

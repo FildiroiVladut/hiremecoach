@@ -86,7 +86,10 @@ export type DraftIssue =
 export interface DraftSkill {
   name: string;
   years: string;
-  selfRating: number;
+  /** Starts empty: the person rates it, nothing is preselected. */
+  selfRating: number | null;
+  /** The person typed the years: kept (never above the career), not recomputed from the evidence. */
+  yearsEdited?: boolean;
 }
 
 export interface Draft {
