@@ -16,6 +16,8 @@ const RANK: Record<Seniority, number> = { intern: 0, junior: 1, mid: 2, senior: 
 const FULL_LEVEL = 7;
 /** Three must-haves' worth: an ad naming less is read with care, not taken as a full match. */
 const SURE_WEIGHT = 9;
+/** Role evidence from another job in the same field: the setting, not the job. */
+const NEAR_MAX = 3;
 
 export interface ProfileSkill {
   name: string;
@@ -168,24 +170,28 @@ export function dedupeNear<T>(items: readonly T[], label: (t: T) => string, leve
 /**
  * A short ad names no skills; the app guesses them from the occupation ("inferred").
  * Those guesses are what the job's role needs, so having done that role answers
- * them: same ISCO-4 counts in full, the same field (pack) at half. Three and a
- * half years of it reach the full level.
+ * them: the same ISCO-4 reaches the full level in three and a half years. The
+ * same field in another job (a chef reading an assistant waiter's ad) only
+ * shows the setting is known: level 3 at most.
  */
 function roleEvidence(job: ParsedJob, p: ResolvedProfile, packs: readonly Pack[]): { level: number; exp?: ProfileExperience } {
   const isco = job.occupation?.isco4;
   if (!isco) return { level: 0 };
   const field = job.packId !== "generic" ? job.packId : packForIsco(isco, packs).id;
   let months = 0;
+  let near = 0;
   let exp: ProfileExperience | undefined;
   for (const e of p.experiences) {
     if (!e.isco4) continue;
     const same = e.isco4 === isco;
-    const near = !same && field !== "generic" && packForIsco(e.isco4, packs).id === field;
-    if (!same && !near) continue;
-    months += same ? e.months : e.months / 2;
-    if (!exp || (same && exp.isco4 !== isco) || e.months > exp.months) exp = e;
+    const inField = !same && field !== "generic" && packForIsco(e.isco4, packs).id === field;
+    if (!same && !inField) continue;
+    if (same) months += e.months;
+    else near += e.months;
+    if (!exp || (same && exp.isco4 !== isco) || (same === (exp.isco4 === isco) && e.months > exp.months)) exp = e;
   }
-  return { level: Math.min(FULL_LEVEL, Math.round(((months / 12) * FULL_LEVEL) / 3.5)), exp };
+  const level = (m: number) => Math.round(((m / 12) * FULL_LEVEL) / 3.5);
+  return { level: Math.max(Math.min(FULL_LEVEL, level(months)), Math.min(NEAR_MAX, level(near))), exp };
 }
 
 export function matchJob(profile: ResolvedProfile, job: { id: string; parsed: ParsedJob; text?: string }, packs: readonly Pack[]): JobMatch {
