@@ -19,7 +19,7 @@ describe("structured output schema", () => {
 });
 
 describe("quiz → analysis → profile", () => {
-  const profile = buildProfile(quiz, demoAnalysis(quiz), 2026);
+  const profile = buildProfile(quiz, demoAnalysis(quiz, 2026), 2026);
 
   it("the example quiz is valid", () => {
     expect(quiz.experiences).toHaveLength(3);
@@ -64,9 +64,19 @@ describe("quiz → analysis → profile", () => {
 });
 
 describe("demo analysis reads Romanian text", () => {
-  it("matches words with diacritics (clienți → Relații cu clienții)", () => {
-    const profile = buildProfile(quiz, demoAnalysis(quiz), 2026);
-    expect(profile.skills.some((s) => s.name === "Relații cu clienții")).toBe(true);
-    expect(profile.directions.find((d) => d.role === "Customer Success Manager")?.unexpected).toBe(false);
+  it("matches words with diacritics (vânzări → Vânzări B2B)", () => {
+    const profile = buildProfile(quiz, demoAnalysis(quiz, 2026), 2026);
+    expect(profile.skills.find((s) => s.name === "Vânzări B2B")?.experienceKeys.length).toBeGreaterThan(0);
+  });
+
+  it("a soft skill mentioned in one experience only is not proven", () => {
+    const profile = buildProfile(quiz, demoAnalysis(quiz, 2026), 2026);
+    expect(profile.skills.find((s) => s.name === "Relații cu clienții")).toBeUndefined();
+  });
+
+  it("roles of a trade the person neither works in nor picked stay out", () => {
+    const roles = buildProfile(quiz, demoAnalysis(quiz, 2026), 2026).directions.map((d) => d.role);
+    expect(roles).not.toContain("Customer Success Manager"); // support isn't picked
+    expect(roles).toContain("Sales Engineer");
   });
 });

@@ -39,7 +39,9 @@ The model judges and the code decides. Claude reads the answers and returns stru
 | 7–8 | 2+ years with measurable results |
 | 9–10 | Led people on it, taught it |
 
-On top of the grid: +1 for a quantified result, −1 if unused for over 3 years. Only leading or teaching reaches 9–10.
+On top of the grid: +1 for a measured result (team size, covers, guests, ratings, revenue), +1 when the evidence comes from a leadership title (Head Chef, manager…), +1 for a recognition (MICHELIN, Gambero Rosso, JRE, Gault&Millau, 50 Best), −1 if unused for over 3 years, capped at 10. Only leading or teaching reaches 9–10.
+
+Without an AI key, a declared skill is proven through a synonym map in English and Romanian: "Kitchen leadership" is shown by *led a 15-person brigade*, "Supplier & stock control" by *managed suppliers, stock*. Soft skills like customer relations need two experiences and never rank first. Roles start from the person's own trade, read from their job titles (recent and senior years weigh more): the same step as the highest title held or one up, never below it, plus side doors built on the profile and studies. Other trades show only when picked on the dial.
 
 ```
 Fit = 0.40 · Coverage + 0.20 · Interest + 0.15 · Motivation + 0.15 · Market + 0.10 · Seniority

@@ -101,3 +101,17 @@ Am gătit pentru 100 de invitați pe seară.`,
     ]);
   });
 });
+
+describe("grouped entries", () => {
+  it("an 'Earlier career' entry lists its roles instead of being one job", () => {
+    const cv = parseCvText(
+      "Experience\nHead Chef · Alfa Bistro 2020 – 2021\nRan the kitchen.\nEarlier career 2017 – 2020\nChef de Partie, Kaiamo (50 Best Discovery · JRE) · Cook, Koketerie · Line Cook, Hard Rock Cafe (200+ covers a night)",
+      {},
+      new Date(2026, 0, 1),
+    );
+    const e = cv.entries[1];
+    expect(e.title.value).toBe("Chef de Partie · Cook · Line Cook");
+    expect(e.organization.value).toBe("Kaiamo · Koketerie · Hard Rock Cafe");
+    expect(e.start).toBe("2017-01");
+  });
+});
