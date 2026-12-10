@@ -3,12 +3,16 @@
 import { useEffect, useState, useTransition } from "react";
 import { submitQuiz } from "@/app/actions";
 import { repeatedError } from "@/lib/quiz/repeated";
-import { Pills, Rating } from "@/components/controls";
+import { tidySkills } from "./skills";
+import { Rating } from "@/components/controls";
 import { AboutStep } from "./AboutStep";
 import { ProfileStep } from "./ProfileStep";
-import { adoptSaved, answerAsk, confirmBlock, editedBy, resolveConflict } from "./master";
-import { AskCards, FollowUp } from "./AskCards";
-import { ExperienceCard, ExperienceRow, HistoryIssues, type FocusField } from "./ExperienceCard";
+import { adoptSaved, answerAsk, confirmBlock, editedBy, markParallel, newBlock, overlapsFor, resolveConflict } from "./master";
+import { AskCards, FollowUp, OverlapCard } from "./AskCards";
+import { ExperienceRow, HistoryIssues } from "./ExperienceRow";
+import { SpecSheet } from "./SpecSheet";
+import { Deck } from "./Deck";
+import { langOf } from "@/lib/cv/activities";
 import { DomainDial } from "@/components/DomainDial";
 import { DOMAINS } from "@/lib/quiz/domains";
 import {
@@ -22,6 +26,7 @@ import {
   type Draft,
   type DraftExperience,
   type DraftIssue,
+  isBlank,
 } from "./draft";
 
 
@@ -32,7 +37,6 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
   const [draft, setDraft] = useState<Draft>(() => initial ?? emptyDraft());
   const [step, setStep] = useState(0);
   const [openExp, setOpenExp] = useState(() => (initial ?? emptyDraft()).experiences[0]?.id ?? "");
-  const [focus, setFocus] = useState<FocusField>(null);
   const [openDone, setOpenDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -62,9 +66,15 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
     setError(null);
     // Cards typed by hand join the timeline as the saved profile, ready to merge with any CV.
     if (STEPS[next].key === "profil") setDraft((d) => adoptSaved(d));
+    // The skills list as the timeline now proves it: fragments out, one skill per concept, years from the evidence.
+    if (STEPS[next].key === "skilluri") setDraft((d) => tidySkills(d));
     setStep(next);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
+
+  // A block being added in the Deck, from "+ Adaugă experiență".
+  const [deck, setDeck] = useState<string | null>(null);
+  const [deckBefore, setDeckBefore] = useState<Draft>(draft);
 
   function addExperience(preset: Partial<DraftExperience> = {}, base: Draft = draft) {
     const n = Math.max(0, ...base.experiences.map((e) => Number(e.id.slice(1)) || 0)) + 1;
@@ -102,7 +112,8 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
 
   const isLast = step === STEPS.length - 1;
   // The timeline needs the whole width: the steps go on one line above it.
-  const wide = STEPS[step].key === "profil";
+  const wide = STEPS[step].key === "profil" || STEPS[step].key === "experiente";
+  const lang = langOf(draft.cv.text || draft.experiences.map((e) => `${e.role} ${e.description}`).join(" "));
   // Step 4 is a queue: what still needs a yes (new, unsure, asked, undated) one card at a time; the rest folded away.
   const needsYes = (e: DraftExperience) => e.state === "new" || e.state === "check" || !e.startYear || !e.role.trim();
   const queue = draft.experiences.filter(needsYes);
@@ -212,9 +223,10 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
               experiences={draft.experiences}
               onDismiss={dismissIssue}
               onFocus={(id, field) => {
+                // Open the block's Spec sheet at the tile the question is about.
                 setOpenExp(id);
-                setFocus(null);
-                requestAnimationFrame(() => setFocus(field));
+                const tile = field === "period" ? "Când" : "Ce ai făcut";
+                requestAnimationFrame(() => document.querySelector(`section[aria-label="${tile}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
               }}
             />
             {current ? (
@@ -228,30 +240,40 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
                   onAnswer={(askId, yes) => setDraft(answerAsk(draft, current.id, askId, yes))}
                   onResolve={(askId, choice) => setDraft(resolveConflict(draft, current.id, askId, choice))}
                 />
-                <ExperienceCard
+                {(() => {
+                  const clash = overlapsFor(draft, current.id)[0];
+                  return clash ? (
+                    <OverlapCard
+                      other={clash}
+                      onParallel={() => setDraft(markParallel(draft, current.id, clash.id))}
+                      onFix={() => {
+                        const when = document.querySelector<HTMLElement>('section[aria-label="Când"]');
+                        when?.scrollIntoView({ behavior: "smooth", block: "center" });
+                        when?.querySelector<HTMLButtonElement>("button[aria-label^='Început']")?.focus();
+                      }}
+                    />
+                  ) : null;
+                })()}
+                <SpecSheet
                   key={current.id}
+                  draft={draft}
                   exp={current}
-                  focus={focus}
-                  canRemove={draft.experiences.length > 1}
+                  lang={lang}
                   onChange={(patch) => setExp(current.id, patch)}
-                  onRemove={() => {
-                    set("experiences", draft.experiences.filter((x) => x.id !== current.id));
-                    setOpenExp("");
+                  onLock={() => {
+                    setDraft(confirmBlock(draft, current.id));
+                    setOpenExp(queue.find((e) => e.id !== current.id)?.id ?? "");
                   }}
+                  onRemove={
+                    draft.experiences.length > 1
+                      ? () => {
+                          set("experiences", draft.experiences.filter((x) => x.id !== current.id));
+                          setOpenExp("");
+                        }
+                      : undefined
+                  }
                 />
                 <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    disabled={!current.startYear}
-                    onClick={() => {
-                      setDraft(confirmBlock(draft, current.id));
-                      setOpenExp(queue.find((e) => e.id !== current.id)?.id ?? "");
-                      setFocus(null);
-                    }}
-                  >
-                    Confirmă{queue.length > 1 ? " · următorul" : ""} <span aria-hidden="true" className="arrow">→</span>
-                  </button>
                   {queue.length > 1 && (
                     <button type="button" className="btn" onClick={() => setOpenExp(queue[(queue.indexOf(current) + 1) % queue.length].id)}>
                       Sari peste
@@ -274,16 +296,24 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
                 <div className="mt-2 flex flex-col gap-2">
                   {done.map((e) =>
                     e.id === openDone ? (
-                      <ExperienceCard
+                      <SpecSheet
                         key={e.id}
+                        draft={draft}
                         exp={e}
-                        focus={null}
-                        canRemove={draft.experiences.length > 1}
+                        lang={lang}
                         onChange={(patch) => setExp(e.id, patch)}
-                        onRemove={() => {
-                          set("experiences", draft.experiences.filter((x) => x.id !== e.id));
+                        onLock={() => {
+                          setDraft(confirmBlock(draft, e.id));
                           setOpenDone(null);
                         }}
+                        onRemove={
+                          draft.experiences.length > 1
+                            ? () => {
+                                set("experiences", draft.experiences.filter((x) => x.id !== e.id));
+                                setOpenDone(null);
+                              }
+                            : undefined
+                        }
                       />
                     ) : (
                       <ExperienceRow key={e.id} exp={e} onOpen={() => setOpenDone(e.id)} />
@@ -292,9 +322,41 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
                 </div>
               </details>
             )}
-            <button type="button" className="btn self-start" onClick={() => addExperience()}>
+            <button
+              type="button"
+              className="btn self-start"
+              onClick={() => {
+                const [next, id] = newBlock(draft);
+                setDeckBefore(draft);
+                setDraft(next);
+                setDeck(id);
+              }}
+            >
               + Adaugă experiență
             </button>
+            {deck && (
+              <Deck
+                key={deck}
+                draft={draft}
+                id={deck}
+                kicker="de mână"
+                before={deckBefore}
+                lang={lang}
+                onChange={setDraft}
+                onLock={() => setDraft(confirmBlock(draft, deck))}
+                onAnother={() => {
+                  const [next, id] = newBlock(draft);
+                  setDeckBefore(draft);
+                  setDraft(next);
+                  setDeck(id);
+                }}
+                onCancel={() => {
+                  const e = draft.experiences.find((x) => x.id === deck);
+                  if (e && isBlank(e)) set("experiences", draft.experiences.filter((x) => x.id !== deck));
+                  setDeck(null);
+                }}
+              />
+            )}
           </>
         )}
 
@@ -311,7 +373,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
                   </label>
                   <label className="label w-24">
                     Ani
-                    <input className="field" inputMode="decimal" value={s.years} onChange={(ev) => set("skills", draft.skills.map((x, j) => (j === i ? { ...x, years: ev.target.value.replace(/[^\d.,]/g, "").replace(",", ".") } : x)))} />
+                    <input className="field" inputMode="decimal" value={s.years} onChange={(ev) => set("skills", draft.skills.map((x, j) => (j === i ? { ...x, years: ev.target.value.replace(/[^\d.,]/g, "").replace(",", "."), yearsEdited: true } : x)))} />
                   </label>
                   <Group label="Cât îți dai singur?">
                     <Rating label={`Auto-evaluare ${s.name || "skill"}`} value={s.selfRating} onChange={(selfRating) => set("skills", draft.skills.map((x, j) => (j === i ? { ...x, selfRating } : x)))} />
@@ -322,7 +384,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
                 </div>
               ))}
             </section>
-            <button type="button" className="btn self-start" onClick={() => set("skills", [...draft.skills, { name: "", years: "", selfRating: 3 }])}>
+            <button type="button" className="btn self-start" onClick={() => set("skills", [...draft.skills, { name: "", years: "", selfRating: null }])}>
               + Adaugă skill
             </button>
           </>

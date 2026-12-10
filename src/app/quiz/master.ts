@@ -228,7 +228,7 @@ export function addSource(input: Draft, source: Source, now = new Date()): Added
       exps = exps.map((e, i) => (i === index ? { ...e, asks: [...(e.asks ?? []), ask], state: e.state === "confirmed" ? "check" : e.state } : e));
       continue;
     }
-    const block = blockFrom([entry], { ...emptyExperience(id()), enjoyment: 3 });
+    const block = blockFrom([entry], emptyExperience(id()));
     if (decision === "ask") {
       const other = exps[index];
       block.asks = [
@@ -284,7 +284,7 @@ export function resolveConflict(d: Draft, blockId: string, askId: string, choice
   const answered = [...(block.answered ?? []), askId];
   const asks = (block.asks ?? []).filter((a) => a.id !== askId);
   if (choice === "both") {
-    const alone = blockFrom([entry], { ...emptyExperience(nextId(d.experiences)()), enjoyment: 3 });
+    const alone = blockFrom([entry], emptyExperience(nextId(d.experiences)()));
     const rest = { ...block, asks, answered };
     rest.state = settle(rest);
     return { ...d, experiences: [...d.experiences.map((e) => (e.id === blockId ? rest : e)), alone].sort(byStart) };
@@ -439,7 +439,7 @@ export function undoMerge(d: Draft, blockId: string, entryId: string): Draft {
   if (!block || !entry || !block.mergedFrom?.includes(entryId)) return d;
   const rest = block.mergedFrom.filter((x) => x !== entryId).map((x) => map.get(x)).filter((x): x is SourceEntry => !!x);
   const id = nextId(d.experiences)();
-  const alone = blockFrom([entry], { ...emptyExperience(id), enjoyment: 3, answered: [`same:${blockId}`] });
+  const alone = blockFrom([entry], { ...emptyExperience(id), answered: [`same:${blockId}`] });
   return {
     ...d,
     experiences: [...d.experiences.flatMap((e) => (e.id !== blockId ? [e] : rest.length ? [blockFrom(rest, e)] : [])), alone].sort(byStart),
@@ -598,7 +598,7 @@ export function addCv(
     return [];
   });
   const have = new Set(d.skills.map((s) => s.name.trim().toLowerCase()));
-  const skills = data.skills.filter((s) => !have.has(s.name.trim().toLowerCase())).map((s) => ({ name: s.name, years: s.years, selfRating: 3 }));
+  const skills = data.skills.filter((s) => !have.has(s.name.trim().toLowerCase())).map((s) => ({ name: s.name, years: s.years, selfRating: null }));
   return {
     ...added,
     draft: {
@@ -628,4 +628,59 @@ export function duplicates(exps: DraftExperience[], now = new Date()): string[] 
     }),
   );
   return out;
+}
+
+/**
+ * Blocks sharing at least half of the shorter one's months with this one, that
+ * the person hasn't already called parallel. Courses run alongside work by
+ * nature and are never asked about.
+ */
+export function overlapsFor(d: Draft, id: string, now = new Date()): DraftExperience[] {
+  const a = d.experiences.find((e) => e.id === id);
+  if (!a || !a.startYear || a.kind === "curs") return [];
+  return d.experiences.filter(
+    (b) =>
+      b.id !== a.id &&
+      b.startYear &&
+      b.kind !== "curs" &&
+      !a.parallelWith?.includes(b.id) &&
+      !b.parallelWith?.includes(a.id) &&
+      overlap(...handover(a, b), now) >= 0.5,
+  );
+}
+
+/**
+ * "2022 – 2024" then "2024 – 2025", both without months: a change of job
+ * during 2024, not a year of both. The shared year is split, the first block
+ * ending in June and the next starting in July. Blocks starting the same year
+ * stay as they are: nothing says which came first.
+ */
+function handover(a: DraftExperience, b: DraftExperience) {
+  const [x, y] = [spanOf(a), spanOf(b)];
+  const [first, next, fs, ns] = a.startYear <= b.startYear ? [a, b, x, y] : [b, a, y, x];
+  const yearOnly = !first.endMonth && !next.startMonth && !first.ongoing;
+  if (yearOnly && first.startYear !== next.startYear && (first.endYear || first.startYear) === next.startYear) {
+    fs.end = `${next.startYear}-06`;
+    ns.start = `${next.startYear}-07`;
+  }
+  return [x, y] as const;
+}
+
+/** "Yes, in parallel": stored on both blocks, so neither asks again. */
+export function markParallel(d: Draft, a: string, b: string): Draft {
+  const add = (e: DraftExperience, other: string) => ({ ...e, parallelWith: [...new Set([...(e.parallelWith ?? []), other])] });
+  return { ...d, experiences: d.experiences.map((e) => (e.id === a ? add(e, b) : e.id === b ? add(e, a) : e)) };
+}
+
+/** A fresh block for the Deck: a gap's months, or nothing yet. Returns the draft and the new id. */
+export function newBlock(d: Draft, preset: Partial<DraftExperience> = {}): [Draft, string] {
+  const id = nextId(d.experiences)();
+  const e = { ...emptyExperience(id), state: "new" as const, ...preset };
+  return [{ ...d, experiences: [...d.experiences, { ...e, lane: e.lane ?? laneFor(e) }] }, id];
+}
+
+/** "Mon YYYY" month numbers of a gap as draft fields. */
+export function gapPeriod(g: Gap): Partial<DraftExperience> {
+  const ym = (n: number) => `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, "0")}`;
+  return periodPatch(ym(g.from), ym(g.to));
 }

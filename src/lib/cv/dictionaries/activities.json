@@ -1,0 +1,434 @@
+{
+  "_note": "Keyword (folded, matched at a word start) → short activity phrases, EN and RO. Groups are tried in this order; suggestions take one phrase from each matching group in turn.",
+  "groups": [
+    {
+      "keys": [
+        "crm",
+        "hubspot",
+        "salesforce",
+        "pipedrive"
+      ],
+      "en": [
+        "CRM data entry & cleanup",
+        "Lead tracking",
+        "Customer follow-up calls",
+        "Pipeline reports"
+      ],
+      "ro": [
+        "Introducere și curățare date în CRM",
+        "Urmărire lead-uri",
+        "Apeluri de follow-up cu clienții",
+        "Rapoarte de pipeline"
+      ]
+    },
+    {
+      "keys": [
+        "analyst",
+        "analist",
+        "analiza",
+        "analytics",
+        "data",
+        "date"
+      ],
+      "en": [
+        "Sales reports & KPIs",
+        "Excel dashboards",
+        "Data cleanup",
+        "Ad-hoc analyses for management"
+      ],
+      "ro": [
+        "Rapoarte de vânzări și KPI",
+        "Dashboard-uri în Excel",
+        "Curățare date",
+        "Analize ad-hoc pentru management"
+      ]
+    },
+    {
+      "keys": [
+        "solar",
+        "fotovoltaic",
+        "fotovoltaice",
+        "panouri",
+        "energy",
+        "energie",
+        "renewable"
+      ],
+      "en": [
+        "Solar offers & quotes",
+        "Technical site data",
+        "Client onboarding"
+      ],
+      "ro": [
+        "Oferte și devize fotovoltaice",
+        "Date tehnice din teren",
+        "Preluarea clienților noi"
+      ]
+    },
+    {
+      "keys": [
+        "head chef",
+        "executive chef",
+        "chef de cuisine",
+        "sous chef",
+        "sous-chef",
+        "bucatar sef"
+      ],
+      "en": [
+        "Menu development",
+        "Team training",
+        "Supplier & stock control",
+        "Food cost",
+        "Kitchen rotas & service"
+      ],
+      "ro": [
+        "Dezvoltare meniuri",
+        "Instruirea echipei",
+        "Furnizori și stocuri",
+        "Food cost",
+        "Program și serviciu în bucătărie"
+      ]
+    },
+    {
+      "keys": [
+        "private chef",
+        "chef privat",
+        "personal chef"
+      ],
+      "en": [
+        "Bespoke menus for clients",
+        "Private events & dinners",
+        "Special diets & allergens",
+        "Shopping & sourcing"
+      ],
+      "ro": [
+        "Meniuri la comandă pentru clienți",
+        "Evenimente și cine private",
+        "Diete speciale și alergeni",
+        "Cumpărături și aprovizionare"
+      ]
+    },
+    {
+      "keys": [
+        "chef",
+        "cook",
+        "bucatar",
+        "line cook",
+        "commis",
+        "chef de partie",
+        "kitchen",
+        "bucatarie"
+      ],
+      "en": [
+        "Station prep & mise en place",
+        "Service on the line",
+        "Fresh pasta & sauces",
+        "Hygiene & HACCP",
+        "Menu development"
+      ],
+      "ro": [
+        "Mise en place la stație",
+        "Serviciu pe linie",
+        "Paste proaspete și sosuri",
+        "Igienă și HACCP",
+        "Dezvoltare meniuri"
+      ]
+    },
+    {
+      "keys": [
+        "pastry",
+        "patiser",
+        "patiserie",
+        "cofetar"
+      ],
+      "en": [
+        "Desserts & plated pastry",
+        "Breads & viennoiserie",
+        "Dessert menu development"
+      ],
+      "ro": [
+        "Deserturi la farfurie",
+        "Pâine și viennoiserie",
+        "Meniu de deserturi"
+      ]
+    },
+    {
+      "keys": [
+        "waiter",
+        "ospatar",
+        "server",
+        "chelner",
+        "barista",
+        "bartender",
+        "barman"
+      ],
+      "en": [
+        "Table service",
+        "Upselling & wine pairing",
+        "Cash & POS",
+        "Opening & closing"
+      ],
+      "ro": [
+        "Servire la masă",
+        "Recomandări și vânzare suplimentară",
+        "Casă și POS",
+        "Deschidere și închidere"
+      ]
+    },
+    {
+      "keys": [
+        "event",
+        "events",
+        "eveniment",
+        "evenimente",
+        "banquet",
+        "catering",
+        "wedding",
+        "nunti"
+      ],
+      "en": [
+        "Event planning & run sheets",
+        "Banquet service",
+        "Supplier coordination",
+        "Guest lists & seating"
+      ],
+      "ro": [
+        "Planificare evenimente",
+        "Servire la banchete",
+        "Coordonarea furnizorilor",
+        "Liste de invitați și așezare"
+      ]
+    },
+    {
+      "keys": [
+        "hotel",
+        "reception",
+        "receptie",
+        "front desk",
+        "concierge"
+      ],
+      "en": [
+        "Check-in & check-out",
+        "Reservations",
+        "Guest requests",
+        "Night audit"
+      ],
+      "ro": [
+        "Check-in și check-out",
+        "Rezervări",
+        "Cererile oaspeților",
+        "Închiderea zilei"
+      ]
+    },
+    {
+      "keys": [
+        "sales",
+        "vanzari",
+        "vanzator",
+        "account",
+        "agent",
+        "business development"
+      ],
+      "en": [
+        "Prospecting & cold calls",
+        "Client meetings & demos",
+        "Offers & negotiation",
+        "Account follow-up"
+      ],
+      "ro": [
+        "Prospectare și apeluri",
+        "Întâlniri și demo-uri cu clienți",
+        "Oferte și negociere",
+        "Urmărirea conturilor"
+      ]
+    },
+    {
+      "keys": [
+        "marketing",
+        "social media",
+        "content",
+        "seo",
+        "ads"
+      ],
+      "en": [
+        "Social media posts",
+        "Campaigns & ads",
+        "Content calendar",
+        "Website copy"
+      ],
+      "ro": [
+        "Postări pe social media",
+        "Campanii și reclame",
+        "Calendar de conținut",
+        "Texte pentru site"
+      ]
+    },
+    {
+      "keys": [
+        "developer",
+        "programator",
+        "web",
+        "software",
+        "frontend",
+        "backend"
+      ],
+      "en": [
+        "Websites & web apps",
+        "Bug fixing & maintenance",
+        "Client requirements",
+        "Deployments & hosting"
+      ],
+      "ro": [
+        "Site-uri și aplicații web",
+        "Rezolvare bug-uri și mentenanță",
+        "Cerințele clientului",
+        "Lansare și găzduire"
+      ]
+    },
+    {
+      "keys": [
+        "project manager",
+        "manager proiect",
+        "coordinator",
+        "coordonator"
+      ],
+      "en": [
+        "Planning & timelines",
+        "Client communication",
+        "Team coordination",
+        "Budget tracking"
+      ],
+      "ro": [
+        "Planificare și termene",
+        "Comunicarea cu clientul",
+        "Coordonarea echipei",
+        "Urmărirea bugetului"
+      ]
+    },
+    {
+      "keys": [
+        "design",
+        "designer",
+        "ux",
+        "grafic"
+      ],
+      "en": [
+        "UI mockups",
+        "Brand & print design",
+        "Design systems",
+        "User flows"
+      ],
+      "ro": [
+        "Machete UI",
+        "Design de brand și print",
+        "Sisteme de design",
+        "Fluxuri de utilizare"
+      ]
+    },
+    {
+      "keys": [
+        "accountant",
+        "contabil",
+        "contabilitate",
+        "finance",
+        "financiar"
+      ],
+      "en": [
+        "Bookkeeping",
+        "Invoices & payments",
+        "Monthly reports",
+        "Tax filings"
+      ],
+      "ro": [
+        "Contabilitate primară",
+        "Facturi și plăți",
+        "Rapoarte lunare",
+        "Declarații fiscale"
+      ]
+    },
+    {
+      "keys": [
+        "support",
+        "suport",
+        "customer service",
+        "call center",
+        "relatii clienti"
+      ],
+      "en": [
+        "Customer tickets & calls",
+        "Complaints handling",
+        "Knowledge base",
+        "Returns & refunds"
+      ],
+      "ro": [
+        "Tichete și apeluri de la clienți",
+        "Rezolvarea reclamațiilor",
+        "Bază de cunoștințe",
+        "Retururi și rambursări"
+      ]
+    },
+    {
+      "keys": [
+        "warehouse",
+        "depozit",
+        "logistics",
+        "logistica",
+        "driver",
+        "sofer",
+        "curier"
+      ],
+      "en": [
+        "Picking & packing",
+        "Inventory counts",
+        "Deliveries & routes",
+        "Goods receipt"
+      ],
+      "ro": [
+        "Pregătire și ambalare comenzi",
+        "Inventar",
+        "Livrări și rute",
+        "Recepție marfă"
+      ]
+    },
+    {
+      "keys": [
+        "teacher",
+        "profesor",
+        "trainer",
+        "instructor",
+        "mentor"
+      ],
+      "en": [
+        "Lesson planning",
+        "Workshops & classes",
+        "Student feedback",
+        "Course materials"
+      ],
+      "ro": [
+        "Planificarea lecțiilor",
+        "Ateliere și cursuri",
+        "Feedback pentru cursanți",
+        "Materiale de curs"
+      ]
+    },
+    {
+      "keys": [
+        "hr",
+        "recruiter",
+        "recrutare",
+        "resurse umane"
+      ],
+      "en": [
+        "Job ads & screening",
+        "Interviews",
+        "Onboarding",
+        "Payroll inputs"
+      ],
+      "ro": [
+        "Anunțuri și selecție CV-uri",
+        "Interviuri",
+        "Integrarea noilor angajați",
+        "Date pentru salarizare"
+      ]
+    }
+  ]
+}

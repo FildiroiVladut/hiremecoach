@@ -102,7 +102,7 @@ export function buildProfile(
   });
 
   const userSkills: UserSkill[] = skills.map((s) => {
-    const joys = s.experienceKeys.map((k) => byId.get(k)!.enjoyment);
+    const joys = s.experienceKeys.map((k) => byId.get(k)!.enjoyment).filter((j): j is number => j !== null);
     return {
       name: s.name,
       level: s.level,

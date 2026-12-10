@@ -412,3 +412,33 @@
     animation: none !important;
   }
 }
+
+/* Lock-in: the block falls into its lane, then gets an outline pulse. */
+.lock-drop {
+  animation: lock-drop 0.5s cubic-bezier(0.2, 0.7, 0, 1) both, lock-pulse 0.6s 0.5s both;
+}
+@keyframes lock-drop {
+  from { transform: translateY(-80px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes lock-pulse {
+  from { outline: 2px solid transparent; outline-offset: 0; }
+  to { outline: 2px solid var(--color-bone); outline-offset: 4px; }
+}
+.tl-lane-in {
+  animation: lane-in 0.4s cubic-bezier(0.2, 0.7, 0, 1) both;
+  transform-origin: top;
+}
+@keyframes lane-in {
+  from { transform: scaleY(0); opacity: 0; }
+  to { transform: scaleY(1); opacity: 1; }
+}
+/* The Deck: the card leaves left, the next one rises from the stack. */
+.deck-out { animation: deck-out 0.25s ease-in both; }
+@keyframes deck-out { to { transform: translateX(-40px); opacity: 0; } }
+.deck-in { animation: deck-in 0.3s cubic-bezier(0.2, 0.7, 0, 1) both; }
+@keyframes deck-in { from { transform: translateY(12px); opacity: 0.6; } to { transform: translateY(0); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .lock-drop, .tl-lane-in, .deck-out, .deck-in { animation: none; }
+  .lock-drop { outline: 2px solid var(--color-bone); outline-offset: 4px; }
+}

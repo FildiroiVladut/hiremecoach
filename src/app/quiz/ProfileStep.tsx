@@ -1,13 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { profileStrength } from "./strength";
 import type { CvImport } from "@/lib/cv/rules";
 import type { Source } from "@/lib/cv/entry";
 import { laneName, laneOrder, OTHER_LANE, STUDY_LANE } from "@/lib/cv/lanes";
 import { BlockPanel } from "./BlockPanel";
-import { ExperienceCard } from "./ExperienceCard";
+import { SpecSheet } from "./SpecSheet";
+import { useCountUp } from "./editor";
+import { Deck } from "./Deck";
+import { langOf } from "@/lib/cv/activities";
 import { TimelineTall, TimelineWide } from "./Timeline";
-import type { Draft, DraftExperience } from "./draft";
+import { isBlank, type Draft, type DraftExperience } from "./draft";
 import {
   addCv,
   addSource,
@@ -15,9 +19,13 @@ import {
   confirmBlock,
   editedBy,
   entryMap,
+  gapPeriod,
   gapsOf,
+  markParallel,
   monthLabel,
   moveToLane,
+  newBlock,
+  overlapsFor,
   removeSource,
   resolveConflict,
   sourceId,
@@ -62,28 +70,6 @@ const shortFile = (name: string) => {
   return base.length > 22 ? `${base.slice(0, 21)}…` : base;
 };
 
-/** A number that counts up to its value over 0.6 s (at once when motion is reduced). */
-function useCountUp(value: number) {
-  const [shown, setShown] = useState(value);
-  const from = useRef(value);
-  useEffect(() => {
-    if (from.current === value) return;
-    const start = from.current;
-    from.current = value;
-    const instant = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const t0 = performance.now();
-    let raf = 0;
-    const tick = (t: number) => {
-      const k = instant ? 1 : Math.min(1, (t - t0) / 600);
-      setShown(start + (value - start) * (1 - (1 - k) ** 3));
-      if (k < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [value]);
-  return shown;
-}
-
 function StatTile({ value, label, decimals = 0, first }: { value: number; label: string; decimals?: number; first?: boolean }) {
   const shown = useCountUp(value);
   const [initial] = useState(value);
@@ -120,6 +106,8 @@ export function ProfileStep({
 }) {
   const now = useMemo(() => new Date(), []);
   const [selected, setSelected] = useState<string | null>(null);
+  // A new block being added one question at a time.
+  const [deck, setDeck] = useState<{ id: string; kicker: string; skipType: boolean; before: Draft } | null>(null);
   const [editing, setEditing] = useState(false);
   const [reading, setReading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -160,6 +148,7 @@ export function ProfileStep({
   const emptyLanes = draft.domains.filter((d) => !used.includes(d));
   const allLanes = [...new Set([...lanes, ...draft.domains, OTHER_LANE, STUDY_LANE])];
   const stats = statsOf(exps, now);
+  const strength = profileStrength(draft, now).percent;
   const gaps = gapsOf(placed, draft.dismissedGaps, now);
   const entries = useMemo(() => entryMap(draft), [draft]);
   const files = draft.sources.filter((s) => s.kind !== "text");
@@ -251,8 +240,15 @@ export function ProfileStep({
     play(draft, { ...added, draft: next });
     setCommand("");
     setTargetLane(null);
-    // The new block's panel opens on its own, so its questions are right there.
-    const target = added.fresh[0] ?? added.merged[0]?.id;
+    // A new block opens in the Deck; the type is skipped when the sentence said it plainly.
+    const fresh = next.experiences.find((e) => e.id === added.fresh[0]);
+    if (fresh) {
+      const read = items.find((it) => fresh.mergedFrom?.includes(it.id)) ?? items[0];
+      setDeck({ id: fresh.id, kicker: "din ce ai scris", skipType: read.kindSure >= 0.8, before: draft });
+      return;
+    }
+    // A sentence that adds to a block already there opens its panel.
+    const target = added.merged[0]?.id;
     if (target) {
       setSelected(target);
       setEditing(false);
@@ -263,12 +259,23 @@ export function ProfileStep({
     onChange({ ...draft, experiences: draft.experiences.map((e) => (e.id === id ? { ...e, ...editedBy(e, p) } : e)) });
 
   function onGap(g: Gap) {
-    setCommand(`între ${monthLabel(g.from)} și ${monthLabel(g.to)}: `);
-    requestAnimationFrame(() => {
-      commandRef.current?.focus();
-      commandRef.current?.setSelectionRange(9999, 9999);
-    });
+    const [next, id] = newBlock(draft, gapPeriod(g));
+    onChange(next);
+    setDeck({ id, kicker: `umpli golul ${monthLabel(g.from)} – ${monthLabel(g.to)}`, skipType: false, before: draft });
   }
+
+  function addByHand() {
+    const [next, id] = newBlock(draft);
+    onChange(next);
+    setDeck({ id, kicker: "de mână", skipType: false, before: draft });
+  }
+
+  const closeDeck = () => {
+    const e = deck && draft.experiences.find((x) => x.id === deck.id);
+    if (e && isBlank(e)) onChange({ ...draft, experiences: draft.experiences.filter((x) => x.id !== e.id) });
+    else if (e) setSelected(e.id);
+    setDeck(null);
+  };
 
   function confirm(id: string) {
     onChange(confirmBlock(draft, id));
@@ -331,6 +338,7 @@ export function ProfileStep({
           <StatTile value={stats.years} decimals={stats.years % 1 ? 1 : 0} label="ani" />
           <StatTile value={stats.domains} label="domenii" />
           <StatTile value={stats.merged} label="unite" />
+          <StatTile value={strength} label="% putere" />
         </div>
       </header>
 
@@ -383,6 +391,9 @@ export function ProfileStep({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="caption m-0">{targetLane ? `Următorul bloc merge pe culoarul ${laneName(targetLane)}` : "Spune-o ca unui prieten"}</p>
             <p className="caption m-0">↵ pune un bloc pe linie · „;” pentru mai multe</p>
+            <button type="button" className="chip" onClick={addByHand}>
+              + Adaugă
+            </button>
           </div>
           <form
             onSubmit={(e) => {
@@ -533,17 +544,27 @@ export function ProfileStep({
             onSplit={(entryId) => current && onChange(undoMerge(draft, current.id, entryId))}
             onMove={(lane) => current && onChange(moveToLane(draft, current.id, lane))}
             onNext={next}
+            clash={current ? overlapsFor(draft, current.id, now)[0] : undefined}
+            onParallel={() => {
+              const other = current && overlapsFor(draft, current.id, now)[0];
+              if (current && other) onChange(markParallel(draft, current.id, other.id));
+            }}
           />
         </div>
       </section>
 
       {editing && current && (
-        <ExperienceCard
+        <SpecSheet
+          key={current.id}
+          draft={draft}
           exp={current}
-          focus={null}
-          canRemove={false}
+          lang={langOf(draft.cv.text || `${current.role} ${current.description}`)}
           onChange={(p) => patch(current.id, p)}
-          onRemove={() => undefined}
+          onLock={() => {
+            confirm(current.id);
+            setEditing(false);
+          }}
+          now={now}
         />
       )}
 
@@ -563,6 +584,22 @@ export function ProfileStep({
             </button>
           )}
         </div>
+      )}
+      {deck && (
+        <Deck
+          key={deck.id}
+          draft={draft}
+          id={deck.id}
+          kicker={deck.kicker}
+          skipType={deck.skipType}
+          before={deck.before}
+          lang={langOf(draft.cv.text || command)}
+          onChange={onChange}
+          onLock={() => onChange(confirmBlock(draft, deck.id))}
+          onAnother={addByHand}
+          onCancel={closeDeck}
+          now={now}
+        />
       )}
     </div>
   );

@@ -131,3 +131,23 @@ export function FollowUp({ exp, onPatch, now = new Date() }: { exp: DraftExperie
     </div>
   );
 }
+
+/** "● Same years as Head Chef · Sunday Morning. Both at once?" */
+export function OverlapCard({ other, onParallel, onFix }: { other: DraftExperience; onParallel: () => void; onFix: () => void }) {
+  const name = [other.role, other.organization.split(/\s*,\s*|\s+·\s+/)[0]].filter(Boolean).join(" · ");
+  return (
+    <div className={card}>
+      <p className="m-0 text-[15px] font-medium text-ink">
+        <span aria-hidden="true">● </span>Aceiași ani ca {name}. Ambele odată?
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="chip" onClick={onParallel}>
+          Da, în paralel
+        </button>
+        <button type="button" className="chip" onClick={onFix}>
+          Corectez anii
+        </button>
+      </div>
+    </div>
+  );
+}

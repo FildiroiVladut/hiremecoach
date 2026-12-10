@@ -35,14 +35,16 @@ export const ExperienceSchema = z.object({
   result: z.string().trim().default(""),
   /** Awards and guides of the place or the person (MICHELIN, Gambero Rosso…): proof for the craft, never skills themselves. */
   recognitions: z.array(z.string().trim().min(1).max(80)).max(12).optional(),
-  enjoyment: rating,
+  /** Null when the person didn't say: nothing is assumed. */
+  enjoyment: rating.nullable(),
 });
 export type Experience = z.infer<typeof ExperienceSchema>;
 
 export const DeclaredSkillSchema = z.object({
   name: z.string().trim().min(1),
   years: z.number().min(0).max(60),
-  selfRating: rating,
+  /** Null when the person didn't rate it: the evidence alone decides. */
+  selfRating: rating.nullable(),
 });
 export type DeclaredSkill = z.infer<typeof DeclaredSkillSchema>;
 

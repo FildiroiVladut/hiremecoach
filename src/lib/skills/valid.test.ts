@@ -24,4 +24,11 @@ describe("skill names", () => {
     const list = ["Menu development", "menu  development", "Wedding", "Bucharest", "Kitchen leadership"].map((name) => ({ name }));
     expect(cleanSkills(list).map((s) => s.name)).toEqual(["Menu development", "Kitchen leadership"]);
   });
+  it("regression: fragments an older reader saved (owner's draft, 2026-12-10)", () => {
+    const seen = ["a weekend", "cities", "by referral", "high-end night clubs", "Breakfast & brunch to party menus in", "Catering team serving 2", "Menus and team training in other", "Small private events to a 600-guest"];
+    for (const n of seen) expect([n, skillProblem(n)]).not.toEqual([n, null]);
+    // Still skills: "and" inside, a place-like word inside, an acronym at the end.
+    for (const n of ["Hiring & training", "Team leadership & training", "Hotel operations", "Food cost in Excel", "Wine pairing", "Allergens, special diets & wellness"])
+      expect([n, skillProblem(n)]).toEqual([n, null]);
+  });
 });

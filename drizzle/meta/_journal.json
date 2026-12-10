@@ -22,6 +22,13 @@
       "when": 1796904255790,
       "tag": "0002_setari",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796918306132,
+      "tag": "0003_placere",
+      "breakpoints": true
     }
   ]
 }
