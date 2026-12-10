@@ -1,0 +1,42 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { parseDocument, toCvImport } from "@/lib/cv/rules";
+import { readPdf } from "@/lib/cv/rules/reader";
+import { emptyDraft, emptyExperience, toAnswers, type Draft } from "@/app/quiz/draft";
+import { addCv } from "@/app/quiz/master";
+import { demoAnalysis } from "./demo";
+import { buildProfile } from "./build";
+
+/**
+ * Skill levels on the owner's two real CVs (private: never in the repo). Runs
+ * only with CV_NEW=<path to the newer CV> and the older one in
+ * test/fixtures/cv/private/. Uses the no-AI analysis, the same scoring code.
+ */
+const NOW = new Date(2026, 11, 10);
+const OLD = join(process.cwd(), "test/fixtures/cv/private/two-column.pdf");
+const NEW = process.env.CV_NEW ?? "";
+const read = async (f: string) => toCvImport(parseDocument(await readPdf(new Uint8Array(readFileSync(f))), {}, NOW), NOW);
+
+async function drafts() {
+  const [oldCv, newCv] = [await read(OLD), await read(NEW)];
+  let merged = addCv(emptyDraft(), oldCv, { label: "CV vechi", now: NOW }).draft;
+  merged = addCv(merged, newCv, { label: "CV nou", now: NOW }).draft;
+  merged = { ...merged, domains: ["hospitality", "software"] };
+  const unmerged: Draft = { ...merged, experiences: [...oldCv.experiences, ...newCv.experiences].map((e, i) => ({ ...emptyExperience(`r${i}`), ...e })) };
+  return { merged, unmerged };
+}
+
+export function levels(d: Draft) {
+  const quiz = toAnswers(d);
+  const profile = buildProfile(quiz, demoAnalysis(quiz, 2026), 2026);
+  return Object.fromEntries(profile.skills.map((s) => [s.name, s.level]));
+}
+
+describe.skipIf(!NEW || !existsSync(NEW) || !existsSync(OLD))("skill levels on both real CVs", () => {
+  it("task 2: the same history with every job listed twice gives the same levels", async () => {
+    const { merged } = await drafts();
+    const twice: Draft = { ...merged, experiences: [...merged.experiences, ...merged.experiences.map((e) => ({ ...e, id: `${e.id}-again` }))] };
+    expect(levels(twice)).toEqual(levels(merged));
+  });
+});

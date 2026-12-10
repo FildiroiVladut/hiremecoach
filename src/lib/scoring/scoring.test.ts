@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Experience } from "@/lib/quiz/schema";
-import { calibrate, collectFacts, evidenceBand, evidenceLevel } from "./evidence";
+import { calibrate, collectFacts, coveredYears, evidenceBand, evidenceLevel } from "./evidence";
 import { computeFitParts, fitScore, isExploreRole, isUnexpected, type UserSkill } from "./fit";
 
 const NOW = 2026;
@@ -135,5 +135,23 @@ describe("fit score", () => {
     expect(isExploreRole(5, p)).toBe(true);
     expect(isExploreRole(3, p)).toBe(false);
     expect(isExploreRole(5, { ...p, coverage: 50 })).toBe(false);
+  });
+});
+
+describe("paid years: each moment once", () => {
+  it("two jobs at the same time, or one job read twice, don't add up", () => {
+    const a = exp({ id: "a", startYear: 2018, endYear: 2020 });
+    expect(coveredYears([a], NOW)).toBe(2);
+    expect(coveredYears([a, { ...a, id: "a2" }], NOW)).toBe(2);
+    expect(coveredYears([a, exp({ id: "b", startYear: 2019, endYear: 2021 })], NOW)).toBe(3);
+    expect(coveredYears([a, exp({ id: "c", startYear: 2022, endYear: 2023 })], NOW)).toBe(3);
+  });
+  it("months narrow it; a same-year job is half a year", () => {
+    expect(coveredYears([exp({ startYear: 2026, startMonth: 6, endYear: 2026, endMonth: 9 })], NOW)).toBe(0.5);
+    expect(coveredYears([exp({ startYear: 2024, startMonth: 1, endYear: 2024, endMonth: 12 })], NOW)).toBe(1);
+  });
+  it("duplicates no longer push the band up", () => {
+    const short = exp({ startYear: 2025, endYear: 2026 });
+    expect(evidenceBand(collectFacts([short, { ...short, id: "x" }, { ...short, id: "y" }], false, NOW))).toEqual([5, 6]);
   });
 });

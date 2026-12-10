@@ -10,7 +10,7 @@ import { PAID_KINDS, type Experience } from "@/lib/quiz/schema";
 export type Band = readonly [min: number, max: number];
 
 export interface EvidenceFacts {
-  /** Years of paid use (job/freelance) across the linked experiences. */
+  /** Years of paid use (job/freelance) across the linked experiences, overlaps counted once. */
   paidYears: number;
   /** Linked experiences exist, and not all of them are courses. */
   hasPractice: boolean;
@@ -35,6 +35,32 @@ export function experienceYears(exp: Experience, currentYear: number): number {
   return Math.max(0.5, end - exp.startYear);
 }
 
+/** When an experience ran, in years on one axis: [start, end). Months refine it when known. */
+function span(exp: Experience, currentYear: number): [number, number] {
+  const start = exp.startYear + (exp.startMonth ? (exp.startMonth - 1) / 12 : 0);
+  let end = exp.endYear === null || exp.endYear === undefined ? currentYear : exp.endYear + (exp.endMonth ? exp.endMonth / 12 : 0);
+  if (end - start < 0.5) end = start + 0.5; // a same-year experience counts as half, as in experienceYears
+  return [start, end];
+}
+
+/**
+ * Years covered by the experiences, each moment counted once: two jobs held
+ * at the same time, or the same job read from two CVs, don't add up.
+ */
+export function coveredYears(exps: Experience[], currentYear: number): number {
+  const spans = exps.map((e) => span(e, currentYear)).sort((a, b) => a[0] - b[0]);
+  let total = 0;
+  let [from, to] = [-Infinity, -Infinity];
+  for (const [a, b] of spans) {
+    if (a > to) {
+      if (to > from) total += to - from;
+      [from, to] = [a, b];
+    } else to = Math.max(to, b);
+  }
+  if (to > from) total += to - from;
+  return Math.round(total * 100) / 100;
+}
+
 export function collectFacts(
   linked: Experience[],
   ledOrTaught: boolean,
@@ -42,7 +68,7 @@ export function collectFacts(
 ): EvidenceFacts {
   const paid = linked.filter((e) => PAID_KINDS.includes(e.kind));
   return {
-    paidYears: paid.reduce((sum, e) => sum + experienceYears(e, currentYear), 0),
+    paidYears: coveredYears(paid, currentYear),
     hasPractice: linked.some((e) => e.kind !== "curs"),
     quantified: linked.some((e) => /\d/.test(e.result) || QUANTITY.test(e.description)),
     leadershipTitle: paid.some((e) => LEADERSHIP_TITLE.test(e.role)),
