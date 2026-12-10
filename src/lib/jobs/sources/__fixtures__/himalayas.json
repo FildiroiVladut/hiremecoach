@@ -1,0 +1,115 @@
+{
+ "comments": "Search results come 20 to a page. Pass ?page=2, ?page=3 and so on for more; there is no cursor on search. Cursor pagination (nextCursor) is only on /jobs/api, the browse feed. 13/03/2026: The API has been updated to include the companySlug field in the response.",
+ "updatedAt": 1796920970,
+ "offset": 0,
+ "limit": 20,
+ "totalCount": 209,
+ "jobs": [
+  {
+   "title": "Senior Back-end Developer",
+   "excerpt": "Lemon. io helps companies in the US and Europe hire experienced engineers, from funded startups to teams like Klarna, Retool, and Pinterest.",
+   "companyName": "lemon.io",
+   "companySlug": "lemon-io",
+   "employmentType": "Full Time",
+   "minSalary": null,
+   "maxSalary": null,
+   "salaryPeriod": "annual",
+   "seniority": [
+    "Senior"
+   ],
+   "currency": "USD",
+   "locationRestrictions": [
+    "Australia",
+    "Austria",
+    "Belgium",
+    "Bulgaria",
+    "Canada",
+    "Croatia",
+    "Cyprus",
+    "Czechia",
+    "Denmark",
+    "Estonia",
+    "Finland",
+    "France",
+    "Germany",
+    "Greece",
+    "Iceland",
+    "Ireland",
+    "Italy",
+    "Latvia",
+    "Lithuania",
+    "Luxembourg",
+    "Malta",
+    "Mexico",
+    "Monaco",
+    "Netherlands",
+    "Norway",
+    "Poland",
+    "Portugal",
+    "Romania",
+    "Singapore",
+    "Slovakia",
+    "Slovenia",
+    "Spain",
+    "Sweden",
+    "Switzerland",
+    "United Kingdom",
+    "United States"
+   ],
+   "categories": [
+    "Fintech-Backend-Developer",
+    "Backend-Engineering",
+    "Backend-Development",
+    "Java-Backend-Developer",
+    "Backend-Engineer",
+    "Principal-Software-Engineer",
+    "AI-Backend-Engineer",
+    "API-Developer",
+    "Python-Backend-Developer",
+    "Backend-Developer-(Java-Spring-AWS)"
+   ],
+   "parentCategories": [
+    "Developer"
+   ],
+   "description": "<p>Lemon.io helps companies in the US and Europe hire experienced engineers, from funded startups to teams like Klarna, Retool, and Pinterest. We’ve been doing this since 2015, and more than 1,500 companies have hired engineers through us.</p><p>Currently, we have a few open positions from our client. AI Native Cloud, an end-to-end platform for the full generative AI lifecycle, combining the fastest LLM inference engine with state-of-the-art GPU cloud infrastructure. The Cloud team builds the GPU Clusters flagship IaaS product that provides high-performance, AI-ready GPU clusters through a self-serve cloud console, along with the virtualized infrastructure layer powering inference, RL, and fine-tuning products.</p><p><strong>Who we’re looking for</strong></p><p>Senior back-end developers with:</p><ul class=\"list-disc list-outside leading-3 -mt-2\">\n<li class=\"leading-normal -mb-2\"><p>5+ years of professional software development experience</p></li>\n<li class=\"leading-normal -mb-2\"><p>3+ years of commercial experience with Golang</p></li>\n<li class=\"leading-normal -mb-2\"><p>3+ years of commercial experience with distributed systems</p></li>\n<li class=\"leading-normal -mb-2\"><p>Demonstrated ownership of large-scale projects, driven end-to-end to completion, and experience writing high-performance, well-tested, production-quality code</p></li>\n<li class=\"leading-normal -mb-2\"><p>Strong systems knowledge across compute, networking, and storage, including concurrency, memory managem",
+   "pubDate": 1795719509,
+   "expiryDate": 1797702880,
+   "applicationLink": "https://himalayas.app/companies/lemon-io/jobs/senior-back-end-develope?utm_source=api",
+   "guid": "https://himalayas.app/companies/lemon-io/jobs/senior-back-end-develope"
+  },
+  {
+   "title": "Senior React Software Engineer (Romania, Remote)",
+   "excerpt": "• Contract type: B2B, full-time • Schedule: Flexible hours • Work arrangement: Fully remote About the company The company is dedicated to transforming the way insurance professionals work by delivering innovative digital solutions.",
+   "companyName": "TransilvaniaHR",
+   "companySlug": "transilvaniahr",
+   "employmentType": "Full Time",
+   "minSalary": null,
+   "maxSalary": null,
+   "salaryPeriod": "annual",
+   "seniority": [
+    "Senior"
+   ],
+   "currency": null,
+   "locationRestrictions": [
+    "Romania"
+   ],
+   "categories": [
+    "Front-End-Developer",
+    "Frontend-Engineer",
+    "React-Developer",
+    "React-Engineer",
+    "UI-Engineer",
+    "Frontend-Developer-(TypeScript-NextJS)",
+    "Frontend-React-Developer"
+   ],
+   "parentCategories": [
+    "Developer"
+   ],
+   "description": "<ul>\n<li>\n<strong>Contract type</strong>: B2B, full-time</li>\n<li>\n<strong>Schedule</strong>: Flexible hours</li>\n<li>\n<strong>Work arrangement</strong>: Fully remote</li>\n</ul><h3>About the company</h3><p>The company is dedicated to transforming the way insurance professionals work by delivering innovative digital solutions. Its focus is on building cutting-edge Chrome extensions and web applications that automate complex workflows, streamline processes, and enhance productivity. With a strong commitment to intuitive design and high performance, the team develops user-friendly tools that create real impact in the insurance industry.</p><h3>Role Summary</h3><p>Seeking a Frontend Engineer with strong skills in React and NextJS to develop a web portal and enhance a Chrome extension. The role covers building user-facing features, ensuring seamless integration, optimizing performance, and collaborating with cross-functional teams.</p><h3>Responsibilities</h3><ul>\n<li>Develop and maintain responsive UI components in React/NextJS. </li>\n<li>Design and maintain Chrome extension features (Manifest V3, APIs, security best practices).</li>\n<li>Integrate with backend services via REST or WebSockets.</li>\n<li>Optimize performance through efficient state management and profiling.</li>\n<li>Write unit and integration tests; ensure cross-browser compatibility.</li>\n<li>Contribute to code reviews, documentation, and agile processes.</li>\n<li>Monitor, troubleshoot, and resolve UI, performance,",
+   "pubDate": 1796662118,
+   "expiryDate": 1801846118,
+   "applicationLink": "https://himalayas.app/companies/transilvaniahr/jobs/senior-react-software-engineer-romania-remote?utm_source=api",
+   "guid": "https://himalayas.app/companies/transilvaniahr/jobs/senior-react-software-engineer-romania-remote"
+  }
+ ]
+}

@@ -1,0 +1,75 @@
+{
+ "apiVersion": "2.4.1",
+ "documentationUrl": "https://jobi.cy/apidocs",
+ "unifiedEndpoint": "https://jobicy.com/api/jobs",
+ "friendlyNotice": "Thanks for using Jobicy API! Please ensure Jobicy is clearly credited with a direct link to the source, and all application buttons redirect to the original job URL provided in this feed. That’s all! You might be building something amazing, we wish you the best of luck!",
+ "jobCount": 3,
+ "lastUpdate": "2026-12-10T16:00:23+00:00",
+ "nextCursor": "AwAAAABrGw8xAAAAAGsazEkAAAAAAAKRxfxM6jqS_FEjKxnkmIDC1jLiM4A7THEN_HNuDFok6i_sUSgmbZolVffXk15b_2apwel8s-zwIHcwRE34PmmpsdI",
+ "hasMore": true,
+ "appliedFilters": {
+  "count": 3,
+  "geo": "europe",
+  "tag": "react"
+ },
+ "statusCode": 200,
+ "success": true,
+ "jobs": [
+  {
+   "id": 168394,
+   "url": "https://jobicy.com/jobs/168394-senior-ai-product-engineer",
+   "jobSlug": "168394-senior-ai-product-engineer",
+   "jobTitle": "Senior AI Product Engineer",
+   "companySlug": "zone-co",
+   "companyName": "Zone &#038; Co",
+   "jobIndustry": [
+    "Software Engineering"
+   ],
+   "jobType": [
+    "Contract"
+   ],
+   "jobTypeSlugs": [
+    "contract"
+   ],
+   "jobLevelSlugs": [
+    "director"
+   ],
+   "jobGeo": "UK",
+   "jobLevel": "Director",
+   "jobExcerpt": "Zone &amp; Company Software Consulting LLC (“Zone”) is the ERP-native AI platform for financial operations, purpose-built for organizations running on Oracle NetSuite. We are redefining how finance teams operate by delivering an AI-powered system that automates, connects, and scales financial workflows directly within the ERP. As the AI operating system for finance teams in NetSuite,&hellip;",
+   "jobDescription": "<p>Zone &amp; Company Software Consulting LLC (“Zone”) is the ERP-native AI platform for financial operations, purpose-built for organizations running on Oracle NetSuite. We are redefining how finance teams operate by delivering an AI-powered system that automates, connects, and scales financial workflows directly within the ERP.</p>\n<p>As the AI operating system for finance teams in NetSuite, Zone enables more than 4,500 customers worldwide to run smarter, faster, and with greater accuracy. Our platform spans the full financial lifecycle, including Quote-to-Cash, Procure-to-Pay, Treasury, Payroll Management, and Record-to-Report, eliminating manual processes and unlocking real-time financial intelligence.</p>\n<p>By embedding intelligence directly into NetSuite, Zone helps finance teams move beyond reactive work to proactive, strategic impact. Learn more at<a href=\"http://www.zoneandco.com\" rel=\"nofollow ugc noopener\" target=\"_blank\"> www.zoneandco.com</a> or follow us on LinkedIn:<a href=\"http://linkedin.com/company/zoneandco\" rel=\"nofollow ugc noopener\" target=\"_blank\"> linkedin.com/company/zoneandco</a>.</p>\n<p><strong>About the Job:</strong></p>\n<p>The Senior AI Software Engineer acts as a high-leverage technical leader responsible for turning <a href=\"https://jobicy.com/company/zone-co\" target=\"_blank\" rel=\"noopener\">Zone &amp; Co</a>.’s 'Agentic Finance' vision into resilient, audit-ready production software. Operating in high-stakes ambiguity, this role owns the archit",
+   "pubDate": "2026-12-10T16:00:23+00:00",
+   "expiryDate": "2027-01-09T23:59:59+00:00"
+  },
+  {
+   "id": 168393,
+   "url": "https://jobicy.com/jobs/168393-engineering-manager-rewards",
+   "jobSlug": "168393-engineering-manager-rewards",
+   "jobTitle": "Engineering Manager, Rewards",
+   "companySlug": "consensys",
+   "companyName": "Consensys",
+   "jobIndustry": [
+    "Software Engineering"
+   ],
+   "jobType": [
+    "Full-Time"
+   ],
+   "jobTypeSlugs": [
+    "full-time"
+   ],
+   "jobLevelSlugs": [
+    "senior"
+   ],
+   "jobGeo": "EMEA,  USA",
+   "jobLevel": "Senior",
+   "jobExcerpt": "Please note that we are unable to consider applications from candidates based in France, Italy, or Germany for this role. Money is moving onto the internet, and the shift has a name: Open Money. This is money that is open, portable, agentic, and owned by you. MetaMask spent the last ten years building it; with&hellip;",
+   "jobDescription": "<p><em><strong>Please note that we are unable to consider applications from candidates based in France, Italy, or Germany for this role.</strong></em></p>\n<p>Money is moving onto the internet, and the shift has a name: <strong>Open Money. </strong>This is money that is open, portable, agentic, and owned by you. MetaMask spent the last ten years building it; with 100M+ downloads, users in ~190 countries, and trillions in cumulative transaction volume, it's the most trusted self-custodial financial platform on the internet. Now we're building the operating system for your money: one place to hold, move, grow, and use anything you own. Join a remote-first, global team rebuilding how money works: a problem that touches everyone, every day.</p>\n<p><strong>About MetaMask</strong></p>\n<p>We’re building for a future where the internet and world economy empower people through interactions based on consent, privacy, and free association. Where both communities and individuals flourish. To accomplish that, we’re working hard to make web3 accessible for everyone around the world.</p>\n<p>MetaMask is both a crypto wallet and a gateway to the decentralized web. Our tools help people create communities, play video games, access financial services, make payments, invest in assets, protect against economic turmoil, and more. Our browser extension and mobile platforms meet the needs of millions of users and developers across the world.</p>\n<p>Originally a humble key manager, today MetaMask serv",
+   "pubDate": "2026-12-10T16:00:21+00:00",
+   "expiryDate": "2027-01-09T23:59:59+00:00",
+   "salaryMin": 185000,
+   "salaryMax": 261000,
+   "salaryCurrency": "USD",
+   "salaryPeriod": "yearly"
+  }
+ ]
+}

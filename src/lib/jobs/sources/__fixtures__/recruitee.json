@@ -1,0 +1,28 @@
+{
+ "offers": [
+  {
+   "id": 2001,
+   "title": "Java Developer",
+   "careers_url": "https://example.recruitee.com/o/java-developer",
+   "location": "Iași, Romania",
+   "city": "Iași",
+   "country_code": "RO",
+   "remote": false,
+   "description": "<p>Build services in Java and Spring Boot.</p>",
+   "requirements": "<ul><li>3+ years Java</li></ul>",
+   "published_at": "2026-12-01 10:00:00 UTC"
+  },
+  {
+   "id": 2002,
+   "title": "Designer",
+   "careers_url": "https://example.recruitee.com/o/designer",
+   "location": "Berlin, Germany",
+   "city": "Berlin",
+   "country_code": "DE",
+   "remote": false,
+   "description": "<p>Design.</p>",
+   "requirements": "",
+   "published_at": "2026-12-01 10:00:00 UTC"
+  }
+ ]
+}

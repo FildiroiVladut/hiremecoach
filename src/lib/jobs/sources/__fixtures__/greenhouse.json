@@ -1,0 +1,93 @@
+{
+ "meta": {
+  "total": 339
+ },
+ "jobs": [
+  {
+   "absolute_url": "https://jobs.elastic.co/jobs?gh_jid=7768040&gh_jid=7768040",
+   "education": "education_optional",
+   "internal_job_id": 3402195,
+   "location": {
+    "name": "Belgium"
+   },
+   "id": 7768040,
+   "updated_at": "2026-12-08T14:44:03-05:00",
+   "requisition_id": "R11427",
+   "title": "Account Executive Public Sector",
+   "company_name": "Elastic",
+   "first_published": "2026-05-18T07:14:45-04:00",
+   "language": "en",
+   "application_deadline": null,
+   "content": "&lt;div class=&quot;content-intro&quot;&gt;&lt;p&gt;Elastic, the Search AI Company, enables everyone to find the answers they need in real time, using all their data, at scale — unleashing the potential of businesses and people. The Elastic Search AI Platform, used by more than 50% of the Fortune 500, brings together the precision of search and the intelligence of AI to enable everyone to accelerate the results that matter. By taking advantage of all structured and unstructured data — securing and protecting private information more effectively — Elastic’s complete, cloud-based solutions for search, security, and observability help organizations deliver on the promise of AI.&lt;/p&gt;&lt;/div&gt;&lt;p data-start=&quot;0&quot; data-end=&quot;543&quot;&gt;&lt;strong data-start=&quot;0&quot; data-end=&quot;20&quot;&gt;What Is The Role&lt;/strong&gt;&lt;/p&gt;\n&lt;p&gt;Elastic, the Search Analytics company, is seeking a dynamic Public Sector Account Executive. To excel as an Account Executive at &lt;strong&gt;Elastic&lt;/strong&gt;, you need a blend of high-level technical curiosity and the gravitas of a value-based seller. Because Elastic isn&#39;t just a &quot;product&quot; but a versatile search, observability, and security platform, the role requires moving beyond simple transactions to solving complex data problems.&lt;/p&gt;\n&lt;p&gt;As a Public Sector Enterprise Account Executive, you will be an integral part of our growth strategy. You will drive net-new revenue and expan",
+   "departments": [
+    {
+     "id": 220459,
+     "name": "Sales - EMEA - North",
+     "child_ids": [],
+     "parent_id": 220397
+    }
+   ],
+   "offices": [
+    {
+     "id": 80197,
+     "name": "Belgium",
+     "location": null,
+     "child_ids": [],
+     "parent_id": 80176
+    }
+   ],
+   "ai_disclaimer": null,
+   "include_ai_disclaimer": null,
+   "ai_opt_out_request_url": "http://app.greenhouse.io/ai_opt_out_request/job_post/7768040/ai_opt_out"
+  },
+  {
+   "absolute_url": "https://jobs.elastic.co/jobs?gh_jid=8244449&gh_jid=8244449",
+   "education": "education_optional",
+   "internal_job_id": 3567187,
+   "location": {
+    "name": "United States"
+   },
+   "id": 8244449,
+   "updated_at": "2026-12-08T14:44:03-05:00",
+   "requisition_id": "R12486",
+   "title": "Analytics Engineer, HR Analytics",
+   "company_name": "Elastic",
+   "first_published": "2026-10-05T14:27:13-04:00",
+   "language": "en",
+   "application_deadline": null,
+   "content": "&lt;div class=&quot;content-intro&quot;&gt;&lt;p&gt;Elastic, the Search AI Company, enables everyone to find the answers they need in real time, using all their data, at scale — unleashing the potential of businesses and people. The Elastic Search AI Platform, used by more than 50% of the Fortune 500, brings together the precision of search and the intelligence of AI to enable everyone to accelerate the results that matter. By taking advantage of all structured and unstructured data — securing and protecting private information more effectively — Elastic’s complete, cloud-based solutions for search, security, and observability help organizations deliver on the promise of AI.&lt;/p&gt;&lt;/div&gt;&lt;h3&gt;&lt;strong&gt;What is The Role&lt;/strong&gt;&lt;/h3&gt;\n&lt;p&gt;This is a hands-on build role that will develop and maintain HR&#39;s data pipelines on our GCP/BigQuery/dbt data model, with an AI-powered analytics layer on top. Core platform infrastructure is provisioned centrally; you&#39;ll help configure HR-specific pipelines and dbt modeling work on top of it, in partnership with our data scientist, and stand up recruiting reporting and insights as the first production use case on the new stack. This role reports directly to the Director of HR Analytics, with high visibility into architecture and stakeholder-facing decisions from day one.&lt;/p&gt;\n&lt;p&gt;Your mission is to move the organization away from manual reporting and toward a mature, self-service environment",
+   "departments": [
+    {
+     "id": 69095,
+     "name": "HR Systems & Analytics",
+     "child_ids": [],
+     "parent_id": 74819
+    }
+   ],
+   "offices": [
+    {
+     "id": 73204,
+     "name": "United States",
+     "location": null,
+     "child_ids": [
+      51927,
+      69277,
+      85933,
+      87403,
+      20729,
+      20746,
+      20743,
+      44935,
+      44931,
+      44937,
+      44936
+     ],
+     "parent_id": 79984
+    }
+   ],
+   "ai_disclaimer": null,
+   "include_ai_disclaimer": null,
+   "ai_opt_out_request_url": "http://app.greenhouse.io/ai_opt_out_request/job_post/8244449/ai_opt_out"
+  }
+ ]
+}

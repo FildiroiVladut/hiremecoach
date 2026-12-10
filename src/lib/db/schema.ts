@@ -7,10 +7,13 @@ import {
   serial,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import type { QuizAnswers } from "@/lib/quiz/schema";
 import type { FitParts, RequiredSkill } from "@/lib/scoring/fit";
+import type { ParsedJob } from "@/lib/jobs/parse";
+import type { SourcedJob } from "@/lib/jobs/sources/types";
 
 /** The entities from the spec's data model. */
 
@@ -218,3 +221,39 @@ export const emailMessages = pgTable("email_messages", {
   note: text("note"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Jobs fetched from a source or pasted, shared by every user: one row per
+ * (source, externalId). `parsed` is the local reading of the ad (parseJob).
+ */
+export const jobs = pgTable(
+  "jobs",
+  {
+    id: serial("id").primaryKey(),
+    source: text("source").notNull(),
+    externalId: text("external_id").notNull(),
+    url: text("url").notNull(),
+    title: text("title").notNull(),
+    company: text("company").notNull(),
+    location: text("location").notNull(),
+    remote: boolean("remote").notNull().default(false),
+    postedAt: timestamp("posted_at", { withTimezone: true }),
+    raw: jsonb("raw").$type<SourcedJob>().notNull(),
+    parsed: jsonb("parsed").$type<ParsedJob>(),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("jobs_source_external_idx").on(t.source, t.externalId)],
+);
+
+/** One row per call to a source: the cache window and Jooble's daily count read it. */
+export const jobFetches = pgTable(
+  "job_fetches",
+  {
+    id: serial("id").primaryKey(),
+    source: text("source").notNull(),
+    queryKey: text("query_key").notNull(),
+    jobIds: jsonb("job_ids").$type<number[]>().notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("job_fetches_source_at_idx").on(t.source, t.at)],
+);

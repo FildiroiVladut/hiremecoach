@@ -1,0 +1,21 @@
+{
+ "count": 1,
+ "results": [
+  {
+   "id": "4987654321",
+   "title": "Head Chef",
+   "description": "An award-winning restaurant is looking for a Head Chef …",
+   "redirect_url": "https://www.adzuna.co.uk/jobs/land/ad/4987654321",
+   "created": "2026-12-06T09:00:00Z",
+   "company": {
+    "display_name": "Restaurant group (anon)"
+   },
+   "location": {
+    "display_name": "London, UK"
+   },
+   "salary_min": 42000,
+   "salary_max": 48000,
+   "contract_time": "full_time"
+  }
+ ]
+}
