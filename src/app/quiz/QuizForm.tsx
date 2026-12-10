@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { submitQuiz } from "@/app/actions";
+import { repeatedError } from "@/lib/quiz/repeated";
 import { Pills, Rating } from "@/components/controls";
 import { AboutStep } from "./AboutStep";
 import { ProfileStep } from "./ProfileStep";
@@ -10,7 +11,6 @@ import { AskCards, FollowUp } from "./AskCards";
 import { ExperienceCard, ExperienceRow, HistoryIssues, type FocusField } from "./ExperienceCard";
 import { DomainDial } from "@/components/DomainDial";
 import { DOMAINS } from "@/lib/quiz/domains";
-import { AboutShape, migrateAbout } from "@/lib/quiz/about";
 import {
   emptyDraft,
   emptyExperience,
@@ -26,32 +26,7 @@ import {
 
 
 
-function aboutFrom(d: Partial<Draft>): Draft["about"] {
-  const parsed = AboutShape.safeParse(migrateAbout(d.about, d.goals as { minSalary?: unknown } | undefined));
-  return parsed.success ? parsed.data : emptyDraft().about;
-}
-
-/** Reads the autosaved draft (the PDF is never saved: too big). Browser only. */
-export function loadDraft(): Draft | null {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (!saved) return null;
-    const d = JSON.parse(saved) as Partial<Draft>;
-    const empty = emptyDraft();
-    // Drafts saved by an older version may lack newer fields: fill them from an empty draft.
-    return adoptSaved({
-      ...empty,
-      ...d,
-      // A draft from before "Despre tine" was structured: converted, or started over.
-      about: aboutFrom(d),
-      goals: { ...empty.goals, ...d.goals },
-      cv: { ...empty.cv, ...d.cv, pdfBase64: null, pdfName: null },
-    });
-  } catch {
-    localStorage.removeItem(STORAGE_KEY);
-    return null;
-  }
-}
+export { loadDraft } from "./load";
 
 export function QuizForm({ initial }: { initial: Draft | null }) {
   const [draft, setDraft] = useState<Draft>(() => initial ?? emptyDraft());
@@ -106,6 +81,12 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
         setStep(s);
         return setError(problem);
       }
+    }
+    // The same job twice would count its evidence twice: back to the timeline to merge it.
+    const repeated = repeatedError(toAnswers(draft).experiences);
+    if (repeated) {
+      setStep(stepOf("profil"));
+      return setError(repeated);
     }
     setError(null);
     startTransition(async () => {

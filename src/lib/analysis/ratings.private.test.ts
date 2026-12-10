@@ -7,6 +7,7 @@ import { emptyDraft, emptyExperience, toAnswers, type Draft } from "@/app/quiz/d
 import { addCv, adoptSaved } from "@/app/quiz/master";
 import { demoAnalysis } from "./demo";
 import { buildProfile, NO_PROOF } from "./build";
+import { repeatedJobs } from "@/lib/quiz/repeated";
 
 /**
  * Skill levels on the owner's two real CVs (private: never in the repo). Runs
@@ -100,5 +101,21 @@ describe.skipIf(!NEW || !existsSync(NEW) || !existsSync(OLD))("skill levels on b
     const fake = junk.map((j) => ({ name: j.name, category: "Operațiuni" as const, evidenceExperienceIds: quiz.experiences.map((e) => e.id), proposedLevel: 8, ledOrTaught: false, inferred: true, marketDemand: "medie" as const, evidenceNote: "" }));
     const names = buildProfile(quiz, { ...ai, skills: [...ai.skills, ...fake] }, 2026).skills.map((s) => s.name);
     for (const j of junk) expect(names).not.toContain(j.name);
+  });
+  it("task 7: a profile from the unmerged list is flagged; the re-run has 14 jobs, each once", async () => {
+    const { merged, unmerged } = await drafts();
+    const stale = toAnswers(unmerged);
+    expect(stale.experiences.length).toBeGreaterThanOrEqual(20);
+    expect(repeatedJobs(stale.experiences, NOW).length).toBeGreaterThan(0);
+    // "Refă analiza" sends this browser's draft, merged on load.
+    const fresh = toAnswers(adoptSaved(merged));
+    expect(fresh.experiences).toHaveLength(14);
+    expect(repeatedJobs(fresh.experiences, NOW)).toEqual([]);
+    const profile = buildProfile(fresh, demoAnalysis(fresh, 2026), 2026);
+    const byId = new Map(fresh.experiences.map((e) => [e.id, e]));
+    for (const s of profile.skills) {
+      const jobs = s.experienceKeys.map((k) => `${byId.get(k)!.role} @ ${byId.get(k)!.organization}`);
+      expect([s.name, jobs.length]).toEqual([s.name, new Set(jobs).size]);
+    }
   });
 });

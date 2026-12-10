@@ -3,7 +3,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { getLatestProfile } from "@/lib/profiles";
 import { getUserId } from "@/lib/session";
+import { repeatedJobs } from "@/lib/quiz/repeated";
 import { DirectionCard } from "./DirectionCard";
+import { RedoAnalysis } from "./RedoAnalysis";
 
 export const metadata: Metadata = { title: "Profilul tău" };
 
@@ -34,6 +36,8 @@ async function ProfileView() {
   }
 
   const { profile, skills, directions } = data;
+  // Analysed before every source was merged: the same job counted two or three times.
+  const repeated = repeatedJobs(profile.quizAnswers.experiences);
   const main = directions.filter((d) => !d.explore);
   const explore = directions.filter((d) => d.explore);
   const followed = directions.filter((d) => d.confirmed).length;
@@ -48,6 +52,7 @@ async function ProfileView() {
         <h1 className="m-0 text-[38px] leading-[1.12]">Imaginea sinceră</h1>
         <p className="m-0 text-[17px] leading-relaxed text-body">{profile.summary}</p>
       </section>
+      {repeated.length > 0 && <RedoAnalysis entries={profile.quizAnswers.experiences.length} repeated={repeated} />}
 
       <section className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end justify-between gap-3">

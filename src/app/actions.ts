@@ -7,6 +7,7 @@ import { buildProfile } from "@/lib/analysis/build";
 import { AnalysisError, analyzeWithClaude, hasClaudeCredentials } from "@/lib/analysis/claude";
 import { demoAnalysis } from "@/lib/analysis/demo";
 import { saveProfile, updateDirection } from "@/lib/profiles";
+import { repeatedError } from "@/lib/quiz/repeated";
 import { QuizAnswersSchema } from "@/lib/quiz/schema";
 import { ensureUserId, getUserId } from "@/lib/session";
 import { getResultsLanguage, RESULTS_LANGUAGES, saveResultsLanguage } from "@/lib/settings";
@@ -20,6 +21,9 @@ export async function submitQuiz(raw: unknown): Promise<SubmitResult> {
     return { error: parsed.error.issues[0]?.message ?? "Răspunsurile nu sunt complete." };
   }
   const quiz = parsed.data;
+  // The same job twice would count its evidence twice: the timeline merges them first.
+  const repeated = repeatedError(quiz.experiences);
+  if (repeated) return { error: repeated };
 
   const useClaude = hasClaudeCredentials();
   const userId = await ensureUserId();
