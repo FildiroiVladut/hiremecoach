@@ -1,3 +1,4 @@
+import { monthsCovered as monthsOfPeriods } from "@/lib/dates/handover";
 import { extractFacts, strongestFact } from "@/lib/cv/facts";
 import { fold } from "@/lib/cv/rules/text";
 import type { Esco } from "@/lib/jobs/esco";
@@ -147,13 +148,7 @@ export function roleOf(title: string): string {
 
 /** Months covered by the experiences, parallel ones counted once. */
 export function monthsCovered(exps: MasterExperience[], now: Date): number {
-  const months = new Set<number>();
-  for (const e of exps) {
-    const start = e.startYear * 12 + (e.startMonth ?? 1);
-    const end = e.endYear === null ? now.getFullYear() * 12 + now.getMonth() + 1 : e.endYear * 12 + (e.endMonth ?? 12);
-    for (let m = start; m <= end; m++) months.add(m);
-  }
-  return months.size;
+  return monthsOfPeriods(exps, now);
 }
 
 /** The ad's own words when they read as a skill name ("paste proaspete", "Node.js"), else the label. */

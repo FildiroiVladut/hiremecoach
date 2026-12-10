@@ -31,6 +31,8 @@ export const ExperienceSchema = z.object({
   /** Months, when known (1–12). Older answers and year-only CVs have none. */
   startMonth: z.number().int().min(1).max(12).nullable().optional(),
   endMonth: z.number().int().min(1).max(12).nullable().optional(),
+  /** A year-only end handed over to a year-only start: the month confirmed by the person. */
+  handoverMonth: z.number().int().min(1).max(12).nullable().optional(),
   description: z.string().trim().default(""),
   result: z.string().trim().default(""),
   /** Awards and guides of the place or the person (MICHELIN, Gambero Rosso…): proof for the craft, never skills themselves. */

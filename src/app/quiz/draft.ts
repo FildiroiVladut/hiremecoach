@@ -39,6 +39,8 @@ export interface DraftExperience {
   /** Months (1–12) when known; a year-only period has none. */
   startMonth?: number | null;
   endMonth?: number | null;
+  /** Year-only end shared with the next block's year-only start: the month the person says they changed jobs (unset: June is proposed). */
+  handoverMonth?: number | null;
   location?: string;
   /** What kind of firm, when its name isn't known yet: "fotovoltaice". */
   sector?: string;
@@ -303,6 +305,7 @@ export function toAnswers(d: Draft): QuizAnswers {
       endYear: e.ongoing ? null : Number(e.endYear),
       startMonth: e.startMonth ?? null,
       endMonth: e.ongoing ? null : (e.endMonth ?? null),
+      ...(e.handoverMonth ? { handoverMonth: e.handoverMonth } : {}),
       // The guides and awards a kitchen carries are evidence too: they go to the analysis with the description.
       description: e.description.trim(),
       recognitions: e.recognitions ?? [],

@@ -5,7 +5,7 @@ import { readFreeText } from "@/lib/cv/freetext";
 import { parseCvText, toCvImport } from "@/lib/cv/rules";
 import { emptyDraft, toAnswers, type Draft } from "./draft";
 import { emptyExperience, type DraftExperience } from "./draft";
-import { addCv, addSource, adoptSaved, duplicates, answerAsk, confirmBlock, gapsOf, moveToLane, packRows, removeSource, resolveConflict, sourceId, statsOf, undoMerge } from "./master";
+import { addCv, addSource, adoptSaved, overlapsFor, handoverFrom, duplicates, answerAsk, confirmBlock, gapsOf, moveToLane, packRows, removeSource, resolveConflict, sourceId, statsOf, undoMerge } from "./master";
 
 const NOW = new Date(2026, 11, 10);
 const cvText = readFileSync(join(process.cwd(), "test/fixtures/cv/two-careers-anon.txt"), "utf8");
@@ -192,5 +192,29 @@ describe("same years as another block", () => {
     expect(overlapsFor(d, "s", NOW)).toEqual([]);
     d = markParallel(d, "b", "a");
     expect([overlapsFor(d, "a", NOW), overlapsFor(d, "b", NOW)]).toEqual([[], []]);
+  });
+});
+
+describe("8. year-only handovers", () => {
+  const NOW8 = new Date(2026, 11, 10);
+  const block = (id: string, role: string, startYear: string, endYear: string, more: Partial<ReturnType<typeof emptyExperience>> = {}) => ({ ...emptyExperience(id), role, organization: role, startYear, endYear, ongoing: !endYear, ...more });
+  it("a saved year-only block stays year-only (no January or December made up)", () => {
+    const d = adoptSaved({ ...emptyDraft(), experiences: [block("a", "Analyst", "2023", "2025"), block("b", "Lead", "2025", "")] });
+    expect(d.experiences.map((e) => [e.startMonth ?? null, e.endMonth ?? null])).toEqual([[null, null], [null, null]]);
+  });
+  it("2023 – 2025 · 2025 – prezent: one row, not asked, counted once", () => {
+    const d = { ...emptyDraft(), experiences: [block("a", "Analyst", "2023", "2025"), block("b", "Lead", "2025", "")] };
+    expect(overlapsFor(d, "b", NOW8)).toEqual([]);
+    expect([...packRows(d.experiences, NOW8).values()]).toEqual([0, 0]);
+    expect(statsOf(d.experiences, NOW8).years).toBe(4);
+    expect(handoverFrom(d.experiences, "a")).toMatchObject({ year: 2025, month: 6, confirmed: false });
+  });
+  it("month-precise dates that overlap are still asked; one shared month is a handover", () => {
+    const d = { ...emptyDraft(), experiences: [block("a", "Analyst", "2023", "2025", { endMonth: 10 }), block("b", "Lead", "2025", "", { startMonth: 2 })] };
+    expect(overlapsFor(d, "b", NOW8).map((e) => e.id)).toEqual(["a"]);
+    const one = { ...emptyDraft(), experiences: [block("a", "Analyst", "2023", "2025", { endMonth: 2 }), block("b", "Lead", "2025", "", { startMonth: 2 })] };
+    expect(overlapsFor(one, "b", NOW8)).toEqual([]);
+    const e = { ...emptyDraft(), experiences: [block("a", "Analyst", "2023", "2025", { startMonth: 1, endMonth: 10 }), block("b", "Lead", "2024", "2025", { startMonth: 2, endMonth: 9 })] };
+    expect(overlapsFor(e, "b", NOW8).map((x) => x.id)).toEqual(["a"]);
   });
 });

@@ -4,7 +4,7 @@ import { useRef, type KeyboardEvent } from "react";
 import { laneName } from "@/lib/cv/lanes";
 import { SOURCE_TAG, type Source } from "@/lib/cv/entry";
 import type { DraftExperience } from "./draft";
-import { blockMonths, monthLabel, packRows, type Gap } from "./master";
+import { monthLabel, packRows, spansOf, type Gap } from "./master";
 
 /**
  * The timeline: one lane per domain, blocks placed by their months. Wide
@@ -145,7 +145,7 @@ function useKeys(props: TimelineProps, orientation: "h" | "v") {
   const byLane = props.lanes.map((lane) =>
     props.experiences
       .filter((e) => e.lane === lane)
-      .map((e) => ({ e, m: blockMonths(e, props.now) }))
+      .map((e) => ({ e, m: spansOf(props.experiences, props.now).get(e.id) ?? null }))
       .filter((x): x is { e: DraftExperience; m: [number, number] } => !!x.m)
       .sort((a, b) => a.m[0] - b.m[0]),
   );
@@ -285,7 +285,8 @@ export function TimelineWide(props: TimelineProps) {
         <div className="relative flex flex-col" style={{ gap: SEAM }}>
           {props.lanes.map((lane) => {
             const items = props.experiences.filter((e) => e.lane === lane);
-            const rows = packRows(items, props.now);
+            const spans = spansOf(props.experiences, props.now);
+            const rows = packRows(items, props.now, spans);
             const n = Math.max(1, ...[...rows.values()].map((r) => r + 1));
             const height = n === 1 ? 112 : 16 + n * 52;
             return (
@@ -314,7 +315,7 @@ export function TimelineWide(props: TimelineProps) {
                     />
                   ))}
                   {items.map((e) => {
-                    const m = blockMonths(e, props.now);
+                    const m = spans.get(e.id);
                     if (!m) return null;
                     const left = pct(m[0]);
                     const width = Math.max(0.6, pct(m[1] + 1) - left);
@@ -460,7 +461,8 @@ export function TimelineTall(props: TimelineProps) {
           </div>
           {props.lanes.map((lane) => {
             const items = props.experiences.filter((e) => e.lane === lane);
-            const rows = packRows(items, props.now);
+            const spans = spansOf(props.experiences, props.now);
+            const rows = packRows(items, props.now, spans);
             const n = Math.max(1, ...[...rows.values()].map((r) => r + 1));
             return (
               <div
@@ -501,7 +503,7 @@ export function TimelineTall(props: TimelineProps) {
                     />
                   ))}
                   {items.map((e) => {
-                    const m = blockMonths(e, props.now);
+                    const m = spans.get(e.id);
                     if (!m) return null;
                     const r = rows.get(e.id) ?? 0;
                     const h = Math.max(22, top(m[0]) - top(m[1] + 1));

@@ -1,5 +1,6 @@
 import { cleanSkills } from "@/lib/skills/valid";
 import { metricOf, strongestFact } from "@/lib/cv/facts";
+import { handoversOf, monthSpans, onlySharedYear, sharedShare, type Period } from "@/lib/dates/handover";
 import { bestMatch, combine, monthsOf, normOrg, orgScore, overlap, titleScore } from "@/lib/cv/merge";
 import { GROUP_TITLE, groupedRoles } from "@/lib/cv/rules/group";
 import { fold } from "@/lib/cv/rules/text";
@@ -352,9 +353,10 @@ export function adoptSaved(input: Draft): Draft {
   const id = nextId(d.experiences);
   const blocks: DraftExperience[] = [];
   for (const e of legacy) {
-    const start = e.startYear ? (e.startMonth ? `${e.startYear}-${String(e.startMonth).padStart(2, "0")}` : `${e.startYear}-01`) : null;
+    // A year-only period stays year-only: no January or December made up for it.
+    const start = e.startYear ? (e.startMonth ? `${e.startYear}-${String(e.startMonth).padStart(2, "0")}` : e.startYear) : null;
     const endY = e.ongoing ? "" : e.endYear || e.startYear;
-    const end = endY ? (e.endMonth ? `${endY}-${String(e.endMonth).padStart(2, "0")}` : `${endY}-12`) : null;
+    const end = endY ? (e.endMonth ? `${endY}-${String(e.endMonth).padStart(2, "0")}` : endY) : null;
     const typed = !e.fromCv;
     const sure = (f?: Field) => (typed ? 0.9 : (f?.confidence ?? 0.8));
     const base = (role: string, org: string, extra: Partial<SourceEntry> = {}): SourceEntry => {
@@ -501,6 +503,47 @@ export const moveToLane = (d: Draft, blockId: string, lane: string): Draft => ({
 // ---------- the timeline's geometry ----------
 
 /** A block's months [from, to] on the timeline; a year-only period spans its whole years. */
+const periodOfBlock = (e: DraftExperience): Period | null => {
+  const y = Number(e.startYear);
+  if (!y) return null;
+  return { startYear: y, startMonth: e.startMonth, endYear: e.ongoing ? null : Number(e.endYear) || y, endMonth: e.ongoing ? null : e.endMonth, handoverMonth: e.handoverMonth };
+};
+
+/**
+ * The months each block covers, year-only handovers split (see dates/handover):
+ * "2023 – 2025 · 2025 – prezent" sits on one row and counts 2025 once.
+ * Courses never hand over to jobs.
+ */
+export function spansOf(exps: DraftExperience[], now = new Date()): Map<string, [number, number]> {
+  const work = exps.filter((e) => e.kind !== "curs");
+  const out = new Map<string, [number, number]>();
+  monthSpans(work.map(periodOfBlock), now).forEach((s, i) => s && out.set(work[i].id, s));
+  for (const e of exps) if (e.kind === "curs") {
+    const m = blockMonths(e, now);
+    if (m) out.set(e.id, m);
+  }
+  return out;
+}
+
+/**
+ * Asked as parallel: half of the shorter block shared, or, where both dates
+ * that meet are month-precise, 2+ shared months (one shared month is a handover).
+ */
+function realOverlap(a: DraftExperience, b: DraftExperience, x: [number, number] | null, y: [number, number] | null): boolean {
+  if (!x || !y) return false;
+  if (sharedShare(x, y) >= 0.5) return true;
+  const [first, next] = x[0] <= y[0] ? [a, b] : [b, a];
+  const precise = !!next.startMonth && (!!first.endMonth || first.ongoing);
+  return precise && Math.min(x[1], y[1]) - Math.max(x[0], y[0]) + 1 >= 2;
+}
+
+/** The handover out of this block, if its end year is the next block's start year: for the "exact month?" chip. */
+export function handoverFrom(exps: DraftExperience[], id: string): { next: DraftExperience; year: number; month: number; confirmed: boolean } | null {
+  const work = exps.filter((e) => e.kind !== "curs");
+  const h = handoversOf(work.map(periodOfBlock)).find((x) => work[x.first].id === id);
+  return h ? { next: work[h.next], year: h.year, month: h.month, confirmed: h.confirmed } : null;
+}
+
 export function blockMonths(e: DraftExperience, now = new Date()): [number, number] | null {
   const s = spanOf(e);
   return monthsOf(s, now);
@@ -514,9 +557,10 @@ export interface Gap {
 
 /** Spans over 6 months with no block on any lane, between the first block and today. */
 export function gapsOf(exps: DraftExperience[], dismissed: string[] = [], now = new Date()): Gap[] {
+  const all = spansOf(exps, now);
   const spans = exps
     .filter((e) => e.kind !== "curs")
-    .map((e) => blockMonths(e, now))
+    .map((e) => all.get(e.id))
     .filter((x): x is [number, number] => !!x)
     .sort((a, b) => a[0] - b[0]);
   const gaps: Gap[] = [];
@@ -542,9 +586,10 @@ export interface Stats {
 /** The four tiles: blocks, years covered (overlaps counted once), lanes in use, blocks told by 2+ sources. */
 export function statsOf(exps: DraftExperience[], now = new Date()): Stats {
   const covered = new Set<number>();
+  const spans = spansOf(exps, now);
   for (const e of exps) {
     if (e.kind === "curs") continue;
-    const m = blockMonths(e, now);
+    const m = spans.get(e.id);
     if (m) for (let i = m[0]; i <= m[1]; i++) covered.add(i);
   }
   const work = exps.filter((e) => e.kind !== "curs" && (e.startYear || e.role));
@@ -557,11 +602,11 @@ export function statsOf(exps: DraftExperience[], now = new Date()): Stats {
 }
 
 /** Sub-rows inside a lane, so blocks that overlap in time never cover each other. */
-export function packRows(exps: DraftExperience[], now = new Date()): Map<string, number> {
+export function packRows(exps: DraftExperience[], now = new Date(), spans = spansOf(exps, now)): Map<string, number> {
   const rows: number[] = [];
   const out = new Map<string, number>();
   const sorted = exps
-    .map((e) => ({ e, m: blockMonths(e, now) }))
+    .map((e) => ({ e, m: spans.get(e.id) ?? null }))
     .filter((x): x is { e: DraftExperience; m: [number, number] } => !!x.m)
     .sort((a, b) => a.m[0] - b.m[0] || b.m[1] - a.m[1]);
   for (const { e, m } of sorted) {
@@ -653,6 +698,7 @@ export function duplicates(exps: DraftExperience[], now = new Date()): string[] 
 export function overlapsFor(d: Draft, id: string, now = new Date()): DraftExperience[] {
   const a = d.experiences.find((e) => e.id === id);
   if (!a || !a.startYear || a.kind === "curs") return [];
+  const spans = spansOf(d.experiences, now);
   return d.experiences.filter(
     (b) =>
       b.id !== a.id &&
@@ -660,26 +706,11 @@ export function overlapsFor(d: Draft, id: string, now = new Date()): DraftExperi
       b.kind !== "curs" &&
       !a.parallelWith?.includes(b.id) &&
       !b.parallelWith?.includes(a.id) &&
-      overlap(...handover(a, b), now) >= 0.5,
+      !onlySharedYear(periodOfBlock(a)!, periodOfBlock(b)!, now) &&
+      realOverlap(a, b, spans.get(a.id) ?? null, spans.get(b.id) ?? null),
   );
 }
 
-/**
- * "2022 – 2024" then "2024 – 2025", both without months: a change of job
- * during 2024, not a year of both. The shared year is split, the first block
- * ending in June and the next starting in July. Blocks starting the same year
- * stay as they are: nothing says which came first.
- */
-function handover(a: DraftExperience, b: DraftExperience) {
-  const [x, y] = [spanOf(a), spanOf(b)];
-  const [first, next, fs, ns] = a.startYear <= b.startYear ? [a, b, x, y] : [b, a, y, x];
-  const yearOnly = !first.endMonth && !next.startMonth && !first.ongoing;
-  if (yearOnly && first.startYear !== next.startYear && (first.endYear || first.startYear) === next.startYear) {
-    fs.end = `${next.startYear}-06`;
-    ns.start = `${next.startYear}-07`;
-  }
-  return [x, y] as const;
-}
 
 /** "Yes, in parallel": stored on both blocks, so neither asks again. */
 export function markParallel(d: Draft, a: string, b: string): Draft {

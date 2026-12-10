@@ -21,6 +21,7 @@ export interface MasterExperience {
   endYear: number | null;
   startMonth?: number | null;
   endMonth?: number | null;
+  handoverMonth?: number | null;
   description: string;
   result: string;
   recognitions?: string[];
