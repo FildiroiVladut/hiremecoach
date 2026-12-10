@@ -8,7 +8,8 @@ import { CEFR_LEVELS } from "@/lib/quiz/about";
 import type { Experience, QuizAnswers } from "@/lib/quiz/schema";
 import { coveredYears, withoutDurations } from "@/lib/scoring/evidence";
 import { findSkill, fitScore, type FitParts } from "@/lib/scoring/fit";
-import { pullFor } from "@/lib/analysis/demo";
+import { catalogRole } from "@/lib/analysis/demo";
+import { areasFromTitle, estimatePull } from "@/lib/scoring/pull";
 
 /**
  * The results page as data: every sentence on it comes from a rule here, so
@@ -63,6 +64,8 @@ export interface Results {
     fit: number;
     pull: number;
     pullEstimated: boolean;
+    /** One short line per term of the estimate: "Ales primul pe Dial", "Ți-a plăcut (5) la Barko". */
+    pullWhy: string[];
     unexpected: boolean;
     why: string;
     gap: string;
@@ -338,16 +341,17 @@ export function buildResults(input: ResultsInput, now = new Date()): Results {
     honestPicture: honestPicture(exps, lanes, years, skills[0]?.name ?? null),
     recognitions: recognitionsOf(exps),
     roles: input.directions.map((d) => {
-      // Rules profiles saved before the pull read the dial and the goal had 3 everywhere: estimate again from the answers.
-      const fresh = d.interest === null && profile.analyzedBy === "demo" ? pullFor(q, d.role, now.getFullYear()) : null;
-      const pull = d.interest ?? fresh ?? d.estimatedInterest;
+      // Until the person sets it, the pull is estimated from the answers, in halves, with its reasons.
+      const est = d.interest === null ? estimatePull({ role: d.role, ...(catalogRole(d.role) ?? { areas: areasFromTitle(d.role, d.domain) }) }, q, now.getFullYear()) : null;
+      const pull = d.interest ?? est!.pull;
       return {
       id: d.id,
       role: d.role,
       area: d.domain,
       level: d.seniority,
-      fit: fresh !== null && fresh !== d.estimatedInterest ? fitScore(d.fitParts, pull) : d.fit,
+      fit: est ? fitScore(d.fitParts, pull) : d.fit,
       pull,
+      pullWhy: est ? est.why : ["Setat de tine"],
       pullEstimated: d.interest === null,
       unexpected: d.unexpected,
       why: d.why,

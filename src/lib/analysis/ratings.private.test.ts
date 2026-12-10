@@ -17,7 +17,7 @@ import { opensLane } from "@/app/quiz/LockIn";
 import { laneName } from "@/lib/cv/lanes";
 import { readFreeText } from "@/lib/cv/freetext";
 import { checkSkills, FRAGMENTS } from "../../../test/skills-check";
-import { gapsOf } from "@/lib/results";
+import { buildResults, gapsOf } from "@/lib/results";
 
 /**
  * Skill levels on the owner's two real CVs (private: never in the repo). Runs
@@ -233,8 +233,11 @@ describe.skipIf(!NEW || !existsSync(NEW) || !existsSync(OLD))("skill levels on b
     const analysis = demoAnalysis(quiz, 2026);
     const p = buildProfile(quiz, analysis, 2026);
     expect(p.skills.find((s) => s.name === "Sales & marketing coordination")!.level).toBeLessThanOrEqual(5);
-    const pulls = analysis.directions.map((d) => d.estimatedInterest);
+    // The map shows the estimate in halves (scoring/pull.ts): at least 3 values over the top 8.
+    const roles = buildResults({ profile: { version: 1, createdAt: NOW, analyzedBy: "demo", quizAnswers: { ...quiz, cv: { text: "" } } }, skills: p.skills, directions: p.directions.map((d, i) => ({ ...d, id: i + 1, interest: null, confirmed: false })) }, NOW).roles;
+    const pulls = roles.slice(0, 8).map((r) => r.pull);
     expect(new Set(pulls).size, JSON.stringify(pulls)).toBeGreaterThanOrEqual(3);
+    expect(roles.filter((r) => /chef/i.test(r.role)).every((r) => r.pull >= 4)).toBe(true);
     const gaps = gapsOf({ profile: { version: 1, createdAt: NOW, analyzedBy: "demo", quizAnswers: quiz }, skills: p.skills, directions: [] });
     expect(gaps.map((g) => g.title).filter((t) => /Fără cifre/.test(t))).toEqual([]);
   });

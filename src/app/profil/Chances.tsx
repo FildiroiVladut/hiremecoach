@@ -75,7 +75,7 @@ export function Chances({ roles: initial }: { roles: Role[] }) {
   const setPull = (id: number, pull: number) => {
     const before = roles.find((r) => r.id === id);
     if (!before || (before.pull === pull && !before.pullEstimated)) return;
-    const after = { ...before, pull, pullEstimated: false, fit: fitScore(before.fitParts, pull) };
+    const after = { ...before, pull, pullEstimated: false, pullWhy: ["Setat de tine"], fit: fitScore(before.fitParts, pull) };
     setRoles((rs) => rs.map((r) => (r.id === id ? after : r)));
     if (!isSweet(before) && isSweet(after)) {
       setFlash(id);
@@ -151,7 +151,7 @@ export function Chances({ roles: initial }: { roles: Role[] }) {
   const keys = (r: Role) => (e: KeyboardEvent<HTMLButtonElement>) => {
     if (e.key === "ArrowUp" || e.key === "ArrowDown") {
       e.preventDefault();
-      setPull(r.id, Math.min(5, Math.max(1, r.pull + (e.key === "ArrowUp" ? 1 : -1))));
+      setPull(r.id, Math.min(5, Math.max(1, (e.key === "ArrowUp" ? Math.floor : Math.ceil)(r.pull) + (e.key === "ArrowUp" ? 1 : -1))));
     }
   };
   const ticks = Array.from({ length: x1 - x0 + 1 }, (_, i) => x0 + i);
@@ -202,6 +202,7 @@ export function Chances({ roles: initial }: { roles: Role[] }) {
                   type="button"
                   aria-label={`${i + 1}. ${r.role}: potrivire ${r.fit}, atracție ${r.pull} din 5${r.pullEstimated ? " (estimat)" : ""}. Săgeți sus/jos schimbă atracția.`}
                   aria-pressed={on}
+                  title={r.pullWhy.join(" · ")}
                   onPointerDown={drag(r)}
                   onKeyDown={keys(r)}
                   onClick={() => setSelected(r.id)}
@@ -343,6 +344,11 @@ function Standings({
                 <p className={`m-0 mt-1 truncate text-xs ${top ? "text-[#0a0a0a]/70" : "text-muted"}`}>
                   {r.area} · {LEVEL[r.level] ?? r.level} — {r.why}
                 </p>
+                {r.pullWhy.length > 0 && (
+                  <p className={`m-0 mt-1 truncate font-mono text-[9px] uppercase tracking-wider ${top ? "text-[#0a0a0a]/60" : "text-muted"}`} title={r.pullWhy.join(" · ")}>
+                    Atracție: {r.pullWhy.join(" · ")}
+                  </p>
+                )}
               </div>
               <div className="col-span-2 flex items-center gap-4 md:col-span-1">
                 <div className="flex flex-1 gap-[2px] md:gap-[3px]" aria-hidden="true">
@@ -370,6 +376,7 @@ function Standings({
                       aria-label={`${n} din 5`}
                       onClick={() => onPull(r.id, n)}
                       className={`h-5 flex-1 cursor-pointer border-0 p-0 ${n <= r.pull ? (top ? "bg-[#0a0a0a]" : "bg-bone") : top ? "bg-[#0a0a0a]/15" : "bg-[#2b2a27] hover:bg-[#34332f]"}`}
+                      style={n - 0.5 === r.pull ? { background: `linear-gradient(90deg, ${top ? "#0a0a0a" : "var(--color-bone)"} 50%, ${top ? "rgb(10 10 10 / 0.15)" : "#2b2a27"} 50%)` } : undefined}
                     />
                   ))}
                 </div>
@@ -441,7 +448,7 @@ function CompactList({
                   >
                     <span
                       className={`size-2.5 rounded-full ${
-                        n <= r.pull ? (on ? "bg-[#0a0a0a]" : "bg-bone") : on ? "border border-[#0a0a0a]/40" : "border border-[#4a4844]"
+                        n <= r.pull ? (on ? "bg-[#0a0a0a]" : "bg-bone") : n - 0.5 === r.pull ? (on ? "bg-[#0a0a0a]/50" : "bg-bone/50") : on ? "border border-[#0a0a0a]/40" : "border border-[#4a4844]"
                       } ${r.pullEstimated && n <= r.pull ? "opacity-70" : ""}`}
                     />
                   </button>
