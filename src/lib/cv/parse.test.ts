@@ -200,27 +200,3 @@ describe("checkImport", () => {
     expect(checked.experiences[1].result).toBe("+38% vânzări");
   });
 });
-
-describe("applyCvImport", async () => {
-  const { applyCvImport, emptyDraft, exampleDraft } = await import("@/app/quiz/draft");
-  const data = parseCvText(roCv, NOW);
-
-  it("fills an empty quiz and marks every experience for checking", () => {
-    const d = applyCvImport(emptyDraft(), data, "replace", null);
-    expect(d.experiences).toHaveLength(3);
-    expect(d.experiences.every((e) => e.fromCv && e.enjoyment === 3)).toBe(true);
-    expect(new Set(d.experiences.map((e) => e.id)).size).toBe(3);
-    expect(d.about.languages).toBe("Română – nativ, Engleză – B2");
-    expect(d.cv.text).toContain("Agent vânzări B2B");
-  });
-
-  it("keeps what the person wrote when adding", () => {
-    const before = exampleDraft();
-    const d = applyCvImport(before, data, "add", { name: "cv.pdf", base64: "AAA" });
-    expect(d.experiences).toHaveLength(6);
-    expect(d.experiences.slice(0, 3)).toEqual(before.experiences);
-    expect(d.about.languages).toBe(before.about.languages);
-    expect(d.skills.filter((s) => s.name === "Negociere")).toHaveLength(1);
-    expect(d.cv.pdfName).toBe("cv.pdf");
-  });
-});

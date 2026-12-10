@@ -163,7 +163,8 @@ export function toCvImport(cv: ParsedCv, now = new Date()): CvImport {
       ongoing: e.ongoing,
       description: e.summary.value,
       result: e.result,
-      check: { role, organization, period: e.period, description: e.summary },
+      // The quiz keeps years only, which a year-only period gives for sure.
+      check: { role, organization, period: field(e.period.value, e.start ? 0.95 : 0), description: e.summary },
     };
   });
   const yearsFor = (pattern: RegExp) => {

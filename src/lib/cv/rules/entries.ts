@@ -276,7 +276,7 @@ export function paragraphs(lines: string[]): string[] {
 /** Sentences, and the clauses after a ";", so a result is one fact rather than a whole paragraph. */
 const sentencesOf = (p: string) =>
   p
-    .split(/(?<=[.!?])\s+(?=[\p{Lu}\d])|;\s+/u)
+    .split(/(?<=[.!?])\s+(?=[\p{Lu}\d])|(?<=;)\s+/u)
     .map((s) => s.trim())
     .filter(Boolean);
 

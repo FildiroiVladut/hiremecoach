@@ -1,5 +1,5 @@
 import type { ExperienceKind, QuizAnswers } from "@/lib/quiz/schema";
-import type { CvImport } from "@/lib/cv/parse";
+import type { CvImport, Field } from "@/lib/cv/rules";
 import { DOMAINS, type DomainId } from "@/lib/quiz/domains";
 
 /**
@@ -20,7 +20,22 @@ export interface DraftExperience {
   enjoyment: number;
   /** Filled in from the CV and not yet checked by the person. */
   fromCv?: boolean;
+  /** How sure the CV reading was, per field; a field leaves this once the person edits it. */
+  check?: ExperienceCheck;
 }
+
+export interface ExperienceCheck {
+  role?: Field;
+  organization?: Field;
+  period?: Field;
+  description?: Field;
+}
+
+/** Questions about the history as a whole, from the CV reading. They point at experiences by id. */
+export type DraftIssue =
+  | { type: "gap"; from: string; to: string }
+  | { type: "overlap"; a: string; b: string }
+  | { type: "no-summary"; id: string };
 
 export interface DraftSkill {
   name: string;
@@ -35,6 +50,10 @@ export interface Draft {
   skills: DraftSkill[];
   goals: QuizAnswers["goals"];
   cv: { text: string; pdfName: string | null; pdfBase64: string | null };
+  /** Open questions about the history read from the CV. */
+  cvIssues: DraftIssue[];
+  /** How the CV was read: "europass", "linkedin" or "generic". */
+  cvSource: string | null;
 }
 
 export const STORAGE_KEY = "hiremecoach.quiz.v1";
@@ -43,10 +62,10 @@ export const STORAGE_KEY = "hiremecoach.quiz.v1";
 export const STEPS = [
   { key: "domenii", label: "Domenii" },
   { key: "despre", label: "Despre tine" },
+  { key: "cv", label: "CV" },
   { key: "experiente", label: "Experiențe" },
   { key: "skilluri", label: "Skilluri" },
   { key: "obiective", label: "Obiective" },
-  { key: "cv", label: "CV și trimitere" },
 ] as const;
 export type StepKey = (typeof STEPS)[number]["key"];
 
@@ -79,6 +98,8 @@ export const emptyDraft = (): Draft => ({
     surpriseMe: true,
   },
   cv: { text: "", pdfName: null, pdfBase64: null },
+  cvIssues: [],
+  cvSource: null,
 });
 
 /** Example profile (the one from the mockup), so a visitor can try the app in one click. */
@@ -146,6 +167,8 @@ export const exampleDraft = (): Draft => ({
     surpriseMe: true,
   },
   cv: { text: "", pdfName: null, pdfBase64: null },
+  cvIssues: [],
+  cvSource: null,
 });
 
 const toYear = (s: string) => (s.trim() === "" ? NaN : Number(s));
@@ -213,11 +236,18 @@ export function applyCvImport(
 ): Draft {
   const kept = mode === "add" ? d.experiences.filter((e) => !isBlank(e)) : [];
   let n = Math.max(0, ...d.experiences.map((e) => Number(e.id.slice(1)) || 0));
-  const imported: DraftExperience[] = data.experiences.map((e) => ({
+  const imported: DraftExperience[] = data.experiences.map(({ check, ...e }) => ({
     ...emptyExperience(`e${++n}`),
     ...e,
     fromCv: true,
+    check,
   }));
+  const idOf = (i: number) => imported[i]?.id;
+  const cvIssues: DraftIssue[] = data.issues.flatMap((issue): DraftIssue[] => {
+    if (issue.type === "gap") return [issue];
+    if (issue.type === "overlap") return idOf(issue.a) && idOf(issue.b) ? [{ type: "overlap", a: idOf(issue.a)!, b: idOf(issue.b)! }] : [];
+    return idOf(issue.entry) ? [{ type: "no-summary", id: idOf(issue.entry)! }] : [];
+  });
   const have = new Set(d.skills.map((s) => s.name.trim().toLowerCase()));
   const newSkills = data.skills
     .filter((s) => !have.has(s.name.trim().toLowerCase()))
@@ -230,6 +260,8 @@ export function applyCvImport(
     cv: pdf
       ? { ...d.cv, pdfName: pdf.name, pdfBase64: pdf.base64 }
       : { ...d.cv, text: d.cv.text.trim() || data.text },
+    cvIssues: imported.length ? (mode === "add" ? [...d.cvIssues, ...cvIssues] : cvIssues) : d.cvIssues,
+    cvSource: data.source,
   };
 }
 

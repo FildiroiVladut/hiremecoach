@@ -3,10 +3,10 @@
 import { useEffect, useState, useTransition } from "react";
 import { submitQuiz } from "@/app/actions";
 import { Pills, Rating } from "@/components/controls";
-import { CvImportBox } from "./CvImportBox";
+import { CvStep } from "./CvStep";
+import { ExperienceCard, ExperienceRow, HistoryIssues, type FocusField } from "./ExperienceCard";
 import { DomainDial } from "@/components/DomainDial";
 import { DOMAINS } from "@/lib/quiz/domains";
-import { EXPERIENCE_KINDS, type ExperienceKind } from "@/lib/quiz/schema";
 import {
   emptyDraft,
   emptyExperience,
@@ -17,27 +17,26 @@ import {
   toAnswers,
   type Draft,
   type DraftExperience,
+  type DraftIssue,
 } from "./draft";
 
 
-const KIND_LABELS: Record<ExperienceKind, string> = {
-  job: "Job",
-  freelance: "Freelance",
-  proiect: "Proiect personal",
-  voluntariat: "Voluntariat",
-  curs: "Curs",
-  altceva: "Altceva",
-};
-
-const MAX_PDF_BYTES = 4 * 1024 * 1024;
 
 /** Reads the autosaved draft (the PDF is never saved: too big). Browser only. */
 export function loadDraft(): Draft | null {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (!saved) return null;
-    const d = JSON.parse(saved) as Draft;
-    return { ...emptyDraft(), ...d, cv: { ...d.cv, pdfBase64: null, pdfName: null } };
+    const d = JSON.parse(saved) as Partial<Draft>;
+    const empty = emptyDraft();
+    // Drafts saved by an older version may lack newer fields: fill them from an empty draft.
+    return {
+      ...empty,
+      ...d,
+      about: { ...empty.about, ...d.about },
+      goals: { ...empty.goals, ...d.goals },
+      cv: { ...empty.cv, ...d.cv, pdfBase64: null, pdfName: null },
+    };
   } catch {
     localStorage.removeItem(STORAGE_KEY);
     return null;
@@ -48,6 +47,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
   const [draft, setDraft] = useState<Draft>(() => initial ?? emptyDraft());
   const [step, setStep] = useState(0);
   const [openExp, setOpenExp] = useState(() => (initial ?? emptyDraft()).experiences[0]?.id ?? "");
+  const [focus, setFocus] = useState<FocusField>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -58,8 +58,9 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }));
   const setExp = (id: string, patch: Partial<DraftExperience>) =>
-    // Any edit counts as having checked an experience read from the CV.
-    set("experiences", draft.experiences.map((e) => (e.id === id ? { ...e, ...patch, fromCv: false } : e)));
+    set("experiences", draft.experiences.map((e) => (e.id === id ? { ...e, ...patch } : e)));
+  const dismissIssue = (issue: DraftIssue) => set("cvIssues", draft.cvIssues.filter((i) => JSON.stringify(i) !== JSON.stringify(issue)));
+  const stepOf = (key: (typeof STEPS)[number]["key"]) => STEPS.findIndex((x) => x.key === key);
 
   function goTo(next: number) {
     // Moving forward checks every step on the way; going back is always allowed.
@@ -76,25 +77,12 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function addExperience() {
-    const n = Math.max(0, ...draft.experiences.map((e) => Number(e.id.slice(1)) || 0)) + 1;
-    const exp = emptyExperience(`e${n}`);
-    set("experiences", [...draft.experiences, exp]);
+  function addExperience(preset: Partial<DraftExperience> = {}, base: Draft = draft) {
+    const n = Math.max(0, ...base.experiences.map((e) => Number(e.id.slice(1)) || 0)) + 1;
+    const exp = { ...emptyExperience(`e${n}`), ...preset };
+    setDraft({ ...base, experiences: [...base.experiences, exp] });
     setOpenExp(exp.id);
-  }
-
-  async function pickPdf(file: File | undefined) {
-    if (!file) return;
-    if (file.type !== "application/pdf") return setError("Încarcă un fișier PDF.");
-    if (file.size > MAX_PDF_BYTES) return setError("PDF-ul trebuie să aibă sub 4 MB.");
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const r = new FileReader();
-      r.onload = () => resolve(r.result as string);
-      r.onerror = () => reject(r.error);
-      r.readAsDataURL(file);
-    });
-    setError(null);
-    set("cv", { ...draft.cv, pdfName: file.name, pdfBase64: dataUrl.split(",")[1] ?? null });
+    return exp;
   }
 
   function submit() {
@@ -219,106 +207,71 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
 
         {step === 2 && (
           <>
-            <StepTitle title="Tot ce ai făcut până acum" lead="Joburi, freelance, proiecte personale, cursuri, voluntariat. Și lucrurile mici contează." />
-            <CvImportBox
+            <StepTitle title="CV-ul tău" lead="Îl citim aici, în browser, după reguli: fără AI și fără să-l trimitem undeva. Ce găsim ajunge pe carduri pe care le verifici." />
+            <CvStep
               draft={draft}
+              onSkip={() => goTo(stepOf("experiente"))}
               onApply={(next) => {
-                setDraft(next);
                 setError(null);
-                setOpenExp(next.experiences.find((e) => e.fromCv)?.id ?? next.experiences[0]?.id ?? "");
+                setStep(stepOf("experiente"));
+                window.scrollTo({ top: 0, behavior: "smooth" });
+                const fresh = next.experiences.find((e) => e.fromCv);
+                if (fresh) {
+                  setDraft(next);
+                  setOpenExp(fresh.id);
+                } else if (next.experiences.some((e) => !e.role.trim() && !e.description.trim())) {
+                  setDraft(next);
+                  setOpenExp(next.experiences.find((e) => !e.role.trim())!.id);
+                } else addExperience({}, next);
+              }}
+            />
+          </>
+        )}
+
+        {step === 3 && (
+          <>
+            <StepTitle title="Tot ce ai făcut până acum" lead="Joburi, freelance, proiecte personale, cursuri, voluntariat. Și lucrurile mici contează." />
+            {draft.cvSource && <p className="caption m-0">{draft.cvSource === "europass" ? "Șablon Europass" : draft.cvSource === "linkedin" ? "Export LinkedIn" : "Citit după reguli · verifică câmpurile marcate"}</p>}
+            <HistoryIssues
+              issues={draft.cvIssues}
+              experiences={draft.experiences}
+              onDismiss={dismissIssue}
+              onAddGap={(from, to) => {
+                const base = { ...draft, cvIssues: draft.cvIssues.filter((i) => !(i.type === "gap" && i.from === from && i.to === to)) };
+                addExperience({ startYear: from.slice(0, 4), endYear: to.slice(0, 4) }, base);
+                setFocus(null);
+              }}
+              onFocus={(id, field) => {
+                setOpenExp(id);
+                setFocus(null);
+                requestAnimationFrame(() => setFocus(field));
               }}
             />
             {draft.experiences.map((e) =>
               e.id === openExp ? (
-                <section key={e.id} aria-label={e.role || "Experiență nouă"} className="neu flex flex-col gap-4 rounded-none p-6">
-                  {e.fromCv && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-none bg-accent-soft px-4 py-2 text-sm text-ink">
-                      <span>Completat din CV. Verifică câmpurile și alege cât ți-a plăcut.</span>
-                      <button type="button" className="min-h-11 cursor-pointer border-0 bg-transparent px-2 text-sm font-semibold text-accent" onClick={() => setExp(e.id, {})}>
-                        E corect
-                      </button>
-                    </div>
-                  )}
-                  <Pills
-                    label="Tipul experienței"
-                    value={e.kind}
-                    onChange={(kind) => setExp(e.id, { kind })}
-                    options={EXPERIENCE_KINDS.map((k) => ({ value: k, label: KIND_LABELS[k] }))}
-                  />
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="label">
-                      Rol / titlu
-                      <input className="field" value={e.role} placeholder="ex. Agent vânzări B2B" onChange={(ev) => setExp(e.id, { role: ev.target.value })} />
-                    </label>
-                    <label className="label">
-                      Organizație
-                      <input className="field" value={e.organization} placeholder="opțional" onChange={(ev) => setExp(e.id, { organization: ev.target.value })} />
-                    </label>
-                    <div className="label">
-                      Perioadă
-                      <div className="flex items-center gap-2">
-                        <input className="field" inputMode="numeric" aria-label="Anul de început" placeholder="2022" value={e.startYear} onChange={(ev) => setExp(e.id, { startYear: ev.target.value.replace(/\D/g, "").slice(0, 4) })} />
-                        <span aria-hidden="true">–</span>
-                        <input className="field disabled:opacity-50" inputMode="numeric" aria-label="Anul de final" placeholder="2024" disabled={e.ongoing} value={e.ongoing ? "" : e.endYear} onChange={(ev) => setExp(e.id, { endYear: ev.target.value.replace(/\D/g, "").slice(0, 4) })} />
-                      </div>
-                      <label className="flex items-center gap-2 text-[13px] font-normal">
-                        <input type="checkbox" className="size-4 accent-accent" checked={e.ongoing} onChange={(ev) => setExp(e.id, { ongoing: ev.target.checked })} />
-                        În prezent
-                      </label>
-                    </div>
-                    <label className="label">
-                      Rezultat principal în cifre
-                      <input className="field" value={e.result} placeholder="ex. +38% vânzări în primul an" onChange={(ev) => setExp(e.id, { result: ev.target.value })} />
-                    </label>
-                  </div>
-                  <label className="label">
-                    Ce ai făcut efectiv?
-                    <textarea className="field" rows={3} value={e.description} onChange={(ev) => setExp(e.id, { description: ev.target.value })} />
-                  </label>
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <Group label="Cât ți-a plăcut?">
-                      <Rating label="Cât ți-a plăcut" value={e.enjoyment} onChange={(enjoyment) => setExp(e.id, { enjoyment })} />
-                    </Group>
-                    {draft.experiences.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const rest = draft.experiences.filter((x) => x.id !== e.id);
-                          set("experiences", rest);
-                          setOpenExp(rest[0]?.id ?? "");
-                        }}
-                        className="min-h-11 cursor-pointer border-0 bg-transparent px-3 text-sm text-danger"
-                      >
-                        Șterge
-                      </button>
-                    )}
-                  </div>
-                </section>
+                <ExperienceCard
+                  key={e.id}
+                  exp={e}
+                  focus={focus}
+                  canRemove={draft.experiences.length > 1}
+                  onChange={(patch) => setExp(e.id, patch)}
+                  onRemove={() => {
+                    const rest = draft.experiences.filter((x) => x.id !== e.id);
+                    set("experiences", rest);
+                    setOpenExp(rest[0]?.id ?? "");
+                  }}
+                />
               ) : (
-                <section key={e.id} className="neu flex flex-wrap items-center justify-between gap-3 rounded-none px-6 py-4">
-                  <div>
-                    <p className="m-0 font-semibold">
-                      {KIND_LABELS[e.kind]} · {e.role || "Fără titlu"}
-                      {e.fromCv && <span className="ml-2 bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">din CV · de verificat</span>}
-                    </p>
-                    <p className="m-0 mt-1 text-[13px] text-muted">
-                      {e.startYear || "?"}
-                      {e.ongoing ? " – prezent" : e.endYear && e.endYear !== e.startYear ? ` – ${e.endYear}` : ""} · plăcere {e.enjoyment}/5
-                    </p>
-                  </div>
-                  <button type="button" className="btn" onClick={() => setOpenExp(e.id)}>
-                    Editează
-                  </button>
-                </section>
+                <ExperienceRow key={e.id} exp={e} onOpen={() => { setFocus(null); setOpenExp(e.id); }} />
               ),
             )}
-            <button type="button" className="btn self-start" onClick={addExperience}>
+            <button type="button" className="btn self-start" onClick={() => addExperience()}>
               + Adaugă experiență
             </button>
           </>
         )}
 
-        {step === 3 && (
+        {step === 4 && (
           <>
             <StepTitle title="Skillurile tale" lead="Trece ce știi și cât îți dai singur. Aplicația adaugă și skillurile pe care le deduce din experiențe." />
             <section className="neu flex flex-col gap-4 rounded-none p-6">
@@ -348,7 +301,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
           </>
         )}
 
-        {step === 4 && (
+        {step === 5 && (
           <>
             <StepTitle title="Ce vrei de acum încolo" lead="Obiectivele ordonează direcțiile, iar limitele le elimină pe cele care nu-ți convin." />
             <section className="neu flex flex-col gap-4 rounded-none p-6">
@@ -368,39 +321,11 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
                 </span>
               </label>
             </section>
-          </>
-        )}
-
-        {step === 5 && (
-          <>
-            <StepTitle title="CV și trimitere" lead="Opțional. Dacă ai un CV, îl comparăm cu răspunsurile tale: vezi ce subevaluează sau ce exagerează." />
-            <section className="neu flex flex-col gap-4 rounded-none p-6">
-              <div className="flex flex-wrap items-center gap-3">
-                <label className="btn cursor-pointer">
-                  Încarcă PDF
-                  <input type="file" accept="application/pdf" className="sr-only" onChange={(e) => pickPdf(e.target.files?.[0])} />
-                </label>
-                {draft.cv.pdfName ? (
-                  <span className="flex items-center gap-2 text-sm">
-                    {draft.cv.pdfName}
-                    <button type="button" className="min-h-11 cursor-pointer border-0 bg-transparent px-2 text-sm text-danger" onClick={() => set("cv", { ...draft.cv, pdfName: null, pdfBase64: null })}>
-                      Scoate
-                    </button>
-                  </span>
-                ) : (
-                  <span className="text-sm text-muted">sau lipește textul mai jos · sub 4 MB</span>
-                )}
-              </div>
-              <label className="label">
-                Textul CV-ului
-                <textarea className="field" rows={6} value={draft.cv.text} onChange={(e) => set("cv", { ...draft.cv, text: e.target.value })} />
-              </label>
-            </section>
-            <section className="neu-in flex flex-col gap-2 rounded-none p-5 text-sm text-body">
-              <p className="m-0 font-semibold text-ink">Gata de analiză</p>
+            <section className="neu-in flex flex-col gap-2 p-5 text-sm text-body">
+              <p className="caption m-0">Gata de analiză</p>
               <p className="m-0">
-                {draft.experiences.length} experiențe · {draft.skills.filter((s) => s.name.trim()).length} skilluri declarate ·{" "}
-                {draft.cv.pdfName || draft.cv.text.trim() ? "cu CV" : "fără CV"}
+                {draft.domains.length} {draft.domains.length === 1 ? "domeniu" : "domenii"} · {draft.experiences.length} experiențe ·{" "}
+                {draft.skills.filter((s) => s.name.trim()).length} skilluri declarate · {draft.cv.pdfName || draft.cv.text.trim() ? "cu CV" : "fără CV"}
               </p>
             </section>
           </>
