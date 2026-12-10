@@ -31,7 +31,7 @@ describe("T1: tailored CV", () => {
     expect(cv.skills.some((s) => /HACCP/.test(s))).toBe(true);
     expect(cv.certificates).toContain("HACCP");
     expect(cv.headline).toMatch(/^Bucătar-șef · /);
-    expect(cv.summary).toMatch(/^Bucătar-șef cu \d+ ani în bucătării profesionale/);
+    expect(cv.summary).toMatch(/^Bucătar-șef cu \d+(?:,5)? ani în bucătării profesionale/);
   });
   it("IT job: no IT skill the profile lacks, no borrowed seniority", () => {
     const { cv, parsed } = draft("it-en-1");
@@ -115,7 +115,7 @@ describe("T1: tailored CV", () => {
       const off = cv.experiences.filter((e) => !e.onField);
       expect(off.length).toBeGreaterThan(5);
       expect(off.every((e) => e.mode === "line")).toBe(true);
-      expect(cv.lineGroups.map((g) => g.label)).toEqual(["Bucătării profesionale · 10 ani"]);
+      expect(cv.lineGroups.map((g) => g.label)).toEqual(["Bucătării profesionale · 9,5 ani"]);
       expect(off.filter((e) => e.lineBullet).length).toBeLessThanOrEqual(cv.lineGroups.length);
       expect(cv.experiences.filter((e) => e.onField).every((e) => e.bullets.length <= 4)).toBe(true);
     });

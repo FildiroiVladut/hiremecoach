@@ -1,3 +1,4 @@
+import { halfYears, yearsIn } from "@/lib/cv/years";
 import { cleanSkills } from "@/lib/skills/valid";
 import { metricOf, strongestFact } from "@/lib/cv/facts";
 import { handoversOf, monthSpans, onlySharedYear, sharedShare, type Period } from "@/lib/dates/handover";
@@ -583,19 +584,16 @@ export interface Stats {
   merged: number;
 }
 
-/** The four tiles: blocks, years covered (overlaps counted once), lanes in use, blocks told by 2+ sources. */
+/** The four tiles: blocks, years of paid work (counted the one way every screen counts), lanes in use, blocks told by 2+ sources. */
 export function statsOf(exps: DraftExperience[], now = new Date()): Stats {
-  const covered = new Set<number>();
-  const spans = spansOf(exps, now);
-  for (const e of exps) {
-    if (e.kind === "curs") continue;
-    const m = spans.get(e.id);
-    if (m) for (let i = m[0]; i <= m[1]; i++) covered.add(i);
-  }
   const work = exps.filter((e) => e.kind !== "curs" && (e.startYear || e.role));
+  const periods = work.flatMap((e) => {
+    const p = periodOfBlock(e);
+    return p ? [{ ...p, kind: e.kind, role: e.role, organization: e.organization }] : [];
+  });
   return {
     experiences: work.length,
-    years: Math.round((covered.size / 12) * 10) / 10,
+    years: halfYears(yearsIn(periods, "career", [], now)),
     domains: new Set(work.filter((e) => e.startYear).map((e) => e.lane ?? "")).size,
     merged: exps.filter((e) => (e.mergedFrom?.length ?? 0) > 1).length,
   };

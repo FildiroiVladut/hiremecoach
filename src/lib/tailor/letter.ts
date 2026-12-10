@@ -7,7 +7,8 @@ import GENERIC from "./templates/letter.generic.json";
 import HOSPITALITY from "./templates/letter.hospitality.json";
 import IT from "./templates/letter.it.json";
 import SALES from "./templates/letter.sales-pm.json";
-import { monthsCovered, roleOf, type CvDraft, type MasterProfile, type TailorJob } from "./cv";
+import { yearsOfPeriods, yearsText } from "@/lib/cv/years";
+import { roleOf, type CvDraft, type MasterProfile, type TailorJob } from "./cv";
 import type { Lang } from "./lang";
 import { proves } from "./select";
 
@@ -95,7 +96,6 @@ export function proofOf(text: string, lang: Lang): string {
     .join(", ");
 }
 
-const yearsPhrase = (n: number, lang: Lang) => (lang === "ro" ? (n === 1 ? "un an" : n < 20 ? `${n} ani` : `${n} de ani`) : n === 1 ? "one year" : `${n} years`);
 
 export function writeLetter(master: MasterProfile, cv: CvDraft, job: TailorJob, match: JobMatch, opts: LetterOptions = {}, now = new Date()): Letter {
   const lang = cv.lang;
@@ -145,7 +145,7 @@ export function writeLetter(master: MasterProfile, cv: CvDraft, job: TailorJob, 
   let gapYears = "";
   if (gapItem) {
     const near = master.experiences.filter((e) => proves(`${e.role} ${e.description} ${e.result}`, [fold(gapItem.maybe!)]));
-    gapYears = yearsPhrase(Math.max(1, Math.round(monthsCovered(near, now) / 12)), lang);
+    gapYears = yearsText(yearsOfPeriods(near, now), lang);
   }
 
   const slots: Record<string, string> = {
@@ -156,7 +156,7 @@ export function writeLetter(master: MasterProfile, cv: CvDraft, job: TailorJob, 
       if (!h) return "";
       return lang === "ro" ? ` Mi-a plăcut ce scrieți: „${h}”.` : ` I liked what you wrote: \u201c${h}\u201d.`;
     })(),
-    years: yearsPhrase(years, lang),
+    years: yearsText(years, lang),
     domain,
     title1: p1?.e.title ?? "",
     at1: at(p1?.e),

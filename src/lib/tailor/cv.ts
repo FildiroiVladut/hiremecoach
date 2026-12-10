@@ -1,4 +1,4 @@
-import { monthsCovered as monthsOfPeriods } from "@/lib/dates/handover";
+import { halfYears, packOf, yearsIn, yearsOfPeriods, yearsText } from "@/lib/cv/years";
 import { extractFacts } from "@/lib/cv/facts";
 import { fold } from "@/lib/cv/rules/text";
 import type { Esco } from "@/lib/jobs/esco";
@@ -136,7 +136,7 @@ const DOMAIN: Record<string, Record<Lang, string>> = {
 function mainGroup(exps: MasterExperience[], now: Date): string | null {
   const by = new Map<string, MasterExperience[]>();
   for (const e of exps) if (e.isco4) by.set(e.isco4.slice(0, 2), [...(by.get(e.isco4.slice(0, 2)) ?? []), e]);
-  return [...by.entries()].sort((a, b) => monthsCovered(b[1], now) - monthsCovered(a[1], now))[0]?.[0] ?? null;
+  return [...by.entries()].sort((a, b) => yearsOfPeriods(b[1], now) - yearsOfPeriods(a[1], now))[0]?.[0] ?? null;
 }
 
 /** The ad's title as a role to name in a letter: no seniority, no gender marks, no "- Cluj" tail. */
@@ -151,10 +151,6 @@ export function roleOf(title: string): string {
     .trim();
 }
 
-/** Months covered by the experiences, parallel ones counted once. */
-export function monthsCovered(exps: MasterExperience[], now: Date): number {
-  return monthsOfPeriods(exps, now);
-}
 
 /** The ad's own words when they read as a skill name ("paste proaspete", "Node.js"), else the label. */
 const skillName = (r: ParsedJob["reqs"][number]) => {
@@ -246,9 +242,8 @@ export function tailorCv(master: MasterProfile, resolved: ResolvedProfile, job: 
   });
   const lineGroups = [...new Set(experiences.filter((x) => x.mode === "line").map((x) => x.group ?? "generic"))].map((g) => {
     const exps = paid.filter((e) => experiences.find((x) => x.expId === e.id && x.mode === "line" && x.group === g));
-    const years = Math.max(1, Math.round(monthsCovered(exps, now) / 12));
     const name = DOMAIN[g]?.[lang] ?? (lang === "ro" ? "alte domenii" : "other fields");
-    return { group: g, label: `${name[0].toUpperCase()}${name.slice(1)} · ${years} ${lang === "ro" ? (years === 1 ? "an" : "ani") : years === 1 ? "year" : "years"}` };
+    return { group: g, label: `${name[0].toUpperCase()}${name.slice(1)} · ${yearsText(yearsOfPeriods(exps, now), lang)}` };
   });
 
   // ---- skills: what they ask that the profile has, then the profile's on-field skills, off-field last; 10 at most ----
@@ -279,11 +274,14 @@ export function tailorCv(master: MasterProfile, resolved: ResolvedProfile, job: 
   const headline = headlines[0] ?? target;
 
   // ---- summary: years and field of what's relevant; never kitchen years called data years ----
-  const inField = group ? paid.filter((e) => e.isco4?.startsWith(group)) : [];
+  // The job's field is its pack, read the way /profil reads it (lane first), so the years match everywhere.
+  const inPack = job.parsed.packId !== "generic" ? paid.filter((e) => packOf(e, ctx.packs) === job.parsed.packId) : [];
+  const inField = inPack.length ? inPack : group ? paid.filter((e) => e.isco4?.startsWith(group)) : [];
   const relExps = paid.filter((e) => relevant.some((x) => x.expId === e.id));
   const main = mainGroup(paid, now);
   const field = inField.length ? inField : relExps.length ? relExps : paid.filter((e) => main && e.isco4?.startsWith(main));
-  const years = Math.max(1, Math.round(monthsCovered(field.length ? field : paid, now) / 12));
+  const rawYears = inPack.length ? yearsIn(paid, `field:${job.parsed.packId}`, ctx.packs, now) : yearsOfPeriods(field.length ? field : paid, now);
+  const years = Math.max(0.5, halfYears(rawYears));
   const domainPack = inField.length ? job.parsed.packId : null;
   const domain = domainPack
     ? (DOMAIN[domainPack]?.[lang] ?? job.parsed.occupation?.label ?? "")
@@ -294,7 +292,7 @@ export function tailorCv(master: MasterProfile, resolved: ResolvedProfile, job: 
   const facts = experiences.filter((x) => fieldIds.has(x.expId)).flatMap((x) => x.bullets).flatMap((b) => extractFacts(b.text, "cv").filter((f) => f.kind !== "time"));
   // Facts retold in the CV's language (numbers and nouns), never a source sentence spliced in.
   const factLine = factPhrases(facts, lang).join(", ");
-  const yrs = lang === "ro" ? `${years} ${years === 1 ? "an" : "ani"}` : `${years} ${years === 1 ? "year" : "years"}`;
+  const yrs = yearsText(years, lang);
   // "8 ani în bucătării profesionale", but "3 ani de experiență relevantă".
   const generic = !domainPack && relExps.length > 0;
   const inDomain = lang === "ro" ? `${generic ? "de" : "în"} ${domain}` : `${generic ? "of" : "in"} ${domain}`;
