@@ -1,4 +1,5 @@
 import { sectionOf } from "./sections";
+import { isEuropassText } from "./templates/europass";
 import { BULLET, collapse, isAllCaps } from "./text";
 import type { CvDocument, Line } from "./types";
 
@@ -274,7 +275,8 @@ export async function readPdf(data: ArrayBuffer | Uint8Array): Promise<CvDocumen
       items.push({ str: it.str, x: e, y: f, w: it.width, size, bold: BOLD_FONT.test(fontNames.get(it.fontName) ?? "") });
       totalChars += it.str.trim().length;
     }
-    const split = findColumnSplit(items, width);
+    // Europass puts each label in a left column and its value on the same row: keep rows whole.
+    const split = isEuropassText(items.map((i) => i.str).join(" ")) ? null : findColumnSplit(items, width);
     const chars = (g: Item[]) => g.reduce((n, i) => n + i.str.length, 0);
     // The main (wider) column first: it has the name and the experience; the sidebar follows.
     const columns =
