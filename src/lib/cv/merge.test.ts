@@ -61,3 +61,24 @@ describe("combine", () => {
     expect(c.from.description).toBe("cv-1");
   });
 });
+
+describe("measured facts survive the merge", () => {
+  const all = (c: ReturnType<typeof combine>) => `${c.description} ${c.result}`;
+  it("keeps the richest description whole and adds what another source measures under 'Rezultate:'", () => {
+    const a = entry({ id: "a", source: "cv1", description: "Since then, cook private events in Bucharest and regular meals for a family of two.", result: "Live-in private chef for a household of 8–12 people" });
+    const b = entry({ id: "b", source: "cv2", description: "Handle the full process: menu planning, sourcing, prep and service.", result: "Private chef for public figures, cooking for up to 15 guests a day" });
+    const c = combine([a, b]);
+    expect(c.description.startsWith(a.description)).toBe(true);
+    expect(c.description).toMatch(/\n\nRezultate: .+\.$/);
+    expect(all(c)).toContain("8–12 people");
+    expect(all(c)).toContain("up to 15 guests a day");
+  });
+  it("adds nothing when every number is already kept, and a duration alone is no fact", () => {
+    const a = entry({ id: "a", source: "cv1", description: "Took over an established kitchen. Launched it in 2 months.", result: "" });
+    const b = entry({ id: "b", source: "cv2", description: "Added weekly events for up to 70 guests; led a 15-person brigade at 100+ covers a day.", result: "" });
+    expect(combine([a, b]).description).toBe(b.description);
+    const shanti = entry({ id: "c", source: "cv1", description: "Founded a dark kitchen and built the operation from zero, raising the standard of plating and service every week." });
+    const old = entry({ id: "d", source: "cv2", description: "Hired and trained 15 staff and held 4.8+ ratings on delivery apps and Google." });
+    expect(all(combine([shanti, old]))).toMatch(/15 staff and held 4\.8\+ ratings/);
+  });
+});

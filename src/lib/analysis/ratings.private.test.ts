@@ -17,6 +17,7 @@ import { opensLane } from "@/app/quiz/LockIn";
 import { laneName } from "@/lib/cv/lanes";
 import { readFreeText } from "@/lib/cv/freetext";
 import { checkSkills, FRAGMENTS } from "../../../test/skills-check";
+import { gapsOf } from "@/lib/results";
 
 /**
  * Skill levels on the owner's two real CVs (private: never in the repo). Runs
@@ -223,5 +224,18 @@ describe.skipIf(!NEW || !existsSync(NEW) || !existsSync(OLD))("skill levels on b
       expect(names.filter((n) => n.includes(junk))).toEqual([]);
     }
     for (const s of p.skills.filter((x) => x.evidenceNote !== NO_PROOF)) expect(s.evidenceNote).toMatch(/^[^,]+ · [^,]+(, [^,]+ · [^,]+)?( \+\d+)?$/);
+  });
+  it("round 3 fixes: facts kept, no 'Fără cifre', pull spread, sales coordination at 5 or below", async () => {
+    const { merged } = await drafts();
+    const quiz = toAnswers(tidySkills(merged));
+    const text = quiz.experiences.map((e) => `${e.description} ${e.result}`).join("\n");
+    for (const fact of ["15-person", "100+ covers", "4.8+ ratings", "up to 15 guests a day"]) expect(text).toContain(fact);
+    const analysis = demoAnalysis(quiz, 2026);
+    const p = buildProfile(quiz, analysis, 2026);
+    expect(p.skills.find((s) => s.name === "Sales & marketing coordination")!.level).toBeLessThanOrEqual(5);
+    const pulls = analysis.directions.map((d) => d.estimatedInterest);
+    expect(new Set(pulls).size, JSON.stringify(pulls)).toBeGreaterThanOrEqual(3);
+    const gaps = gapsOf({ profile: { version: 1, createdAt: NOW, analyzedBy: "demo", quizAnswers: quiz }, skills: p.skills, directions: [] });
+    expect(gaps.map((g) => g.title).filter((t) => /Fără cifre/.test(t))).toEqual([]);
   });
 });

@@ -1,12 +1,13 @@
 import { recognitionsOf, type Recognition } from "@/lib/analysis/recognitions";
 import { NO_PROOF } from "@/lib/analysis/build";
-import { LEADERSHIP_TITLE } from "@/lib/analysis/synonyms";
+import { LEADERSHIP_TITLE, QUANTITY } from "@/lib/analysis/synonyms";
 import { laneFor, laneName } from "@/lib/cv/lanes";
 import { fold } from "@/lib/cv/rules/text";
 import { CEFR_LEVELS } from "@/lib/quiz/about";
 import type { Experience, QuizAnswers } from "@/lib/quiz/schema";
-import { coveredYears } from "@/lib/scoring/evidence";
-import { findSkill, type FitParts } from "@/lib/scoring/fit";
+import { coveredYears, withoutDurations } from "@/lib/scoring/evidence";
+import { findSkill, fitScore, type FitParts } from "@/lib/scoring/fit";
+import { pullFor } from "@/lib/analysis/demo";
 
 /**
  * The results page as data: every sentence on it comes from a rule here, so
@@ -209,11 +210,17 @@ const COUNTRY_LANGUAGE: Record<string, [code: string, name: string]> = {
 };
 const below = (lvl: string | undefined, min: string) => !lvl || (lvl !== "nativ" && CEFR_LEVELS.indexOf(lvl as never) < CEFR_LEVELS.indexOf(min as never));
 
+/** The block states a measured result: a number in the result, or one that measures the work anywhere in it. Durations and years don't count. */
+export const measured = (e: Pick<Experience, "description" | "result">) => /\d/.test(withoutDurations(e.result)) || QUANTITY.test(`${e.description} ${e.result}`);
+
 export function gapsOf(input: ResultsInput): Results["gaps"] {
   const { quizAnswers: q } = input.profile;
   const out: Results["gaps"] = [];
-  const bare = q.experiences.filter((e) => paid(e) && !/\d/.test(e.result));
-  if (bare.length) {
+  // Numbers anywhere in the block count (a merged block keeps them under "Rezultate:").
+  // Only a CV that mostly lacks them gets the warning: most stages in a tasting-menu kitchen have none to give.
+  const work = q.experiences.filter(paid);
+  const bare = work.filter((e) => !measured(e));
+  if (work.length && bare.length * 2 > work.length) {
     const lane = lanesOf(q.experiences)[0]?.domain;
     out.push({
       title: lane === "hospitality" ? "Fără cifre la bucătăriile tale" : `Fără cifre la ${bare.length} experiențe`,
@@ -328,13 +335,17 @@ export function buildResults(input: ResultsInput, now = new Date()): Results {
     strength: q.strength ?? strengthFrom(q),
     honestPicture: honestPicture(exps, lanes, years, skills[0]?.name ?? null),
     recognitions: recognitionsOf(exps),
-    roles: input.directions.map((d) => ({
+    roles: input.directions.map((d) => {
+      // Rules profiles saved before the pull read the dial and the goal had 3 everywhere: estimate again from the answers.
+      const fresh = d.interest === null && profile.analyzedBy === "demo" ? pullFor(q, d.role, now.getFullYear()) : null;
+      const pull = d.interest ?? fresh ?? d.estimatedInterest;
+      return {
       id: d.id,
       role: d.role,
       area: d.domain,
       level: d.seniority,
-      fit: d.fit,
-      pull: d.interest ?? d.estimatedInterest,
+      fit: fresh !== null && fresh !== d.estimatedInterest ? fitScore(d.fitParts, pull) : d.fit,
+      pull,
       pullEstimated: d.interest === null,
       unexpected: d.unexpected,
       why: d.why,
@@ -342,7 +353,8 @@ export function buildResults(input: ResultsInput, now = new Date()): Results {
       following: d.confirmed,
       explore: d.explore,
       fitParts: d.fitParts,
-    })),
+      };
+    }),
     skills: skills.map((s) => ({
       name: s.name,
       level: s.level,

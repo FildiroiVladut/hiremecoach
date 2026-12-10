@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, useTransition, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, useTransition, type KeyboardEvent, type PointerEvent } from "react";
 import { changeDirection } from "@/app/actions";
 import type { Results } from "@/lib/results";
 import { fitScore } from "@/lib/scoring/fit";
@@ -16,6 +16,15 @@ type Role = Results["roles"][number];
 const SWEET_FIT = 82;
 const SWEET_PULL = 3.5;
 const isSweet = (r: Role) => r.fit >= SWEET_FIT && r.pull >= SWEET_PULL;
+const HINT_KEY = "hmc.map.hint";
+const noSubscribe = () => () => {};
+const hintSeen = () => {
+  try {
+    return localStorage.getItem(HINT_KEY) !== null;
+  } catch {
+    return true;
+  }
+};
 const LEVEL: Record<string, string> = { intern: "intern", junior: "junior", mid: "mid", senior: "senior" };
 
 function H({ n, title, note }: { n: string; title: string; note?: string }) {
@@ -37,7 +46,18 @@ export function Chances({ roles: initial }: { roles: Role[] }) {
   const [flash, setFlash] = useState<number | null>(null);
   const [, start] = useTransition();
   const plot = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(900);
+  // First visit: a hint that the markers move. Gone after the first drag or a tap on ×.
+  const seen = useSyncExternalStore(noSubscribe, hintSeen, () => true);
+  const [closed, setClosed] = useState(false);
+  const hint = !seen && !closed;
+  const hideHint = () => {
+    setClosed(true);
+    try {
+      localStorage.setItem(HINT_KEY, "1");
+    } catch {}
+  };
 
   useLayoutEffect(() => {
     const el = plot.current;
@@ -71,8 +91,8 @@ export function Chances({ roles: initial }: { roles: Role[] }) {
   };
   const select = (id: number) => {
     setSelected(id);
-    // On a phone the map is far above the row: bring it into view.
-    if (window.matchMedia("(max-width: 767px)").matches) plot.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    // On a phone the list replaces the map: bring the selected role's card into view.
+    if (window.matchMedia("(max-width: 767px)").matches) card.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
 
   // F follows the selected role, unless typing somewhere.
@@ -105,6 +125,7 @@ export function Chances({ roles: initial }: { roles: Role[] }) {
     const box = plot.current!.getBoundingClientRect();
     const at = (y: number) => Math.min(5, Math.max(1, Math.round(0.5 + (1 - (y - box.top) / box.height) * 5)));
     e.currentTarget.setPointerCapture(e.pointerId);
+    if (hint) hideHint();
     let moved = false;
     let last = r.pull;
     const move = (ev: globalThis.PointerEvent) => {
@@ -139,12 +160,22 @@ export function Chances({ roles: initial }: { roles: Role[] }) {
     <section aria-label="Șanse reale">
       <H n="01 — Șanse reale" title="Potrivire × atracție." note="Dreapta = experiența ta o dovedește. Sus = te atrage (estimat; trage de pătrat ca să corectezi)." />
 
-      <div className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-2 sm:grid-cols-[2rem_minmax(0,1fr)]">
+      <CompactList ranked={ranked} current={current.id} onSelect={select} onPull={setPull} />
+
+      <div className="hidden grid-cols-[2rem_minmax(0,1fr)] gap-2 md:grid">
         <div className="relative">
           <span className="label absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-90 whitespace-nowrap">Atracție →</span>
         </div>
         <div>
-          <div ref={plot} className="relative h-[340px] touch-none bg-[#121211] sm:h-[460px]" role="group" aria-label="Harta rolurilor: potrivire pe orizontală, atracție pe verticală">
+          <div ref={plot} className="relative h-[460px] touch-none bg-[#121211]" role="group" aria-label="Harta rolurilor: potrivire pe orizontală, atracție pe verticală">
+            {hint && (
+              <div className="absolute top-3 left-8 z-10 flex items-center gap-3 border border-bone bg-[#0a0a0a] py-2 pr-2 pl-3" role="note">
+                <span className="label !text-bone">↕ Trage rolurile pe hartă: sus = te atrage mai mult</span>
+                <button type="button" onClick={hideHint} aria-label="Am înțeles" className="flex size-7 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-bone">
+                  ×
+                </button>
+              </div>
+            )}
             {SWEET_FIT < x1 && (
               <div className="absolute bg-[#1f1e1c]" style={{ left: `${fx(Math.max(SWEET_FIT, x0))}%`, right: 0, top: 0, bottom: `${100 - py(SWEET_PULL)}%` }}>
                 <span className="label absolute top-3 right-3 !text-bone">Zona bună</span>
@@ -204,9 +235,11 @@ export function Chances({ roles: initial }: { roles: Role[] }) {
         </div>
       </div>
 
-      <Standings ranked={ranked} current={current.id} hover={hover} onHover={setHover} onSelect={select} onPull={setPull} onFollow={follow} />
+      <div className="hidden md:block">
+        <Standings ranked={ranked} current={current.id} hover={hover} onHover={setHover} onSelect={select} onPull={setPull} onFollow={follow} />
+      </div>
 
-      <div className="mt-6 grid grid-cols-1 gap-[3px] md:grid-cols-[minmax(0,1fr)_18rem]">
+      <div ref={card} className="mt-6 grid scroll-mt-4 grid-cols-1 gap-[3px] md:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="border-2 border-bone p-6" aria-live="polite">
           <p className="label m-0 !text-bone">
             Selectat · #{rank(current.id)} din {roles.length}
@@ -356,5 +389,68 @@ function Standings({
         })}
       </ol>
     </div>
+  );
+}
+
+/** Under 768px the map gives way to this list: rank, role, a fit bar, and the pull as five dots to tap. */
+function CompactList({
+  ranked,
+  current,
+  onSelect,
+  onPull,
+}: {
+  ranked: Role[];
+  current: number;
+  onSelect: (id: number) => void;
+  onPull: (id: number, pull: number) => void;
+}) {
+  return (
+    <ol className="m-0 flex list-none flex-col gap-[3px] p-0 md:hidden" aria-label="Rolurile, după potrivire">
+      {ranked.map((r, i) => {
+        const on = r.id === current;
+        return (
+          <li key={r.id} className={`grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-3 py-3 ${on ? "bg-bone text-[#0a0a0a]" : "bg-[#1a1918]"}`}>
+            <span className={`display text-2xl tabular-nums ${on ? "!text-[#0a0a0a]" : ""}`}>{i + 1}</span>
+            <button
+              type="button"
+              aria-pressed={on}
+              onClick={() => onSelect(r.id)}
+              className={`flex min-w-0 cursor-pointer flex-col items-start gap-1 border-0 bg-transparent p-0 text-left ${on ? "!text-[#0a0a0a]" : ""}`}
+            >
+              <span className={`display w-full truncate text-xl ${on ? "!text-[#0a0a0a]" : ""}`}>{r.role}</span>
+              {isSweet(r) && <span className={`label !text-[9px] ${on ? "!text-[#0a0a0a]" : "!text-bone"}`}>Zona bună</span>}
+            </button>
+            <span aria-hidden="true" />
+            <div className="flex min-w-0 items-center gap-3">
+              <div className={`h-2 flex-1 ${on ? "bg-[#0a0a0a]/15" : "bg-[#2b2a27]"}`} aria-hidden="true">
+                <div className={`h-full ${on ? "bg-[#0a0a0a]" : "bg-bone"}`} style={{ width: `${r.fit}%` }} />
+              </div>
+              <span className={`w-7 text-right font-mono text-sm tabular-nums ${on ? "text-[#0a0a0a]" : ""}`} aria-label={`Potrivire ${r.fit}`}>
+                {r.fit}
+              </span>
+              <div className="flex" role="radiogroup" aria-label={`Atracție pentru ${r.role}${r.pullEstimated ? " (estimată)" : ""}`}>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    role="radio"
+                    aria-checked={r.pull === n}
+                    aria-label={`${n} din 5`}
+                    onClick={() => onPull(r.id, n)}
+                    className="flex size-7 cursor-pointer items-center justify-center border-0 bg-transparent p-0"
+                  >
+                    <span
+                      className={`size-2.5 rounded-full ${
+                        n <= r.pull ? (on ? "bg-[#0a0a0a]" : "bg-bone") : on ? "border border-[#0a0a0a]/40" : "border border-[#4a4844]"
+                      } ${r.pullEstimated && n <= r.pull ? "opacity-70" : ""}`}
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

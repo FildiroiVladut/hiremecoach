@@ -82,8 +82,22 @@ describe("buildResults", () => {
   it("puts it together: pull estimated until set, gaps from numbers, missing skills and language", () => {
     const r = buildResults(input(), NOW);
     expect(r).toMatchObject({ archetype: "Chef-constructor", seniority: "Senior", city: "Milano", strength: 82, method: "rules" });
-    expect(r.roles[0]).toMatchObject({ pull: 3, pullEstimated: true, following: false });
+    // A rules profile saved with 3 everywhere is estimated again: HoReCa picked first on the dial, Head Chef until 2024.
+    expect(r.roles[0]).toMatchObject({ pull: 5, pullEstimated: true, following: false });
+    expect(r.roles[0].fit).not.toBe(88);
+    // The AI's own estimate stays.
+    const ai = buildResults({ ...input(), profile: { ...input().profile, analyzedBy: "claude" } }, NOW);
+    expect(ai.roles[0]).toMatchObject({ pull: 3, fit: 88 });
     expect(r.gaps.map((g) => g.title)).toEqual(["Fără cifre la bucătăriile tale", "Food cost: dovadă subțire", "Italiană A2"]);
     expect(r.strengths[1]).toEqual({ title: "Construit de la zero", detail: "Brasserie: Opened the kitchen from zero in 2 months." });
+  });
+  it("'Fără cifre' only when most jobs have no measured result; numbers in the description count, durations don't", () => {
+    const measuredChef = chef.map((e, i) =>
+      i % 3 === 2 ? e : { ...e, description: i % 2 ? "Led a 6-person kitchen serving 50–60 covers a day." : `${e.description}\n\nRezultate: Up to 15 guests a day.` },
+    );
+    const gaps = (exps: typeof chef) => buildResults(input({ experiences: exps }), NOW).gaps.map((g) => g.title);
+    expect(gaps(measuredChef)).not.toContain("Fără cifre la bucătăriile tale");
+    const durations = chef.map((e) => ({ ...e, result: "Managed projects for 6 months, at a 20-year-established place, since 2019" }));
+    expect(gaps(durations)).toContain("Fără cifre la bucătăriile tale");
   });
 });

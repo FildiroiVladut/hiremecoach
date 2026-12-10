@@ -1,5 +1,6 @@
 import { fold } from "./rules/text";
 import type { SourceEntry } from "./entry";
+import { QUANTITY } from "@/lib/analysis/synonyms";
 import SYNONYMS from "./dictionaries/title-synonyms.json";
 
 /**
@@ -180,6 +181,37 @@ export interface Combined extends Omit<SourceEntry, "id" | "source" | "roleOptio
 export const richness = (s: string) =>
   (s.match(/\d+[\d.,%+–-]*/g)?.length ?? 0) * 3 + s.split(/(?<=[.!?;])\s+/).filter((x) => x.trim().length > 12).length * 2 + Math.min(s.length, 600) / 100;
 
+/** A sentence or clause that measures the work: "Led a 15-person brigade", "100+ covers a day", "4.8+ ratings". */
+const numbersIn = (s: string) => s.match(/\d+(?:[.,]\d+)?/g) ?? [];
+const factsIn = (s: string) =>
+  s
+    .split(/(?<=[.!?])\s+|;\s*|\n+/)
+    .map((t) => t.trim().replace(/[.;,\s]+$/, ""))
+    .filter((t) => QUANTITY.test(t));
+
+export const FACTS_LABEL = "Rezultate:";
+
+/**
+ * The kept description stays whole, but no measured fact is lost: one that
+ * another source states, with a number the kept text doesn't have, is added
+ * under "Rezultate:" ("up to 15 guests a day" from the other CV).
+ */
+export function withFacts(description: string, result: string, entries: SourceEntry[]): string {
+  const kept = new Set(numbersIn(`${description} ${result}`));
+  const extra: string[] = [];
+  for (const e of entries) {
+    for (const fact of factsIn(`${e.description}\n${e.result}`)) {
+      const nums = numbersIn(fact);
+      if (nums.every((n) => kept.has(n))) continue;
+      extra.push(fact.charAt(0).toUpperCase() + fact.slice(1));
+      for (const n of nums) kept.add(n);
+    }
+  }
+  if (!extra.length) return description;
+  const base = description.trim();
+  return `${base}${base ? "\n\n" : ""}${FACTS_LABEL} ${extra.join("; ")}.`;
+}
+
 /** Picks the entry most sure of a field; on a tie the longer text, or the more precise period. */
 function pick(entries: SourceEntry[], sure: (e: SourceEntry) => number, tie: (e: SourceEntry) => number): SourceEntry {
   return [...entries].sort((a, b) => sure(b) - sure(a) || tie(b) - tie(a))[0];
@@ -196,8 +228,8 @@ export function combine(entries: SourceEntry[]): Combined {
   const period = pick(entries, (e) => (e.start ? e.periodSure : -1), (e) => (e.yearOnly ? 0 : 1000) - months(e));
   const sector = entries.find((e) => e.sector)?.sector ?? "";
   const richest = pick(entries, (e) => (e.description ? richness(e.description) : -1), (e) => e.description.length);
-  const description = richest.description;
   const result = pick(entries, (e) => (e.result ? richness(e.result) : -1), () => 0).result;
+  const description = withFacts(richest.description, result, entries);
   const container = entries.every((e) => e.container);
   return {
     kind: kind.kind,
