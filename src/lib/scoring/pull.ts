@@ -146,3 +146,29 @@ export function keepPull(d: NewDirection, previous: { role: string; interest: nu
   return { ...d, interest: own, fit: fitScore(d.fitParts, own), explore: isExploreRole(own, d.fitParts) };
 }
 
+
+/** More than this share of estimated roles on one pull: the map is flat and says nothing. */
+export const FLAT_SHARE = 0.7;
+export const SPREAD_WHY = "Estimat după Dial și potrivire";
+
+/**
+ * A flat map (B2): when most estimated pulls are equal, they are spread by rank
+ * instead. The top Dial field starts at 5, the second at 4, wild cards and the
+ * rest at 3; inside each start the best third by fit keeps it, the middle third
+ * gets half a point less, the last third a point less. Pulls the person set
+ * never move. Returns the new pull per id, or null when the map isn't flat.
+ */
+export function spreadFlat(roles: readonly { id: number; pull: number; estimated: boolean; fit: number; dialRank: number; unexpected: boolean }[]): Map<number, number> | null {
+  const est = roles.filter((r) => r.estimated);
+  if (est.length < 4) return null;
+  const counts = new Map<number, number>();
+  for (const r of est) counts.set(r.pull, (counts.get(r.pull) ?? 0) + 1);
+  if (Math.max(...counts.values()) <= FLAT_SHARE * est.length) return null;
+  const base = (r: (typeof est)[number]) => (r.unexpected ? 3 : r.dialRank === 0 ? 5 : r.dialRank === 1 ? 4 : 3);
+  const out = new Map<number, number>();
+  for (const b of [5, 4, 3]) {
+    const group = est.filter((r) => base(r) === b).sort((x, y) => y.fit - x.fit || x.id - y.id);
+    group.forEach((r, i) => out.set(r.id, Math.max(1, b - (i < group.length / 3 ? 0 : i < (2 * group.length) / 3 ? 0.5 : 1))));
+  }
+  return out;
+}

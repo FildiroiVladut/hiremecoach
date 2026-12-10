@@ -3,7 +3,7 @@ import type { Experience } from "@/lib/quiz/schema";
 import { demoAnalysis } from "@/lib/analysis/demo";
 import { buildProfile } from "@/lib/analysis/build";
 import { buildResults, type ResultsInput } from "@/lib/results";
-import { estimatePull, keepPull, type PullQuiz } from "./pull";
+import { estimatePull, keepPull, type PullQuiz, spreadFlat } from "./pull";
 
 let n = 0;
 const exp = (role: string, organization: string, startYear: number, endYear: number | null, p: Partial<Experience> = {}): Experience => ({
@@ -66,5 +66,21 @@ describe("P2: pull estimated from quiz signals", () => {
     const d = { role: "Head Chef", fitParts: { coverage: 80, coveragePct: 80, motivation: 50, market: 66, seniority: 100 }, fit: 88, explore: false } as never;
     expect(keepPull(d, [{ role: "head chef", interest: 2 }])).toMatchObject({ interest: 2 });
     expect(keepPull(d, [{ role: "Head Chef", interest: null }])).not.toHaveProperty("interest");
+  });
+});
+
+describe("B2: a flat map spreads by rank", () => {
+  const role = (id: number, fit: number, over: Partial<{ pull: number; estimated: boolean; dialRank: number; unexpected: boolean }> = {}) => ({ id, fit, pull: 5, estimated: true, dialRank: 0, unexpected: false, ...over });
+  it("8 roles at pull 5: top Dial field 5 → 4, wild card 3; a set pull never moves", () => {
+    const roles = [role(1, 93), role(2, 87), role(3, 85), role(4, 81), role(5, 79), role(6, 77), role(7, 72, { unexpected: true }), role(8, 70, { estimated: false })];
+    const m = spreadFlat(roles)!;
+    expect([1, 2, 3, 4, 5, 6, 7].map((id) => m.get(id))).toEqual([5, 5, 4.5, 4.5, 4, 4, 3]);
+    expect(m.has(8)).toBe(false);
+  });
+  it("second Dial field starts at 4; a map that isn't flat is left alone", () => {
+    const flat = [role(1, 90), role(2, 85), role(3, 80), role(4, 70, { dialRank: 1 }), role(5, 60)];
+    expect(spreadFlat(flat)!.get(4)).toBe(4);
+    const varied = [role(1, 90, { pull: 5 }), role(2, 85, { pull: 4 }), role(3, 80, { pull: 3 }), role(4, 70, { pull: 5 })];
+    expect(spreadFlat(varied)).toBeNull();
   });
 });

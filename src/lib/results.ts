@@ -13,7 +13,7 @@ import { packForDomain, yearsIn } from "@/lib/cv/years";
 import { PACKS } from "@/data/packs";
 import { findSkill, fitScore, type FitParts } from "@/lib/scoring/fit";
 import { catalogRole } from "@/lib/analysis/demo";
-import { areasFromTitle, estimatePull } from "@/lib/scoring/pull";
+import { areasFromTitle, estimatePull, SPREAD_WHY, spreadFlat } from "@/lib/scoring/pull";
 
 /**
  * The results page as data: every sentence on it comes from a rule here, so
@@ -345,6 +345,24 @@ export function studiesOnly(s: { level: number; evidenceNote: string; experience
   return { level: Math.min(s.level, STUDIES_MAX), evidence: /^din studii/i.test(s.evidenceNote) ? s.evidenceNote : `din studii · ${s.evidenceNote}` };
 }
 
+// ---------- a flat map ----------
+
+const dialRank = (areas: readonly string[], domains: readonly string[]) => {
+  const ranks = areas.map((a) => domains.indexOf(a as never)).filter((i) => i >= 0);
+  return ranks.length ? Math.min(...ranks) : -1;
+};
+
+/** Most estimated pulls equal: spread them by Dial rank and fit (B2), and the fit follows the new pull. */
+function flatToRanks<R extends { id: number; pull: number; pullEstimated: boolean; pullWhy: string[]; fit: number; unexpected: boolean; dialRank: number; fitParts: FitParts }>(roles: R[]): Omit<R, "dialRank">[] {
+  const spread = spreadFlat(roles.map((r) => ({ id: r.id, pull: r.pull, estimated: r.pullEstimated, fit: r.fit, dialRank: r.dialRank, unexpected: r.unexpected })));
+  return roles.map((full) => {
+    const { dialRank, ...r } = full;
+    void dialRank;
+    const pull = spread?.get(r.id);
+    return pull === undefined ? r : { ...r, pull, pullWhy: [SPREAD_WHY, ...r.pullWhy], fit: fitScore(r.fitParts, pull) };
+  });
+}
+
 // ---------- all of it ----------
 
 export function buildResults(input: ResultsInput, now = new Date()): Results {
@@ -369,7 +387,7 @@ export function buildResults(input: ResultsInput, now = new Date()): Results {
     strength: q.strength ?? strengthFrom(q),
     honestPicture: honestPicture(exps, lanes, years, skills[0]?.name ?? null),
     recognitions: recognitionsOf(exps),
-    roles: input.directions.map((d) => {
+    roles: flatToRanks(input.directions.map((d) => {
       // Until the person sets it, the pull is estimated from the answers, in halves, with its reasons.
       const est = d.interest === null ? estimatePull({ role: d.role, ...(catalogRole(d.role) ?? { areas: areasFromTitle(d.role, d.domain) }) }, q, now.getFullYear()) : null;
       const pull = d.interest ?? est!.pull;
@@ -388,8 +406,9 @@ export function buildResults(input: ResultsInput, now = new Date()): Results {
       following: d.confirmed,
       explore: d.explore,
       fitParts: d.fitParts,
+      dialRank: dialRank(catalogRole(d.role)?.areas ?? areasFromTitle(d.role, d.domain), q.domains),
       };
-    }),
+    })),
     skills: skills.map((s) => ({
       name: s.name,
       ...studiesOnly(s, exps),

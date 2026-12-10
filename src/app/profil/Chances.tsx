@@ -21,6 +21,11 @@ const SWEET_PULL = 3.5;
 const isSweet = (r: Role) => r.fit >= SWEET_FIT && r.pull >= SWEET_PULL;
 const noSubscribe = () => () => {};
 const hintSeen = () => !hintDue(typeof localStorage === "undefined" ? null : localStorage);
+/** "F&B / Culinary Manager" → "F&B Manager"-ish: the first part, cut at 22 characters. */
+const shortName = (role: string) => {
+  const first = role.split(/\s*[/(·]\s*/)[0].trim();
+  return first.length > 22 ? `${first.slice(0, 21)}…` : first;
+};
 const LEVEL: Record<string, string> = { intern: "intern", junior: "junior", mid: "mid", senior: "senior" };
 
 function H({ n, title, note }: { n: string; title: string; note?: string }) {
@@ -149,10 +154,10 @@ export function Chances({ roles: initial, jobs = [] }: { roles: Role[]; jobs?: M
   const x1 = Math.max(...fits) + 4;
   const fx = (f: number) => ((f - x0) / (x1 - x0)) * 100;
   const py = (p: number) => 100 - ((p - 0.5) / 5) * 100;
-  // Markers on one row closer than 40 px move apart, in order, so every number stays readable.
+  // Markers on one row closer than 44 px move apart, in order, so every number stays readable; a leader line marks the true spot.
   const shift = spread(
     ranked.map((r) => ({ id: r.id, x: (fx(r.fit) * width) / 100, row: r.pull })),
-    40,
+    44,
     width,
   );
   const nudge = new Map([...shift.entries()].map(([id, px]) => [id, (px / width) * 100]));
@@ -196,6 +201,8 @@ export function Chances({ roles: initial, jobs = [] }: { roles: Role[]; jobs?: M
     <section aria-label="Șanse reale">
       <H n="01 — Șanse reale" title="Potrivire × atracție." note="Dreapta = experiența ta o dovedește. Sus = te atrage (estimat; trage de pătrat ca să corectezi)." />
 
+      {hint && <HintLine onClose={hideHint} />}
+
       <CompactList ranked={ranked} current={current.id} onSelect={select} onPull={setPull} />
 
       <div className="hidden grid-cols-[2rem_minmax(0,1fr)] gap-2 md:grid">
@@ -207,11 +214,17 @@ export function Chances({ roles: initial, jobs = [] }: { roles: Role[]; jobs?: M
             {SWEET_FIT < x1 && (
               // A tint, not a block: the grid stays visible through it; the threshold shows on hover.
               <div
-                className="group/zone absolute border-b border-l border-dashed border-bone/55 bg-[rgb(235_232_225/0.04)]"
-                style={{ left: `${fx(Math.max(SWEET_FIT, x0))}%`, right: 0, top: 0, bottom: `${100 - py(SWEET_PULL)}%` }}
+                className="group/zone absolute border-b border-l border-dashed border-bone/55"
+                style={{
+                  left: `${fx(Math.max(SWEET_FIT, x0))}%`,
+                  right: 0,
+                  top: 0,
+                  bottom: `${100 - py(SWEET_PULL)}%`,
+                  background: "repeating-linear-gradient(135deg, rgb(235 232 225 / 0.06) 0 1px, transparent 1px 9px)",
+                }}
                 title={`Zona bună: potrivire ≥ ${SWEET_FIT} și atracție ≥ ${SWEET_PULL}`}
               >
-                <span className="absolute top-2 right-2 font-mono text-[9px] uppercase tracking-[0.14em] text-bone/70">Zona bună</span>
+                <span className="absolute top-2 left-2 font-mono text-[9px] uppercase tracking-[0.14em] text-bone/80">Zona bună</span>
                 <span className="absolute right-2 bottom-2 font-mono text-[9px] tracking-[0.08em] text-bone/60 opacity-0 transition-opacity group-hover/zone:opacity-100">
                   potrivire ≥ {SWEET_FIT} · atracție ≥ {SWEET_PULL}
                 </span>
@@ -228,6 +241,13 @@ export function Chances({ roles: initial, jobs = [] }: { roles: Role[]; jobs?: M
                 {p}
               </span>
             ))}
+            {ranked.map((r) => {
+              // Nudged off its true spot: a 1 px line back to where the fit really is.
+              const dx = nudge.get(r.id) ?? 0;
+              if (Math.abs(dx) < 0.5 || dragging?.id === r.id) return null;
+              const [a, b] = [fx(r.fit), fx(r.fit) + dx].sort((m, n) => m - n);
+              return <span key={`lead-${r.id}`} aria-hidden="true" className="pointer-events-none absolute h-px bg-bone/40" style={{ left: `${a}%`, width: `${b - a}%`, top: `calc(${py(r.pull)}% + 20px)` }} />;
+            })}
             {ranked.map((r, i) => {
               const sweet = isSweet(r);
               const on = r.id === current.id;
@@ -261,6 +281,12 @@ export function Chances({ roles: initial, jobs = [] }: { roles: Role[]; jobs?: M
                 >
                   {i + 1}
                   {r.unexpected && <span aria-hidden="true" className="absolute -top-1 -right-1 size-2 rotate-45 bg-bone ring-2 ring-[#121211]" />}
+                  {/* Wide screens: the top three carry their name, no hover needed. */}
+                  {i < 3 && !lit && (
+                    <span aria-hidden="true" className={`label pointer-events-none absolute top-1/2 hidden -translate-y-1/2 whitespace-nowrap bg-[#121211]/80 px-1 !text-[9px] !text-bone xl:block ${fx(r.fit) > 80 ? "right-full mr-2" : "left-full ml-2"}`}>
+                      {shortName(r.role)}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -285,7 +311,7 @@ export function Chances({ roles: initial, jobs = [] }: { roles: Role[]; jobs?: M
                 >
                   <span className="display text-lg leading-none !text-[#0a0a0a]">{r.role}</span>
                   <span className="font-mono text-[10px] uppercase tracking-[0.12em]">
-                    Potrivire {r.fit}% · Atracție {pull}/5{r.pullEstimated && dragging?.id !== r.id ? " · estimat" : ""}
+                    {r.fit} · {pull}/5{r.pullEstimated && dragging?.id !== r.id ? " · estimat" : ""}
                   </span>
                 </div>
               );
@@ -300,9 +326,6 @@ export function Chances({ roles: initial, jobs = [] }: { roles: Role[]; jobs?: M
                 style={{ left: `${fx(j.score)}%`, top: `${py(j.pull)}%` }}
               />
             ))}
-            {hint && ranked[0] && (
-              <HintCallout left={fx(ranked[0].fit) + (nudge.get(ranked[0].id) ?? 0)} top={py(ranked[0].pull)} onClose={hideHint} />
-            )}
           </div>
           <div className="relative mt-1 h-3" aria-hidden="true">
             {ticks.map((f) => (
@@ -412,7 +435,7 @@ function Standings({
   onPull: (id: number, pull: number) => void;
   onSearch: (id: number) => void;
 }) {
-  const COLS = "md:grid-cols-[5rem_minmax(0,1.3fr)_minmax(0,1fr)_9rem_10.5rem]";
+  const COLS = "md:grid-cols-[5rem_minmax(0,1.3fr)_minmax(0,1fr)_9rem_7rem] min-[1400px]:grid-cols-[5rem_minmax(0,1.3fr)_minmax(0,1fr)_9rem_10.5rem]";
   // FLIP: when a pull change re-sorts the ranking, each row glides from where it was.
   const list = useRef<HTMLOListElement>(null);
   const before = useRef(new Map<string, number>());
@@ -517,7 +540,9 @@ function Standings({
                 title={r.following ? "Urmărit: îl căutăm în joburi" : "Îl urmărim și căutăm joburi pentru el"}
                 className={`chip justify-self-end whitespace-nowrap text-center ${top ? "!border-[#0a0a0a] !text-[#0a0a0a]" : ""} ${r.following ? (top ? "!bg-[#0a0a0a] !text-bone" : "!bg-bone !text-[#0a0a0a]") : ""}`}
               >
-                {r.following ? "✓ Caută joburi →" : "Caută joburi →"}
+                {r.following ? "✓ " : ""}
+                <span className="min-[1400px]:hidden">Joburi →</span>
+                <span className="hidden min-[1400px]:inline">Caută joburi →</span>
               </button>
               </div>
               {expanded === r.id && (
@@ -608,11 +633,10 @@ function CompactList({
 }
 
 /** Bone callout by marker #1, toward the empty side: above it when it sits high, below when low; it never covers marker #2 on the same row. */
-function HintCallout({ left, top, onClose }: { left: number; top: number; onClose: () => void }) {
-  const x = left > 50 ? { right: `calc(${100 - left}% - 18px)` } : { left: `calc(${left}% - 18px)` };
-  const y = top < 50 ? { bottom: `calc(${100 - top}% + 26px)` } : { top: `calc(${top}% + 26px)` };
+/** Under the title, never over the plot: the legend and "Zona bună" stay readable. Gone after the first drag. */
+function HintLine({ onClose }: { onClose: () => void }) {
   return (
-    <div role="note" className="absolute z-10 flex items-center gap-2 bg-bone py-2 pr-1 pl-3 text-[#0a0a0a]" style={{ ...x, ...y }}>
+    <div role="note" className="mb-3 hidden w-fit items-center gap-2 bg-bone py-2 pr-1 pl-3 text-[#0a0a0a] md:flex">
       <span className="label whitespace-nowrap !text-[#0a0a0a]">↕ Trage în sus sau în jos: cât de mult vrei asta?</span>
       <button type="button" onClick={onClose} aria-label="Închide indiciul" className="flex size-7 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-[#0a0a0a]">
         ×
