@@ -6,6 +6,9 @@ import { placeKey, placeLabel, type Place } from "@/lib/geo/types";
 import {
   AVAILABILITY,
   AVAILABILITY_LABELS,
+  STUDENT_LABELS,
+  STUDENT_STATUS,
+  type StudentStatus,
   CEFR_LEVELS,
   CURRENCIES,
   EMPLOYMENT_LABELS,
@@ -70,6 +73,16 @@ export function AboutStep({ about, onChange }: { about: About; onChange: (a: Abo
           value={about.availability}
           onChange={(availability) => set({ availability })}
           options={AVAILABILITY.map((a) => ({ value: a, label: AVAILABILITY_LABELS[a] }))}
+        />
+      </Group>
+
+      <Group label="Ești student acum?" hint="Joburile „Working Student” și stagiile cer de obicei să fii înmatriculat.">
+        <Pills<StudentStatus>
+          label="Ești student acum?"
+          // Unset until answered: no pill is on.
+          value={about.studentStatus as StudentStatus}
+          onChange={(studentStatus) => set({ studentStatus })}
+          options={STUDENT_STATUS.map((v) => ({ value: v, label: STUDENT_LABELS[v] }))}
         />
       </Group>
     </section>

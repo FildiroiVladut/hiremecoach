@@ -26,6 +26,8 @@ export interface MasterExperience {
   recognitions?: string[];
   /** ISCO-4 of the role, when known. */
   isco4?: string;
+  /** Measured facts from the profile (quiz), offered in "Add from profile". */
+  facts?: { text: string }[];
 }
 
 export interface Candidate {
