@@ -6,7 +6,8 @@ import type { CvImport } from "@/lib/cv/rules";
 import type { Source } from "@/lib/cv/entry";
 import { laneName, laneOrder, OTHER_LANE, STUDY_LANE } from "@/lib/cv/lanes";
 import { BlockPanel } from "./BlockPanel";
-import { ExperienceCard } from "./ExperienceCard";
+import { SpecSheet } from "./SpecSheet";
+import { langOf } from "@/lib/cv/activities";
 import { TimelineTall, TimelineWide } from "./Timeline";
 import type { Draft, DraftExperience } from "./draft";
 import {
@@ -548,12 +549,17 @@ export function ProfileStep({
       </section>
 
       {editing && current && (
-        <ExperienceCard
+        <SpecSheet
+          key={current.id}
+          draft={draft}
           exp={current}
-          focus={null}
-          canRemove={false}
+          lang={langOf(draft.cv.text || `${current.role} ${current.description}`)}
           onChange={(p) => patch(current.id, p)}
-          onRemove={() => undefined}
+          onLock={() => {
+            confirm(current.id);
+            setEditing(false);
+          }}
+          now={now}
         />
       )}
 

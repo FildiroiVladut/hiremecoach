@@ -9,7 +9,9 @@ import { AboutStep } from "./AboutStep";
 import { ProfileStep } from "./ProfileStep";
 import { adoptSaved, answerAsk, confirmBlock, editedBy, markParallel, overlapsFor, resolveConflict } from "./master";
 import { AskCards, FollowUp, OverlapCard } from "./AskCards";
-import { ExperienceCard, ExperienceRow, HistoryIssues, type FocusField } from "./ExperienceCard";
+import { ExperienceRow, HistoryIssues, type FocusField } from "./ExperienceCard";
+import { SpecSheet } from "./SpecSheet";
+import { langOf } from "@/lib/cv/activities";
 import { DomainDial } from "@/components/DomainDial";
 import { DOMAINS } from "@/lib/quiz/domains";
 import {
@@ -33,7 +35,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
   const [draft, setDraft] = useState<Draft>(() => initial ?? emptyDraft());
   const [step, setStep] = useState(0);
   const [openExp, setOpenExp] = useState(() => (initial ?? emptyDraft()).experiences[0]?.id ?? "");
-  const [focus, setFocus] = useState<FocusField>(null);
+  const [, setFocus] = useState<FocusField>(null);
   const [openDone, setOpenDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -105,7 +107,8 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
 
   const isLast = step === STEPS.length - 1;
   // The timeline needs the whole width: the steps go on one line above it.
-  const wide = STEPS[step].key === "profil";
+  const wide = STEPS[step].key === "profil" || STEPS[step].key === "experiente";
+  const lang = langOf(draft.cv.text || draft.experiences.map((e) => `${e.role} ${e.description}`).join(" "));
   // Step 4 is a queue: what still needs a yes (new, unsure, asked, undated) one card at a time; the rest folded away.
   const needsYes = (e: DraftExperience) => e.state === "new" || e.state === "check" || !e.startYear || !e.role.trim();
   const queue = draft.experiences.filter(needsYes);
@@ -238,36 +241,33 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
                       other={clash}
                       onParallel={() => setDraft(markParallel(draft, current.id, clash.id))}
                       onFix={() => {
-                        setFocus(null);
-                        requestAnimationFrame(() => setFocus("period"));
+                        const when = document.querySelector<HTMLElement>('section[aria-label="Când"]');
+                        when?.scrollIntoView({ behavior: "smooth", block: "center" });
+                        when?.querySelector<HTMLButtonElement>("button[aria-label^='Început']")?.focus();
                       }}
                     />
                   ) : null;
                 })()}
-                <ExperienceCard
+                <SpecSheet
                   key={current.id}
+                  draft={draft}
                   exp={current}
-                  focus={focus}
-                  canRemove={draft.experiences.length > 1}
+                  lang={lang}
                   onChange={(patch) => setExp(current.id, patch)}
-                  onRemove={() => {
-                    set("experiences", draft.experiences.filter((x) => x.id !== current.id));
-                    setOpenExp("");
+                  onLock={() => {
+                    setDraft(confirmBlock(draft, current.id));
+                    setOpenExp(queue.find((e) => e.id !== current.id)?.id ?? "");
                   }}
+                  onRemove={
+                    draft.experiences.length > 1
+                      ? () => {
+                          set("experiences", draft.experiences.filter((x) => x.id !== current.id));
+                          setOpenExp("");
+                        }
+                      : undefined
+                  }
                 />
                 <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    disabled={!current.startYear}
-                    onClick={() => {
-                      setDraft(confirmBlock(draft, current.id));
-                      setOpenExp(queue.find((e) => e.id !== current.id)?.id ?? "");
-                      setFocus(null);
-                    }}
-                  >
-                    Confirmă{queue.length > 1 ? " · următorul" : ""} <span aria-hidden="true" className="arrow">→</span>
-                  </button>
                   {queue.length > 1 && (
                     <button type="button" className="btn" onClick={() => setOpenExp(queue[(queue.indexOf(current) + 1) % queue.length].id)}>
                       Sari peste
@@ -290,16 +290,24 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
                 <div className="mt-2 flex flex-col gap-2">
                   {done.map((e) =>
                     e.id === openDone ? (
-                      <ExperienceCard
+                      <SpecSheet
                         key={e.id}
+                        draft={draft}
                         exp={e}
-                        focus={null}
-                        canRemove={draft.experiences.length > 1}
+                        lang={lang}
                         onChange={(patch) => setExp(e.id, patch)}
-                        onRemove={() => {
-                          set("experiences", draft.experiences.filter((x) => x.id !== e.id));
+                        onLock={() => {
+                          setDraft(confirmBlock(draft, e.id));
                           setOpenDone(null);
                         }}
+                        onRemove={
+                          draft.experiences.length > 1
+                            ? () => {
+                                set("experiences", draft.experiences.filter((x) => x.id !== e.id));
+                                setOpenDone(null);
+                              }
+                            : undefined
+                        }
                       />
                     ) : (
                       <ExperienceRow key={e.id} exp={e} onOpen={() => setOpenDone(e.id)} />

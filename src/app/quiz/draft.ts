@@ -25,6 +25,8 @@ export interface DraftExperience {
   noOrg?: boolean;
   /** Blocks this one ran alongside, by the person's own "yes, in parallel": never asked again. */
   parallelWith?: string[];
+  /** The description was written from the picked chips, not by the person: it follows the chips. */
+  descriptionAuto?: boolean;
   /** What was done, as short picked phrases ("CRM data entry & cleanup"). */
   activities?: string[];
   /** Filled in from the CV and not yet checked by the person. */

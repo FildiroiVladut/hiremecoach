@@ -11,6 +11,7 @@ import { repeatedJobs } from "@/lib/quiz/repeated";
 import { tidySkills } from "@/app/quiz/skills";
 import { suggestActivities } from "@/lib/cv/activities";
 import { cardScore, gapMonths, profileStrength } from "@/app/quiz/strength";
+import { gains } from "@/app/quiz/editor";
 import { checkSkills, FRAGMENTS } from "../../../test/skills-check";
 
 /**
@@ -166,5 +167,17 @@ describe.skipIf(!NEW || !existsSync(NEW) || !existsSync(OLD))("skill levels on b
     const reloaded = adoptSaved(JSON.parse(JSON.stringify(d)));
     for (const e of reloaded.experiences) expect([e.role, overlapsFor(reloaded, e.id, NOW)]).toEqual([e.role, []]);
     console.log("OVERLAPS", pairs.size);
+  });
+  it("task 12: every block has its n/6, and the promised '+N%' is what a number adds", async () => {
+    const { merged: d } = await drafts();
+    expect(d.experiences).toHaveLength(14);
+    for (const e of d.experiences) {
+      const sc = cardScore(e);
+      expect(sc.done).toBeGreaterThanOrEqual(3);
+      const g = gains(d, e, NOW);
+      if (sc.metric) continue;
+      const after = { ...d, experiences: d.experiences.map((x) => (x.id === e.id ? { ...x, result: "~400 de oferte pe lună" } : x)) };
+      expect([e.role, profileStrength(after, NOW).percent - profileStrength(d, NOW).percent]).toEqual([e.role, g.metric]);
+    }
   });
 });

@@ -45,14 +45,22 @@ export interface ActivitySource {
 
 /** The words that matched, for the caption: Suggested from "analyst", "CRM" and "solar". */
 export function activityHits(e: ActivitySource): string[] {
-  const text = fold([e.role, e.organization, e.sector ?? "", e.description ?? ""].join(" "));
-  return matching(text).map((m) => m.word);
+  return matching(textOf(e)).map((m) => m.word);
+}
+
+/**
+ * What to match: the title, the company and the sector. The person's own words
+ * count only when those say nothing: "went back to the kitchen" in an IT
+ * project manager's description is not a kitchen job.
+ */
+function textOf(e: ActivitySource): string {
+  const head = fold([e.role, e.organization, e.sector ?? ""].join(" "));
+  return matching(head).length ? head : fold(`${head} ${e.description ?? ""}`);
 }
 
 /** Up to `limit` phrases, without those already picked. */
 export function suggestActivities(e: ActivitySource, lang: Lang = "en", picked: string[] = [], limit = 5): string[] {
-  const text = fold([e.role, e.organization, e.sector ?? "", e.description ?? ""].join(" "));
-  const lists = matching(text).map((m) => m.group[lang]);
+  const lists = matching(textOf(e)).map((m) => m.group[lang]);
   const have = new Set(picked.map((p) => fold(p)));
   const out: string[] = [];
   for (let i = 0; out.length < limit && lists.some((l) => i < l.length); i++) {
@@ -72,4 +80,12 @@ export function summaryFrom(activities: string[], lang: Lang = "en"): string {
   const and = lang === "ro" ? " și " : " and ";
   const body = soft.length === 1 ? soft[0] : `${soft.slice(0, -1).join(", ")}${and}${soft[soft.length - 1]}`;
   return `${body}.`;
+}
+
+/** English or Romanian, from the most common small words of a CV or a sentence. */
+export function langOf(text: string): Lang {
+  const f = fold(text);
+  const en = f.match(/\b(?:the|and|with|for|of|in|at|my|led|managed|built|worked)\b/g)?.length ?? 0;
+  const ro = f.match(/\b(?:si|cu|pentru|de|la|am|in|din|pe|care|un|o)\b/g)?.length ?? 0;
+  return en > ro ? "en" : "ro";
 }

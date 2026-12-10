@@ -1,5 +1,5 @@
 import type { DomainId } from "@/lib/quiz/domains";
-import { PAID_KINDS, type QuizAnswers } from "@/lib/quiz/schema";
+import type { QuizAnswers } from "@/lib/quiz/schema";
 import { findSkill, type Demand, type Seniority } from "@/lib/scoring/fit";
 import { SKILLS, type SkillDef } from "@/lib/skills/catalog";
 import { readCareer } from "./career";
