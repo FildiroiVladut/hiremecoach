@@ -107,6 +107,10 @@ export interface DraftSkill {
   selfRating: number | null;
   /** The person typed the years: kept (never above the career), not recomputed from the evidence. */
   yearsEdited?: boolean;
+  /** The rating came from "aplică propunerile", not from the person (B3). */
+  proposed?: boolean;
+  /** One line the person added when their rating and the evidence were far apart (B3). */
+  example?: string;
 }
 
 export interface Draft {
@@ -318,7 +322,7 @@ export function toAnswers(d: Draft): QuizAnswers {
     strength: profileStrength(d).percent,
     skills: d.skills
       .filter((s) => s.name.trim())
-      .map((s) => ({ name: s.name.trim(), years: Number(s.years) || 0, selfRating: s.selfRating })),
+      .map((s) => ({ name: s.name.trim(), years: Number(s.years) || 0, selfRating: s.proposed ? null : s.selfRating, ...(s.example?.trim() ? { example: s.example.trim().slice(0, 300) } : {}) })),
     goals: d.goals,
     cv: { text: d.cv.text, pdfBase64: d.cv.pdfBase64, pdfName: d.cv.pdfName },
   };

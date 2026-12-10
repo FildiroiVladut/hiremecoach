@@ -118,12 +118,32 @@ export function ActivityChips({ exp, lang, onChange }: { exp: DraftExperience; l
 
 // ---------- liked ----------
 
-/** Five rising bars, 1..5. Keys 1-5 pick. */
-export function LikedBars({ value, onChange, box = 144, step = 0.16, base = 0.2 }: { value: number | null; onChange: (n: number) => void; box?: number; step?: number; base?: number }) {
+/** Five rising bars, 1..5. Keys 1-5 pick. `ghost` outlines a proposed answer (the skills shelf: what the evidence says). */
+export function LikedBars({
+  value,
+  onChange,
+  box = 144,
+  step = 0.16,
+  base = 0.2,
+  label = "Cât ți-a plăcut",
+  names = LIKED,
+  ghost = null,
+  hint = "alege 1–5",
+}: {
+  value: number | null;
+  onChange: (n: number) => void;
+  box?: number;
+  step?: number;
+  base?: number;
+  label?: string;
+  names?: readonly string[];
+  ghost?: number | null;
+  hint?: string;
+}) {
   return (
     <div
       role="radiogroup"
-      aria-label="Cât ți-a plăcut"
+      aria-label={label}
       tabIndex={0}
       onKeyDown={(e) => {
         const n = Number(e.key);
@@ -135,25 +155,26 @@ export function LikedBars({ value, onChange, box = 144, step = 0.16, base = 0.2 
       className="flex flex-col gap-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-bone"
     >
       <div className="flex items-end" style={{ height: box, gap: 3 }}>
-        {LIKED.map((label, i) => {
+        {names.map((name, i) => {
           const n = i + 1;
           const on = value !== null && n <= value;
+          const shade = !on && ghost !== null && n <= ghost;
           return (
             <button
               key={n}
               type="button"
               role="radio"
               aria-checked={value === n}
-              aria-label={`${n} din 5: ${label}`}
+              aria-label={`${n} din 5: ${name}`}
               tabIndex={-1}
               onClick={() => onChange(n)}
-              className={`flex-1 cursor-pointer border-0 transition-colors ${on ? "bg-bone" : "bg-[#2b2a27] hover:bg-[#34332f]"} ${value === n ? "outline-2 outline-offset-4 outline-bone" : ""}`}
+              className={`flex-1 cursor-pointer transition-colors ${on ? "border-0 bg-bone" : shade ? "border border-dashed border-bone/60 bg-[#2b2a27]" : "border-0 bg-[#2b2a27] hover:bg-[#34332f]"} ${value === n ? "outline-2 outline-offset-4 outline-bone" : ""}`}
               style={{ height: `${(base + step * i) * 100}%` }}
             />
           );
         })}
       </div>
-      <p className="caption m-0">{value ? LIKED[value - 1] : "alege 1–5"}</p>
+      <p className="caption m-0">{value ? names[value - 1] : hint}</p>
     </div>
   );
 }

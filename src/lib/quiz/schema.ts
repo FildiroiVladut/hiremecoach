@@ -56,6 +56,8 @@ export const DeclaredSkillSchema = z.object({
   years: z.number().min(0).max(60),
   /** Null when the person didn't rate it: the evidence alone decides. */
   selfRating: rating.nullable(),
+  /** A line the person wrote when their rating and the evidence disagreed. */
+  example: z.string().trim().max(300).optional(),
 });
 export type DeclaredSkill = z.infer<typeof DeclaredSkillSchema>;
 
