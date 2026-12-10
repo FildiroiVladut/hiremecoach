@@ -2,6 +2,7 @@ import { recognitionsOf, type Recognition } from "@/lib/analysis/recognitions";
 import { NO_PROOF } from "@/lib/analysis/build";
 import { LEADERSHIP_TITLE, QUANTITY } from "@/lib/analysis/synonyms";
 import { laneFor, laneName } from "@/lib/cv/lanes";
+import { extractFacts } from "@/lib/cv/facts";
 import { fold } from "@/lib/cv/rules/text";
 import { CEFR_LEVELS } from "@/lib/quiz/about";
 import type { Experience, QuizAnswers } from "@/lib/quiz/schema";
@@ -210,8 +211,9 @@ const COUNTRY_LANGUAGE: Record<string, [code: string, name: string]> = {
 };
 const below = (lvl: string | undefined, min: string) => !lvl || (lvl !== "nativ" && CEFR_LEVELS.indexOf(lvl as never) < CEFR_LEVELS.indexOf(min as never));
 
-/** The block states a measured result: a number in the result, or one that measures the work anywhere in it. Durations and years don't count. */
-export const measured = (e: Pick<Experience, "description" | "result">) => /\d/.test(withoutDurations(e.result)) || QUANTITY.test(`${e.description} ${e.result}`);
+/** The block has facts (from any of its sources) or a metric: a number in the result, or one that measures the work anywhere in it. Durations and years don't count. */
+export const measured = (e: Pick<Experience, "description" | "result" | "facts">) =>
+  (e.facts?.length ?? 0) > 0 || /\d/.test(withoutDurations(e.result)) || QUANTITY.test(`${e.description} ${e.result}`) || extractFacts(`${e.description}\n${e.result}`, "").length > 0;
 
 export function gapsOf(input: ResultsInput): Results["gaps"] {
   const { quizAnswers: q } = input.profile;

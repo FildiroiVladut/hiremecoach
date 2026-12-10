@@ -1,4 +1,5 @@
 import type { ExperienceKind } from "@/lib/quiz/schema";
+import { extractFacts } from "../facts";
 import { skillsIn } from "@/lib/skills/catalog";
 import { historyIssues, UNSURE } from "./confidence";
 import { readEntries, type Knowledge } from "./entries";
@@ -224,6 +225,7 @@ export function toCvImport(cv: ParsedCv, now = new Date()): CvImport {
     recognitions: e.recognitions,
     guess: e.guess,
     container: e.container,
+    facts: extractFacts(`${e.descriptionText}\n${e.result}`, ""),
   }));
   return {
     experiences,

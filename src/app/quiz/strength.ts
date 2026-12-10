@@ -61,13 +61,14 @@ export interface Strength {
 
 /**
  * round(100 × (0.55 × avg card completeness + 0.15 × share of cards with a
- * metric + 0.15 × min(sources, 3) / 3 + 0.15 × (1 − gap months in the last
+ * metric (a proposed one counts half) + 0.15 × min(sources, 3) / 3 + 0.15 × (1 − gap months in the last
  * 10 years / 120))).
  */
 export function profileStrength(d: Draft, now = new Date()): Strength {
   const exps = d.experiences.filter((e) => !isBlank(e));
   const completeness = exps.length ? exps.reduce((a, e) => a + cardScore(e).done / 6, 0) / exps.length : 0;
-  const metrics = exps.length ? exps.filter(hasMetric).length / exps.length : 0;
+  // A metric proposed from a fact and not yet confirmed counts half.
+  const metrics = exps.length ? exps.reduce((a, e) => a + (hasMetric(e) ? (e.metricProposed ? 0.5 : 1) : 0), 0) / exps.length : 0;
   const sources = Math.min(d.sources?.length ?? 0, 3) / 3;
   const coverage = exps.length ? 1 - gapMonths(exps, now) / 120 : 0;
   const percent = Math.round(100 * (0.55 * completeness + 0.15 * metrics + 0.15 * sources + 0.15 * coverage));

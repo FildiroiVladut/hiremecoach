@@ -37,6 +37,13 @@ export const ExperienceSchema = z.object({
   recognitions: z.array(z.string().trim().min(1).max(80)).max(12).optional(),
   /** Null when the person didn't say: nothing is assumed. */
   enjoyment: rating.nullable(),
+  /** Measured facts from every source (see cv/facts.ts). */
+  facts: z
+    .array(z.object({ text: z.string().max(600), value: z.number(), unit: z.string().max(40), kind: z.enum(["people", "volume", "money", "percent", "rating", "count", "time"]), from: z.string().max(80) }))
+    .max(40)
+    .optional(),
+  /** The result is a metric proposed from a fact, not yet confirmed by the person. */
+  metricProposed: z.boolean().optional(),
   /** Some CV or LinkedIn file holds it. False: only the person's words do, so the CV undersells. */
   inCv: z.boolean().optional(),
 });
