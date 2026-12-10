@@ -135,3 +135,11 @@ describe("B8: 'De ce tu' without near-duplicates", () => {
     expect(dedupeNear(items, (x) => x.label, (x) => x.level)).toEqual([{ label: "project management", level: 8 }, { label: "stock control", level: 7 }]);
   });
 });
+
+describe("B8: role evidence from the same field only counts a little", () => {
+  it("a chef reading a short assistant-waiter ad doesn't get a strong score", () => {
+    const text = "Restaurant angajează ajutor ospătar, program în ture.";
+    const m = matchJob(profile, { id: "w", parsed: parseJob({ title: "Ajutor ospătar", text, location: "București" }, PACKS, esco), text }, PACKS);
+    expect(m.score).toBeLessThan(50);
+  });
+});
