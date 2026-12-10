@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ro" className={`${inter.variable} ${archivo.variable} ${geistMono.variable} antialiased`}>
+    <html lang="ro" suppressHydrationWarning className={`${inter.variable} ${archivo.variable} ${geistMono.variable} antialiased`}>
       <body className="min-h-dvh">
         <div className="aurora" aria-hidden="true">
           <span />
