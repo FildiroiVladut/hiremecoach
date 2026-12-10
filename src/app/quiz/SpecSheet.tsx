@@ -73,7 +73,8 @@ export function SpecSheet({
 
   return (
     <div
-      className="flex flex-col gap-[3px]"
+      id={`bloc-${exp.id}`}
+      className="flex scroll-mt-24 flex-col gap-[3px]"
       onKeyDown={(e) => {
         if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
           e.preventDefault();

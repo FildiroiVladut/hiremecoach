@@ -8,6 +8,7 @@ import { getUserId } from "@/lib/session";
 import { repeatedJobs } from "@/lib/quiz/repeated";
 import { Chances } from "./Chances";
 import { Wall } from "./Wall";
+import { FixList, PlayAndClose } from "./Closing";
 import { RedoAnalysis } from "./RedoAnalysis";
 
 export const metadata: Metadata = { title: "Profilul tău" };
@@ -59,11 +60,8 @@ async function ProfileView() {
 
       <Wall skills={r.skills} />
 
-      <section className="grid gap-4 md:grid-cols-3">
-        <InfoCard title="Atuuri" items={profile.strengths} />
-        <InfoCard title="Lipsuri" items={profile.gaps.map((g) => `${g.gap}. ${g.howToClose}`)} empty="Nimic esențial pentru direcțiile de mai sus." />
-        <InfoCard title="CV vs. realitate" items={profile.cvVsReality} empty="Nu ai încărcat un CV. Adaugă-l în quiz ca să vezi comparația." />
-      </section>
+      <PlayAndClose r={r} />
+      <FixList fixes={r.cvFixes} hasCv={!!profile.quizAnswers.cv.text.trim()} />
 
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6">
         <p className="m-0 text-sm text-muted">
@@ -72,21 +70,6 @@ async function ProfileView() {
         <Link href="/quiz" className="btn no-underline">Refă quizul (versiune nouă)</Link>
       </div>
       </div>
-    </div>
-  );
-}
-
-function InfoCard({ title, items, empty }: { title: string; items: string[]; empty?: string }) {
-  return (
-    <div className="neu flex flex-col gap-3 rounded-none p-[22px]">
-      <h3 className="m-0 text-base">{title}</h3>
-      {items.length ? (
-        items.map((t, i) => (
-          <p key={i} className="m-0 text-sm leading-normal text-body">{t}</p>
-        ))
-      ) : (
-        <p className="m-0 text-sm leading-normal text-muted">{empty}</p>
-      )}
     </div>
   );
 }
