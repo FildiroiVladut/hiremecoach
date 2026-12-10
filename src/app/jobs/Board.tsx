@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type 
 import type { Board, Card } from "@/lib/jobs/board";
 import type { JobScope } from "@/lib/jobs/sources/types";
 import { ScopeChips } from "@/components/ScopeChips";
+import { splitDeck } from "@/lib/jobs/feed";
 import { confirmAction, decideAction, drawAction, pasteAction } from "./actions";
 import { FILTERS_KEY, hiddenBy, proposal, readJson, REASONS, SKIPS_KEY, type Filters, type Proposal, type Reason, type SkipLog } from "./filters";
 
@@ -36,11 +37,14 @@ export function JobBoard({ initial }: { initial: Board }) {
   const paste = useRef<HTMLTextAreaElement>(null);
   const [showLow, setShowLow] = useState(false);
 
-  // Fetched jobs that barely touch the profile stay out of the deck unless asked for; pasted ones always show.
+  // The deck: near and ≥ 50, plus every pasted job. The rest waits in "Prea departe".
   const shown = cards.filter((c) => !hiddenBy(c, filters));
-  const low = shown.filter((c) => c.source !== "paste" && c.match.parts.skills < LOW);
-  const visible = showLow ? shown : shown.filter((c) => !low.includes(c));
+  const { main: visible, far, low } = splitDeck(shown, LOW);
   const current = visible[Math.min(index, visible.length - 1)];
+  const focusPaste = () => {
+    paste.current?.focus();
+    paste.current?.scrollIntoView({ block: "center", behavior: reduced() ? "auto" : "smooth" });
+  };
 
   const draw = (scope: JobScope) =>
     start(async () => {
@@ -170,7 +174,7 @@ export function JobBoard({ initial }: { initial: Board }) {
               {l.label} ↗
             </a>
           ))}
-          <button type="button" className="label !text-[9px] underline" onClick={() => paste.current?.focus()}>
+          <button type="button" className="label !text-[9px] underline" onClick={focusPaste}>
             Ai găsit unul? Lipește-l aici
           </button>
         </div>
@@ -179,22 +183,13 @@ export function JobBoard({ initial }: { initial: Board }) {
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <p className="label m-0 min-w-0 flex-1 basis-64">
           {visible.length} {visible.length === 1 ? "job" : "joburi"}
-          {board.topRole ? ` · pentru „${board.topRole}”` : ""}
+          {board.roles.length > 0 ? ` pentru ${board.roles.join(", ")}` : ""}
           {cards.length > shown.length && (
             <>
               {" "}
               · {cards.length - shown.length} ascunse de filtrele tale{" "}
               <button type="button" className="underline" onClick={clearFilters}>
                 scoate filtrele
-              </button>
-            </>
-          )}
-          {low.length > 0 && (
-            <>
-              {" "}
-              ·{" "}
-              <button type="button" className="underline" aria-pressed={showLow} onClick={() => setShowLow((v) => !v)}>
-                {showLow ? "ascunde-le pe cele fără skillurile tale" : `+${low.length} fără skillurile tale`}
               </button>
             </>
           )}
@@ -237,10 +232,34 @@ export function JobBoard({ initial }: { initial: Board }) {
         current ? (
           <JobCard key={current.jobId} c={current} position={`${visible.indexOf(current) + 1} / ${visible.length}`} onSave={() => move(current, "saved")} onSkip={() => move(current, "skipped")} onConfirm={(label, from) => confirm(current, label, from)} />
         ) : (
-          <Empty />
+          <Empty roles={board.roles} searched={board.searched} ejobs={board.searchLinks.find((l) => l.label === "eJobs") ?? board.searchLinks[0]} onPaste={focusPaste} />
         )
-      ) : (
+      ) : visible.length ? (
         <JobList cards={visible} onPick={(i) => { setIndex(i); setView("deck"); }} />
+      ) : (
+        <Empty roles={board.roles} searched={board.searched} ejobs={board.searchLinks.find((l) => l.label === "eJobs") ?? board.searchLinks[0]} onPaste={focusPaste} />
+      )}
+
+      {far.length + low.length > 0 && (
+        <details className="border-t border-line pt-4" data-far>
+          <summary className="label cursor-pointer">Prea departe ({far.length + (showLow ? low.length : 0)})</summary>
+          <p className="m-0 mt-2 text-sm text-muted">Joburi din alte domenii sau cu potrivire sub 50. Le ținem aici ca să nu-ți încurce lista.</p>
+          <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
+            {[...far, ...(showLow ? low : [])].map((c) => (
+              <li key={c.jobId} className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+                <a href={c.url} target="_blank" rel="noopener noreferrer" className="min-w-0 text-body">
+                  {c.title} · {c.company}
+                </a>
+                <span className="label !text-[9px] tabular-nums">{c.tooFar ? "alt domeniu · " : c.stated === 0 ? "anunț scurt · " : ""}{c.match.score}</span>
+              </li>
+            ))}
+          </ul>
+          {low.length > 0 && (
+            <button type="button" className="label mt-3 !text-[9px] underline" aria-pressed={showLow} onClick={() => setShowLow((v) => !v)}>
+              {showLow ? `ascunde cele ${low.length}` : `${low.length} ascunse: nu cer nimic din ce ai`}
+            </button>
+          )}
+        </details>
       )}
 
       {board.filtered.length > 0 && (
@@ -262,11 +281,26 @@ export function JobBoard({ initial }: { initial: Board }) {
   );
 }
 
-function Empty() {
+function Empty({ roles, searched, ejobs, onPaste }: { roles: string[]; searched: string; ejobs?: { label: string; url: string }; onPaste: () => void }) {
   return (
-    <div className="flex min-h-64 flex-col items-start justify-center gap-3 bg-[#1a1918] p-8">
-      <p className="display m-0 text-4xl">Gata cu ce era aici.</p>
-      <p className="m-0 text-body">Trage mai multe, schimbă unde cauți sau lipește un anunț găsit pe alt site.</p>
+    <div className="flex min-h-64 flex-col items-start justify-center gap-4 bg-[#1a1918] p-8" data-empty>
+      <p className="display m-0 text-4xl sm:text-5xl">Încă nimic aproape de tine.</p>
+      {roles.length > 0 && (
+        <p className="m-0 text-body">
+          Am căutat: {roles.join(", ")}
+          {searched ? ` · ${searched}` : ""}.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn-primary min-h-11" onClick={onPaste}>
+          Lipește un anunț
+        </button>
+        {ejobs && (
+          <a href={ejobs.url} target="_blank" rel="noopener noreferrer" className="btn min-h-11 no-underline">
+            Caută pe {ejobs.label} ↗
+          </a>
+        )}
+      </div>
     </div>
   );
 }
@@ -438,7 +472,6 @@ function JobCard({ c, position, onSave, onSkip, onConfirm }: { c: Card; position
 }
 
 function JobList({ cards, onPick }: { cards: Card[]; onPick: (i: number) => void }) {
-  if (!cards.length) return <Empty />;
   return (
     <ol className="m-0 flex list-none flex-col p-0">
       {cards.map((c, i) => (
