@@ -61,4 +61,21 @@ describe.skipIf(!NEW || !existsSync(NEW) || !existsSync(OLD))("skill levels on b
     expect(profile.skills.find((s) => s.name === "Negociere")).toBeUndefined();
     for (const s of profile.skills) if (!s.experienceKeys.length) expect([s.name, s.level <= 2]).toEqual([s.name, true]);
   });
+  it("task 5: recognitions are proof for the craft, never skills", async () => {
+    const { merged } = await drafts();
+    const quiz = toAnswers(merged);
+    expect(quiz.experiences.some((e) => (e.recognitions ?? []).includes("MICHELIN Guide"))).toBe(true);
+    expect(quiz.experiences.every((e) => !/Recunoașteri/.test(e.description))).toBe(true);
+    // Even when the AI offers one as a skill.
+    const ai = demoAnalysis(quiz, 2026);
+    const kaiamo = quiz.experiences.find((e) => (e.recognitions ?? []).includes("Gault&Millau"))!;
+    const fake = { name: "MICHELIN Guide", category: "Creativ" as const, evidenceExperienceIds: [kaiamo.id], proposedLevel: 9, ledOrTaught: false, inferred: true, marketDemand: "medie" as const, evidenceNote: "" };
+    const names = buildProfile(quiz, { ...ai, skills: [...ai.skills, fake] }, 2026).skills.map((s) => s.name);
+    for (const n of names) expect(n).not.toMatch(/michelin|gambero|gault|\bjre\b|50 best|toques?|jeunes/i);
+    // Skills outside the cooking craft don't move with recognitions.
+    const without = levels({ ...merged, experiences: merged.experiences.map((e) => ({ ...e, recognitions: [] })) });
+    const withThem = levels(merged);
+    for (const n of ["Kitchen leadership", "Client relations & communication", "Sales & marketing coordination", "Website building, setup & maintenance", "Project management", "Event organisation"])
+      expect([n, withThem[n]]).toEqual([n, without[n]]);
+  });
 });

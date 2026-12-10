@@ -1,5 +1,5 @@
 import type { QuizAnswers } from "@/lib/quiz/schema";
-import { ledOn, proofFor, provenBy } from "./proof";
+import { isRecognition, ledOn, proofFor, provenBy, recognisedFor } from "./proof";
 import { calibrate, clamp, collectFacts, evidenceLevel, type Calibration } from "@/lib/scoring/evidence";
 import {
   computeFitParts,
@@ -80,10 +80,11 @@ export function buildProfile(
     const claimed = s.evidenceExperienceIds.map((id) => byId.get(id)).filter((e) => e !== undefined);
     const linked = provenBy(proof, claimed);
     const declared = declaredOf(s.name);
+    if (isRecognition(s.name, quiz.experiences)) return [];
     // An inferred skill with nothing to show for it is not a skill of this person.
     if (!linked.length && !declared) return [];
     const ledOrTaught = s.ledOrTaught && ledOn(proof, linked);
-    const facts = collectFacts(linked, ledOrTaught, currentYear, s.category === "Leadership" || LEADS_PEOPLE.test(s.name));
+    const facts = collectFacts(linked, ledOrTaught, currentYear, s.category === "Leadership" || LEADS_PEOPLE.test(s.name), recognisedFor(proof, linked));
     const level = evidenceLevel(s.proposedLevel, facts, currentYear);
     const selfRating = declared?.selfRating ?? null;
     return [{

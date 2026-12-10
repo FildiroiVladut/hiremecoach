@@ -67,6 +67,8 @@ export function collectFacts(
   currentYear: number,
   /** The skill is about leading people (kitchen leadership, hiring, training): only then does a leader's title count. */
   leadsPeople = true,
+  /** Whether the recognitions concern this skill; by default any recognition on a linked job counts. */
+  recognised?: boolean,
 ): EvidenceFacts {
   const paid = linked.filter((e) => PAID_KINDS.includes(e.kind));
   return {
@@ -74,7 +76,7 @@ export function collectFacts(
     hasPractice: linked.some((e) => e.kind !== "curs"),
     quantified: linked.some((e) => /\d/.test(e.result) || QUANTITY.test(e.description)),
     leadershipTitle: leadsPeople && paid.some((e) => LEADERSHIP_TITLE.test(e.role)),
-    recognition: linked.some((e) => RECOGNITION.test(`${e.role} ${e.organization} ${e.description} ${e.result}`)),
+    recognition: recognised ?? linked.some((e) => (e.recognitions ?? []).length > 0 || RECOGNITION.test(`${e.role} ${e.organization} ${e.description} ${e.result}`)),
     lastUsedYear: linked.length
       ? Math.max(...linked.map((e) => e.endYear ?? currentYear))
       : null,

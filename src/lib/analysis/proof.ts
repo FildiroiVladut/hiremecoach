@@ -1,7 +1,7 @@
 import { PAID_KINDS, type Experience } from "@/lib/quiz/schema";
 import { findSkill } from "@/lib/scoring/fit";
 import { SKILLS, type SkillDef } from "@/lib/skills/catalog";
-import { conceptsFor, wordsPattern, type Concept } from "./synonyms";
+import { conceptsFor, RECOGNITION, wordsPattern, type Concept } from "./synonyms";
 
 /**
  * What proves a skill, decided by the code and not by whoever names the skill:
@@ -50,3 +50,23 @@ export function provenBy(proof: Proof, candidates: Experience[]): Experience[] {
 /** Led or taught this skill: one clause of a paid job says both, "trained 4 cooks in fresh pasta". */
 export const ledOn = (proof: Proof, linked: Experience[]) =>
   linked.some((e) => PAID_KINDS.includes(e.kind) && clauses(e).some((t) => LED.test(t) && proof.patterns.some((re) => re.test(t))));
+
+/** Kitchen guides and awards: they recognise the cooking, not the website or the sales. */
+const CULINARY_AWARD = /michelin|gambero|\bjre\b|jeunes restaurateurs|gault|50 best|bib gourmand|toque/i;
+
+/** What a job's recognitions say: the listed ones, plus sentences that name an award. */
+export const awardsOf = (e: Experience) => [...(e.recognitions ?? []), ...clauses(e).filter((t) => RECOGNITION.test(t))];
+
+/**
+ * A recognition counts for a skill when the award names it, or when it is a
+ * kitchen award and the skill is part of the cooking craft. "MICHELIN Guide"
+ * on a job says nothing about the website built in the same years.
+ */
+export function recognisedFor(proof: Proof, linked: Experience[]): boolean {
+  const craft = proof.concepts.some((k) => k.family === "culinary" && k.category === "Creativ");
+  return linked.some((e) => awardsOf(e).some((t) => proof.patterns.some((re) => re.test(t)) || (craft && CULINARY_AWARD.test(t))));
+}
+
+/** A recognition offered as a skill ("MICHELIN Guide", "Gambero Rosso"): not one. */
+export const isRecognition = (name: string, exps: Experience[]) =>
+  RECOGNITION.test(name) || CULINARY_AWARD.test(name) || exps.some((e) => (e.recognitions ?? []).some((r) => r.toLowerCase() === name.trim().toLowerCase()));
