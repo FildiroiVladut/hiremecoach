@@ -109,10 +109,34 @@ describe("grouped entries", () => {
       {},
       new Date(2026, 0, 1),
     );
-    const e = cv.entries[1];
-    expect(e.title.value).toBe("Chef de Partie · Cook · Line Cook");
-    expect(e.organization.value).toBe("Kaiamo · Koketerie · Hard Rock Cafe");
-    expect(e.start).toBe("2017-01");
+    // One block per role, newest first, sharing the group's years until the person confirms a split.
+    const split = cv.entries.slice(1);
+    expect(split.map((e) => [e.title.value, e.organization.value])).toEqual([
+      ["Chef de Partie", "Kaiamo"],
+      ["Cook", "Koketerie"],
+      ["Line Cook", "Hard Rock Cafe"],
+    ]);
+    expect(split.every((e) => e.start === "2017-01" && e.period.confidence <= 0.5)).toBe(true);
+    expect(split.map((e) => e.guess && [e.guess.start, e.guess.end])).toEqual([
+      ["2019", "2020"],
+      ["2018", "2019"],
+      ["2017", "2018"],
+    ]);
+    expect(split[0].recognitions).toEqual(["50 Best Discovery", "JRE"]);
+    expect(split[2].result).toBe("200+ covers a night");
+  });
+
+  it("splits placements into stages, one per kitchen", () => {
+    const cv = parseCvText(
+      "Experience\nChef de Partie · Fine-dining placements, Italy 2026\nLa Ripa, Puglia MICHELIN · Gambero Rosso · ’Nni Lausta, Sicily MICHELIN Guide\nRan the secondi station at La Ripa. Rotated through pasta at ’Nni Lausta.",
+      {},
+      new Date(2026, 11, 1),
+    );
+    expect(cv.entries.map((e) => [e.kind.value, e.organization.value, e.location.value])).toEqual([
+      ["stagiu", "La Ripa", "Puglia"],
+      ["stagiu", "’Nni Lausta", "Sicily"],
+    ]);
+    expect(cv.entries[0].summary.value).toBe("Ran the secondi station at La Ripa.");
   });
 });
 

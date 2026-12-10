@@ -65,3 +65,15 @@ export function recognitionsIn(line: string): string[] | null {
   const names = parts.map((p) => KEYS.find(([k]) => k === squash(p))?.[1]);
   return names.every(Boolean) ? (names as string[]) : null;
 }
+
+/** Every known recognition a text names, in order: "Sicily MICHELIN GUIDE Ran the…" → ["MICHELIN Guide"]. */
+export function recognitionsMentioned(text: string): string[] {
+  const s = squash(text);
+  const found: [number, string][] = [];
+  for (const [k, shown] of KEYS) {
+    const at = s.indexOf(k);
+    // A longer name already found here wins ("MICHELIN Guide" over "MICHELIN").
+    if (at >= 0 && !found.some(([i, f]) => at >= i && at < i + squash(f).length)) found.push([at, shown]);
+  }
+  return found.sort((a, b) => a[0] - b[0]).map(([, n]) => n);
+}

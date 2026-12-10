@@ -143,7 +143,8 @@ Studies, 2018`;
   it("reads every title, place and period, without eating the city as a month", () => {
     expect(r.experiences.map((e) => [e.kind, e.role, e.organization, e.startYear, e.ongoing ? "prezent" : e.endYear])).toEqual([
       ["freelance", "Private Chef", "Freelance, Romania", "2026", "prezent"],
-      ["job", "Chef de Partie", "Fine-dining placements, Italy", "2026", "2026"],
+      // "Placements" is a stage, read without being told.
+      ["stagiu", "Chef de Partie", "Fine-dining placements, Italy", "2026", "2026"],
       ["job", "Sous Chef", "Grano, Bucharest", "2025", "2026"],
       ["job", "Earlier career", "", "2017", "2020"],
       ["curs", "Bachelor's, Cybernetics, Statistics & Economic Informatics", "Bucharest University of Economic Studies", "2018", "2018"],

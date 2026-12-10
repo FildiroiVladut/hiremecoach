@@ -3,6 +3,8 @@ import { skillsIn } from "@/lib/skills/catalog";
 import { historyIssues, UNSURE } from "./confidence";
 import { readEntries, type Knowledge } from "./entries";
 import { ungroup } from "./group";
+import { guessPeriods, guessStages } from "./hints";
+import { splitEntry } from "./split";
 import { readLanguages, readSkills } from "./lists";
 import { documentText, readFile, readText } from "./reader";
 import { tagSections, type TaggedLine } from "./sections";
@@ -93,7 +95,8 @@ export function parseDocument(doc: CvDocument, know: Knowledge = {}, now = new D
 
   const tagged = tagSections(doc);
   const template = detectTemplate(doc, tagged, now);
-  const entries = (template ? template.entries : readEntries(doc, tagged, know, now)).map(ungroup);
+  const read = (template ? template.entries : readEntries(doc, tagged, know, now)).flatMap((e) => splitEntry(ungroup(e)));
+  const entries = guessStages(guessPeriods(read, documentText(doc)));
   const notes: string[] = [];
   const lump = lumpNote(entries, doc);
   if (lump) notes.push(lump);

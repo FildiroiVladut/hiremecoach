@@ -10,6 +10,7 @@ import type { DraftExperience, DraftIssue, ExperienceCheck } from "./draft";
 export const KIND_LABELS: Record<ExperienceKind, string> = {
   job: "Job",
   freelance: "Freelance",
+  stagiu: "Stagiu",
   proiect: "Proiect personal",
   voluntariat: "Voluntariat",
   curs: "Curs / studii",

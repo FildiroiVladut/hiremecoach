@@ -63,6 +63,12 @@ export interface ParsedEntry {
   summary: Field;
   /** The best result with numbers, as written in the CV. */
   result: string;
+  /** No month on either end: the period is whole years until the person refines it. */
+  yearOnly: boolean;
+  /** The description as written, before the summary was picked. */
+  descriptionText: string;
+  /** A more precise period the text suggests, for the person to confirm. */
+  guess?: PeriodGuess;
   /** Guides and awards listed under the entry (MICHELIN Guide, JRE…). */
   recognitions: string[];
   /** Characters of description text found under the entry, before picking the summary. */
@@ -98,3 +104,14 @@ export const field = <T = string>(value: T, confidence: number, candidates: stri
   confidence,
   candidates,
 });
+
+/** A period read from clues ("until mid-2018", "6 months before the pandemic"), never applied without a yes. */
+export interface PeriodGuess {
+  /** "YYYY" or "YYYY-MM". */
+  start: string;
+  /** "YYYY" or "YYYY-MM"; null when ongoing. */
+  end: string | null;
+  /** In the person's words, what the guess comes from. */
+  why: string;
+}
+

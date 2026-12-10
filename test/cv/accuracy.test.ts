@@ -43,9 +43,13 @@ it("CV accuracy", async () => {
     const cv = parseDocument(doc, {}, NOW);
     const expected = JSON.parse(readFileSync(file.replace(/\.\w+$/, ".expected.json"), "utf8")) as Expected[];
     const fileHits = Object.fromEntries(fields.map((f) => [f, 0])) as typeof hits;
+    const used = new Set<number>();
     expected.forEach((want, i) => {
-      // Entries are matched by start month, then by order.
-      const got = cv.entries.find((e) => e.start === want.start && norm(e.title.value) === norm(want.title)) ?? cv.entries[i];
+      // Entries are matched by start month and title, each read entry once (split blocks share both), then by order.
+      const free = (e: (typeof cv.entries)[number]) => !used.has(cv.entries.indexOf(e));
+      const same = (e: (typeof cv.entries)[number]) => free(e) && e.start === want.start && norm(e.title.value) === norm(want.title);
+      const got = cv.entries.find((e) => same(e) && norm(e.organization.value) === norm(want.organization)) ?? cv.entries.find(same) ?? cv.entries[i];
+      if (got) used.add(cv.entries.indexOf(got));
       if (!got) return;
       if (norm(got.organization.value) === norm(want.organization)) fileHits.organization++;
       if (norm(got.title.value) === norm(want.title)) fileHits.title++;

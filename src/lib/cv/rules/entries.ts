@@ -387,6 +387,8 @@ function pickSummary(sentences: string[]): string {
 
 export function kindFor(section: Section, header: string): Field<ExperienceKind> {
   if (/volunt/i.test(header)) return field("voluntariat", 0.85);
+  // Stages: a placement, stage, internship or a season in someone else's kitchen.
+  if (/\bplacements?\b|\bstag(?:e|iu|ii)\b|\bstagiar|\binternship|\bintern\b|\bstage in\b|summer season|sezonul de var/i.test(header)) return field("stagiu", 0.8);
   if (/freelanc|self[- ]employed|independent|\bpfa\b|contractor|colaborator/i.test(header)) return field("freelance", 0.85);
   if (section === "projects") return field("proiect", 0.9);
   if (section === "education" || section === "certifications") return field("curs", 0.9);
@@ -518,6 +520,8 @@ export function readEntries(doc: CvDocument, tagged: TaggedLine[], know: Knowled
       summary: field(summary, summary ? 0.9 : 0),
       result: result.length <= 200 ? result : `${result.slice(0, result.lastIndexOf(" ", 198))}…`,
       descriptionLength: desc.join(" ").length,
+      descriptionText: desc.join(" "),
+      yearOnly: a.hit.yearOnly,
       recognitions: [...new Set(recognitions)],
       section: a.section,
     });
