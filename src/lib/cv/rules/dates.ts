@@ -164,3 +164,14 @@ export const ymLabel = (s: string) => {
   const [y, m] = s.split("-").map(Number);
   return `${MONTH_LABEL[m - 1]} ${y}`;
 };
+
+/**
+ * Blanks every date, period and duration in a line with spaces of the same
+ * length, so the numbers left are counts: "2019–2021", "03/2020", "3 years",
+ * "6 luni" never read as facts. Positions stay where they were.
+ */
+const MASKS = [
+  /\b(?:\d{1,2}[./])?(?:19|20)\d{2}\b(?:\s*[-–—/]\s*(?:(?:\d{1,2}[./])?(?:19|20)\d{2}\b|prezent|present|now|azi|today))?/giu,
+  /\b\d+\+?\s*(?:-\s*)?(?:ani|an|luni|lun[aă]|years?|yrs?|months?|mos?|weeks?|s[aă]pt[aă]m[aâ]ni|zile|days?)(?![\p{L}])(?:[\s-]*(?:old|established|long|vechime))?/giu,
+];
+export const maskDates = (s: string) => MASKS.reduce((t, re) => t.replace(re, (m) => " ".repeat(m.length)), s);

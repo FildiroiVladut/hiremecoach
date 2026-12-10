@@ -1,4 +1,5 @@
 import type { ExperienceKind, QuizAnswers } from "@/lib/quiz/schema";
+import type { Fact } from "@/lib/cv/facts";
 import type { Field } from "@/lib/cv/rules";
 import type { Source } from "@/lib/cv/entry";
 import { NO_SALARY, type About } from "@/lib/quiz/about";
@@ -50,6 +51,10 @@ export interface DraftExperience {
   /** new: from a sentence, not looked at yet · check: something to confirm · confirmed. */
   state?: "new" | "check" | "confirmed";
   recognitions?: string[];
+  /** Measured facts from every source of this block (see cv/facts.ts). */
+  facts?: Fact[];
+  /** The metric (result) was proposed from the strongest fact and the person hasn't confirmed or edited it yet. */
+  metricProposed?: boolean;
   /** Fields the person set: they win over every source. */
   edited?: EditedField[];
   /** The source each field came from. */
@@ -302,6 +307,8 @@ export function toAnswers(d: Draft): QuizAnswers {
       description: e.description.trim(),
       recognitions: e.recognitions ?? [],
       result: e.result.trim(),
+      ...(e.facts?.length ? { facts: e.facts } : {}),
+      ...(e.metricProposed ? { metricProposed: true } : {}),
       enjoyment: e.enjoyment,
       ...(d.sources?.length ? { inCv: inCvFile(d, e) } : {}),
     })),

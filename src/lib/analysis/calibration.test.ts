@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Experience } from "@/lib/quiz/schema";
 import { capTop, evidenceLine, type ScoredSkill } from "./build";
-import { estimatePull, goalKind } from "./demo";
 import { recognitionName, recognitionsOf } from "./recognitions";
 
 const exp = (p: Partial<Experience>): Experience => ({
@@ -64,30 +63,5 @@ describe("recognitions", () => {
       { name: "JRE", where: "La Ripa, Kaiamo" },
       { name: "Gault&Millau · 3 toques", where: "Kaiamo · 2019" },
     ]);
-  });
-});
-
-describe("pull estimate", () => {
-  const base = { liked: [], dialRank: null, sinceInLane: null, stepDelta: null, adjacent: false, ownTrade: false, goal: null, mentioned: false } as const;
-  it("is the rounded average liking in the domain, +1 when the goals name the role", () => {
-    expect(estimatePull({ ...base, liked: [4, 3] })).toBe(4);
-    expect(estimatePull({ ...base, liked: [4, null], mentioned: true })).toBe(5);
-    expect(estimatePull({ ...base, liked: [5], mentioned: true })).toBe(5);
-    expect(estimatePull(base)).toBe(3);
-  });
-  it("without ratings, the dial, the lane's recency and the goal spread the roles", () => {
-    const trade = { ...base, dialRank: 0, sinceInLane: 0, stepDelta: 0, ownTrade: true };
-    expect(estimatePull({ ...trade, heldRecently: true })).toBe(5);
-    expect(estimatePull(trade)).toBe(4);
-    expect(estimatePull({ ...trade, adjacent: true, stepDelta: null })).toBe(3);
-    expect(estimatePull({ ...base, dialRank: 1, sinceInLane: 6 })).toBe(3);
-    expect(estimatePull({ ...base, dialRank: -1 })).toBe(2);
-    expect(estimatePull({ ...base, dialRank: 1, goal: "change" })).toBe(5);
-    expect(estimatePull({ ...trade, goal: "change" })).toBe(4);
-    expect(estimatePull({ ...base, liked: [1, 2], dialRank: -1, sinceInLane: 8 })).toBe(1);
-  });
-  it("reads the goal step", () => {
-    expect([goalKind(""), goalKind("Vreau să devin Executive Chef"), goalKind("Vreau să mă reorientez, să schimb domeniul"), goalKind("Un job stabil")]).toEqual([null, "grow", "change", "steady"]);
-    expect(goalKind("Să avansez la un rol de conducere")).toBe("grow");
   });
 });

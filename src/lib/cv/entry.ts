@@ -1,5 +1,6 @@
 import type { ExperienceKind } from "@/lib/quiz/schema";
 import type { PeriodGuess } from "./rules/types";
+import type { Fact } from "./facts";
 
 /**
  * One experience as one source tells it: a CV, a LinkedIn export or a
@@ -34,6 +35,8 @@ export interface SourceEntry {
   guess?: PeriodGuess;
   /** "2 ani", with no dates: the length in months. */
   months?: number;
+  /** Measured facts read from the source's whole text, not only the picked summary. `from` is set when merged. */
+  facts?: Fact[];
   /** Stands for several jobs ("Earlier career", "placements"): dropped once other blocks hold them. */
   container?: boolean;
 }

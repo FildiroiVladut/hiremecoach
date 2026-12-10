@@ -459,3 +459,10 @@
   [data-intro] .player-in, [data-intro] .map-marker, [data-intro] .fit-seg, [data-intro] .wall-fill, .sweet-flash { animation: none; }
   .map-marker { transition: none; }
 }
+/* First-visit hint: marker #1 shows it can be dragged (20 px up and back, twice), after the intro pop. */
+.map-marker.ghost-drag { animation: ghost-drag 900ms ease-in-out 500ms 2; }
+[data-intro] .map-marker.ghost-drag { animation: marker-pop 0.35s cubic-bezier(0.2, 0.7, 0, 1.4) both, ghost-drag 900ms ease-in-out 900ms 2; }
+@keyframes ghost-drag { 0%, 100% { transform: none; } 40%, 60% { transform: translateY(-20px); } }
+@media (prefers-reduced-motion: reduce) {
+  .map-marker.ghost-drag, [data-intro] .map-marker.ghost-drag { animation: none; }
+}

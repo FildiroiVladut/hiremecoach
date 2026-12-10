@@ -1,6 +1,6 @@
 import type { DomainId } from "@/lib/quiz/domains";
-import { PAID_KINDS, type QuizAnswers } from "@/lib/quiz/schema";
-import { laneFor } from "@/lib/cv/lanes";
+import type { QuizAnswers } from "@/lib/quiz/schema";
+import { estimatePull } from "@/lib/scoring/pull";
 import { findSkill, type Demand, type Seniority } from "@/lib/scoring/fit";
 import { SKILLS, type SkillDef } from "@/lib/skills/catalog";
 import { readCareer } from "./career";
@@ -35,63 +35,6 @@ interface RoleDef {
   required: [name: string, mandatory: boolean, minLevel: number][];
   keywords: string[];
   why?: string;
-}
-
-/** What the goal step asks for, read from the person's own words. */
-export type GoalKind = "grow" | "change" | "steady" | null;
-
-export function goalKind(text: string): GoalKind {
-  const t = text.toLowerCase();
-  if (!t.trim()) return null;
-  if (/schimb|reconver|alt domeniu|domeniu nou|tranzi[tț]|ies din|switch|change|pivot|new field/.test(t)) return "change";
-  if (/avans|promov|cre[sș]t|\burc|devin|senior|\blead|conduc|[sș]ef\b|manager|afacere|business|antreprenor|\bgrow|promot|step up|become|\bhead\b|\bown\b/.test(t)) return "grow";
-  if (/stabil|acela[sș]i|p[aă]strez|continu|stable|same/.test(t)) return "steady";
-  return null;
-}
-
-export interface PullSignals {
-  /** "Liked it" (1-5) of the experiences in the role's domain or lane; null when not rated. */
-  liked: readonly (number | null)[];
-  /** Where the role's domain sits among the dial picks: 0 = picked first, -1 = not picked, null = nothing picked. */
-  dialRank: number | null;
-  /** Years since the person last worked in the role's lane (0 = still there); null = never. */
-  sinceInLane: number | null;
-  /** The role's step minus the highest step held in its family; null off the ladder or in another family. */
-  stepDelta: number | null;
-  /** A side door from the trade (consultant, instructor…), not a step on its ladder. */
-  adjacent: boolean;
-  /** The person held this very title in the last two years ("Head Chef" at Barko, until 2025). */
-  heldRecently?: boolean;
-  /** The role belongs to the trade the person works in. */
-  ownTrade: boolean;
-  goal: GoalKind;
-  /** The goals name the role. */
-  mentioned: boolean;
-}
-
-/**
- * How much a role pulls, before the person says. Starts from the average
- * "liked it" in the role's domain (3 when nothing was rated), then the dial
- * (picked first +1, picked later +0.5, not picked −1), how recent the work in
- * that lane is, the same title held in the last two years, the goal step
- * against the role's step (with no goal, a side door −1), and +1 when the
- * goals name it. Rounded to 1–5; the person corrects it on the profile page.
- */
-export function estimatePull(s: PullSignals): number {
-  const rated = s.liked.filter((j): j is number => j !== null);
-  let pull = rated.length ? rated.reduce((a, b) => a + b, 0) / rated.length : 3;
-  // What the person said about the work weighs more than where they clicked.
-  const soft = rated.length ? 0.5 : 1;
-  if (s.dialRank !== null) pull += soft * (s.dialRank === 0 ? 1 : s.dialRank > 0 ? 0.5 : -1);
-  if (s.sinceInLane !== null) pull += soft * (s.sinceInLane <= 1 ? 0.25 : s.sinceInLane > 4 ? -0.5 : 0);
-  if (s.heldRecently) pull += soft * 0.5;
-  if (s.goal === "change") pull += s.ownTrade ? -0.5 : 1;
-  else if (s.goal === "grow") pull += (s.stepDelta ?? 0) >= 1 ? 1 : s.adjacent ? 0.5 : 0;
-  else if (s.goal === "steady") pull += s.stepDelta === 0 ? 0.5 : (s.stepDelta ?? 0) >= 1 || !s.ownTrade ? -0.5 : 0;
-  // With no goal said, a side door is a maybe next to the trade's own ladder.
-  else if (s.adjacent) pull -= 1;
-  if (s.mentioned) pull += 1;
-  return Math.min(5, Math.max(1, Math.round(pull)));
 }
 
 const ROLES: RoleDef[] = [
@@ -166,47 +109,10 @@ const ROLES: RoleDef[] = [
     why: "Știi din bucătărie unde se pierd banii, iar studiile tale de statistică și economie îți dau unealta să-i măsori." },
 ];
 
-/** The pull signals of the catalog's roles for one person, all but "mentioned". */
-function pullSignals(quiz: QuizAnswers, career: ReturnType<typeof readCareer>, now: number) {
-  const goal = goalKind(quiz.goals.mainGoal);
-  const work = quiz.experiences.filter((e) => e.kind !== "curs").map((e) => ({ e, lane: laneFor(e) }));
-  return (r: RoleDef): Omit<PullSignals, "mentioned"> => {
-    const inDomain = work.filter(({ e, lane }) => r.areas.includes(lane as DomainId) || r.domainPattern.test(textOf(e))).map(({ e }) => e);
-    const paidHere = inDomain.filter((e) => PAID_KINDS.includes(e.kind));
-    const ranks = r.areas.map((a) => quiz.domains.indexOf(a)).filter((i) => i >= 0);
-    const ownTrade = !!career.family && r.family === career.family.id;
-    const title = r.role.toLowerCase();
-    return {
-      heldRecently: paidHere.some((e) => (e.endYear ?? now) >= now - 2 && e.role.toLowerCase().split(/\s*[&/,]\s*/).some((t) => t === title || `${t} chef` === title || t.endsWith(` ${title}`) || t === title.split(" (")[0])),
-      liked: inDomain.map((e) => e.enjoyment),
-      dialRank: !quiz.domains.length ? null : ranks.length ? Math.min(...ranks) : -1,
-      sinceInLane: paidHere.length ? Math.max(0, now - Math.max(...paidHere.map((e) => e.endYear ?? now))) : null,
-      stepDelta: ownTrade && r.step !== undefined ? r.step - career.highestStep : null,
-      adjacent: !!r.adjacent,
-      ownTrade,
-      goal,
-    };
-  };
-}
-
-const mentions = (role: string, interests: string) =>
-  role
-    .toLowerCase()
-    .split(/[\s()/]+/)
-    .some((w) => w.length > 3 && interests.toLowerCase().includes(w));
-
-/**
- * The rules' pull estimate for a role of the catalog, from the saved answers;
- * null for a role the catalog doesn't hold (one the AI named).
- */
-export function pullFor(
-  quiz: Pick<QuizAnswers, "domains" | "experiences" | "goals">,
-  role: string,
-  now = new Date().getFullYear(),
-): number | null {
+/** A role of the catalog, for the pull estimate: its Dial domains and whether it is a side door. */
+export function catalogRole(role: string): { areas: DomainId[]; adjacent: boolean } | null {
   const r = ROLES.find((x) => x.role === role);
-  if (!r) return null;
-  return estimatePull({ ...pullSignals(quiz as QuizAnswers, readCareer(quiz.experiences, now), now)(r), mentioned: mentions(r.role, quiz.goals.interests) });
+  return r ? { areas: r.areas, adjacent: !!r.adjacent } : null;
 }
 
 interface Built extends AnalysisSkill {
@@ -278,7 +184,6 @@ export function demoAnalysis(quiz: QuizAnswers, now = new Date().getFullYear()):
     return [...skills.values()].find((s) => s.concepts.has(id))?.name ?? CONCEPTS.find((k) => k.id === id)?.name ?? id;
   };
 
-  const interests = quiz.goals.interests.toLowerCase();
   const picked = new Set(quiz.domains);
   const studies = exps.filter((e) => e.kind === "curs").map(textOf).join(" ");
   const roles = ROLES.filter((r) => {
@@ -294,13 +199,10 @@ export function demoAnalysis(quiz: QuizAnswers, now = new Date().getFullYear()):
     return r.areas.some((a) => picked.has(a));
   });
 
-  const pullOf = pullSignals(quiz, career, now);
-
   const directions: AnalysisDirection[] = roles.map((r) => {
     const required = r.required.map(([name, mandatory, minLevel]) => ({ name: skillFor(name), mandatory, minLevel }));
     const have = required.filter((q) => skills.get(q.name)?.evidenceExperienceIds.length).map((q) => q.name);
     const lacking = required.filter((q) => !skills.has(q.name)).map((q) => q.name);
-    const mentioned = mentions(r.role, interests);
     return {
       role: r.role,
       domain: r.domain,
@@ -315,7 +217,8 @@ export function demoAnalysis(quiz: QuizAnswers, now = new Date().getFullYear()):
       requiredSkills: required,
       marketDemand: r.demand,
       // An estimate the person can change on the profile page.
-      estimatedInterest: estimatePull({ ...pullOf(r), mentioned }),
+      // Stored whole; the results page shows it in halves, with its reasons (scoring/pull.ts).
+      estimatedInterest: Math.round(estimatePull({ role: r.role, areas: r.areas, adjacent: r.adjacent }, quiz, now).pull),
       outsideExperienceDomains: !exps.some((e) => r.domainPattern.test(textOf(e))),
       violatesLimits: false,
       learningPath: lacking.length

@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, use
 import { changeDirection } from "@/app/actions";
 import type { Results } from "@/lib/results";
 import { fitScore } from "@/lib/scoring/fit";
+import { dismissHint, HINT_MS, hintDue } from "./hint";
 
 /**
  * "Real chances": the Fit × Pull map, the Standings under it, and the selected
@@ -16,15 +17,8 @@ type Role = Results["roles"][number];
 const SWEET_FIT = 82;
 const SWEET_PULL = 3.5;
 const isSweet = (r: Role) => r.fit >= SWEET_FIT && r.pull >= SWEET_PULL;
-const HINT_KEY = "hmc.map.hint";
 const noSubscribe = () => () => {};
-const hintSeen = () => {
-  try {
-    return localStorage.getItem(HINT_KEY) !== null;
-  } catch {
-    return true;
-  }
-};
+const hintSeen = () => !hintDue(typeof localStorage === "undefined" ? null : localStorage);
 const LEVEL: Record<string, string> = { intern: "intern", junior: "junior", mid: "mid", senior: "senior" };
 
 function H({ n, title, note }: { n: string; title: string; note?: string }) {
@@ -54,10 +48,17 @@ export function Chances({ roles: initial }: { roles: Role[] }) {
   const hint = !seen && !closed;
   const hideHint = () => {
     setClosed(true);
-    try {
-      localStorage.setItem(HINT_KEY, "1");
-    } catch {}
+    dismissHint(localStorage);
   };
+  // Gone by itself after 8 seconds, and seen for good.
+  useEffect(() => {
+    if (!hint) return;
+    const t = setTimeout(() => {
+      setClosed(true);
+      dismissHint(localStorage);
+    }, HINT_MS);
+    return () => clearTimeout(t);
+  }, [hint]);
 
   useLayoutEffect(() => {
     const el = plot.current;
@@ -75,7 +76,7 @@ export function Chances({ roles: initial }: { roles: Role[] }) {
   const setPull = (id: number, pull: number) => {
     const before = roles.find((r) => r.id === id);
     if (!before || (before.pull === pull && !before.pullEstimated)) return;
-    const after = { ...before, pull, pullEstimated: false, fit: fitScore(before.fitParts, pull) };
+    const after = { ...before, pull, pullEstimated: false, pullWhy: ["Setat de tine"], fit: fitScore(before.fitParts, pull) };
     setRoles((rs) => rs.map((r) => (r.id === id ? after : r)));
     if (!isSweet(before) && isSweet(after)) {
       setFlash(id);
@@ -151,7 +152,7 @@ export function Chances({ roles: initial }: { roles: Role[] }) {
   const keys = (r: Role) => (e: KeyboardEvent<HTMLButtonElement>) => {
     if (e.key === "ArrowUp" || e.key === "ArrowDown") {
       e.preventDefault();
-      setPull(r.id, Math.min(5, Math.max(1, r.pull + (e.key === "ArrowUp" ? 1 : -1))));
+      setPull(r.id, Math.min(5, Math.max(1, (e.key === "ArrowUp" ? Math.floor : Math.ceil)(r.pull) + (e.key === "ArrowUp" ? 1 : -1))));
     }
   };
   const ticks = Array.from({ length: x1 - x0 + 1 }, (_, i) => x0 + i);
@@ -168,14 +169,6 @@ export function Chances({ roles: initial }: { roles: Role[] }) {
         </div>
         <div>
           <div ref={plot} className="relative h-[460px] touch-none bg-[#121211]" role="group" aria-label="Harta rolurilor: potrivire pe orizontală, atracție pe verticală">
-            {hint && (
-              <div className="absolute top-3 left-8 z-10 flex items-center gap-3 border border-bone bg-[#0a0a0a] py-2 pr-2 pl-3" role="note">
-                <span className="label !text-bone">↕ Trage rolurile pe hartă: sus = te atrage mai mult</span>
-                <button type="button" onClick={hideHint} aria-label="Am înțeles" className="flex size-7 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-bone">
-                  ×
-                </button>
-              </div>
-            )}
             {SWEET_FIT < x1 && (
               <div className="absolute bg-[#1f1e1c]" style={{ left: `${fx(Math.max(SWEET_FIT, x0))}%`, right: 0, top: 0, bottom: `${100 - py(SWEET_PULL)}%` }}>
                 <span className="label absolute top-3 right-3 !text-bone">Zona bună</span>
@@ -202,6 +195,7 @@ export function Chances({ roles: initial }: { roles: Role[] }) {
                   type="button"
                   aria-label={`${i + 1}. ${r.role}: potrivire ${r.fit}, atracție ${r.pull} din 5${r.pullEstimated ? " (estimat)" : ""}. Săgeți sus/jos schimbă atracția.`}
                   aria-pressed={on}
+                  title={r.pullWhy.join(" · ")}
                   onPointerDown={drag(r)}
                   onKeyDown={keys(r)}
                   onClick={() => setSelected(r.id)}
@@ -211,13 +205,16 @@ export function Chances({ roles: initial }: { roles: Role[] }) {
                   onBlur={() => setHover(null)}
                   className={`map-marker display absolute flex size-9 -translate-x-1/2 -translate-y-1/2 cursor-grab items-center justify-center p-0 text-xl transition-[top,left] duration-300 active:cursor-grabbing ${
                     sweet ? "bg-bone !text-[#0a0a0a]" : r.unexpected ? "border-2 border-dashed border-bone bg-[#121211]" : "border-0 bg-[#3a3835]"
-                  } ${on || lit ? "outline-2 outline-offset-4 outline-bone" : ""} ${flash === r.id ? "sweet-flash" : ""}`}
+                  } ${on || lit ? "outline-2 outline-offset-4 outline-bone" : ""} ${flash === r.id ? "sweet-flash" : ""} ${hint && i === 0 ? "ghost-drag" : ""}`}
                   style={{ left: `${fx(r.fit) + (nudge.get(r.id) ?? 0)}%`, top: `${py(r.pull)}%`, animationDelay: `${i * 60}ms` }}
                 >
                   {i + 1}
                 </button>
               );
             })}
+            {hint && ranked[0] && (
+              <HintCallout left={fx(ranked[0].fit) + (nudge.get(ranked[0].id) ?? 0)} top={py(ranked[0].pull)} onClose={hideHint} />
+            )}
           </div>
           <div className="relative mt-1 h-3" aria-hidden="true">
             {ticks.map((f) => (
@@ -343,6 +340,11 @@ function Standings({
                 <p className={`m-0 mt-1 truncate text-xs ${top ? "text-[#0a0a0a]/70" : "text-muted"}`}>
                   {r.area} · {LEVEL[r.level] ?? r.level} — {r.why}
                 </p>
+                {r.pullWhy.length > 0 && (
+                  <p className={`m-0 mt-1 truncate font-mono text-[9px] uppercase tracking-wider ${top ? "text-[#0a0a0a]/60" : "text-muted"}`} title={r.pullWhy.join(" · ")}>
+                    Atracție: {r.pullWhy.join(" · ")}
+                  </p>
+                )}
               </div>
               <div className="col-span-2 flex items-center gap-4 md:col-span-1">
                 <div className="flex flex-1 gap-[2px] md:gap-[3px]" aria-hidden="true">
@@ -370,6 +372,7 @@ function Standings({
                       aria-label={`${n} din 5`}
                       onClick={() => onPull(r.id, n)}
                       className={`h-5 flex-1 cursor-pointer border-0 p-0 ${n <= r.pull ? (top ? "bg-[#0a0a0a]" : "bg-bone") : top ? "bg-[#0a0a0a]/15" : "bg-[#2b2a27] hover:bg-[#34332f]"}`}
+                      style={n - 0.5 === r.pull ? { background: `linear-gradient(90deg, ${top ? "#0a0a0a" : "var(--color-bone)"} 50%, ${top ? "rgb(10 10 10 / 0.15)" : "#2b2a27"} 50%)` } : undefined}
                     />
                   ))}
                 </div>
@@ -441,7 +444,7 @@ function CompactList({
                   >
                     <span
                       className={`size-2.5 rounded-full ${
-                        n <= r.pull ? (on ? "bg-[#0a0a0a]" : "bg-bone") : on ? "border border-[#0a0a0a]/40" : "border border-[#4a4844]"
+                        n <= r.pull ? (on ? "bg-[#0a0a0a]" : "bg-bone") : n - 0.5 === r.pull ? (on ? "bg-[#0a0a0a]/50" : "bg-bone/50") : on ? "border border-[#0a0a0a]/40" : "border border-[#4a4844]"
                       } ${r.pullEstimated && n <= r.pull ? "opacity-70" : ""}`}
                     />
                   </button>
@@ -452,5 +455,19 @@ function CompactList({
         );
       })}
     </ol>
+  );
+}
+
+/** Bone callout by marker #1, toward the empty side: above it when it sits high, below when low; it never covers marker #2 on the same row. */
+function HintCallout({ left, top, onClose }: { left: number; top: number; onClose: () => void }) {
+  const x = left > 50 ? { right: `calc(${100 - left}% - 18px)` } : { left: `calc(${left}% - 18px)` };
+  const y = top < 50 ? { bottom: `calc(${100 - top}% + 26px)` } : { top: `calc(${top}% + 26px)` };
+  return (
+    <div role="note" className="absolute z-10 flex items-center gap-2 bg-bone py-2 pr-1 pl-3 text-[#0a0a0a]" style={{ ...x, ...y }}>
+      <span className="label whitespace-nowrap !text-[#0a0a0a]">↕ Trage în sus sau în jos: cât de mult vrei asta?</span>
+      <button type="button" onClick={onClose} aria-label="Închide indiciul" className="flex size-7 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-[#0a0a0a]">
+        ×
+      </button>
+    </div>
   );
 }

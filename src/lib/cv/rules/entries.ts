@@ -1,4 +1,5 @@
 import COMPANIES from "./dictionaries/companies.json";
+import { extractFacts } from "../facts";
 import PHRASES from "./dictionaries/phrases.json";
 import PLACES from "./dictionaries/places.json";
 import ROLES from "./dictionaries/roles.json";
@@ -356,23 +357,35 @@ function pickResult(sentences: string[]): string {
   return (sentences.find((s) => counted(s) && RESULT_HINT.test(s)) ?? sentences.find(counted) ?? "").replace(/[.;]$/, "");
 }
 
-/** The 2–3 sentences that best say what was done there, in their order, up to 420 characters. */
+/**
+ * The 2–3 sentences that best say what was done there, in their order, up to
+ * 420 characters. A sentence holding a measured fact scores +5 and is never
+ * cut: the limit grows to fit up to two of them.
+ */
 function pickSummary(sentences: string[]): string {
   const scored = sentences.map((s, i) => {
     const f = fold(s);
-    let score = 0;
+    const fact = extractFacts(s, "").length > 0;
+    let score = fact ? 5 : 0;
     if (ACTION_START.test(f.replace(/^[^\p{L}]+/u, ""))) score += 2;
     if (/\d|%|lei|ron|€|\$/i.test(s.replace(/\b(19|20)\d{2}\b/g, ""))) score += 2;
     if (SKILL_HINT.test(s)) score += 1;
     score -= 2 * genericCount(s);
-    return { s, i, score };
+    return { s, i, score, fact };
   });
   const chosen: typeof scored = [];
   let length = 0;
+  let limit = 420;
+  let facts = 0;
   for (const c of [...scored].sort((a, b) => b.score - a.score || a.i - b.i)) {
     if (chosen.length >= 3) break;
     if (c.score < -1 && chosen.length) continue;
-    if (length + c.s.length > 420 && chosen.length) continue;
+    const grows = c.fact && facts < 2;
+    if (length + c.s.length > limit && chosen.length && !grows) continue;
+    if (grows) {
+      facts++;
+      limit = Math.max(limit, length + c.s.length + 1);
+    }
     chosen.push(c);
     length += c.s.length + 1;
   }
@@ -380,7 +393,7 @@ function pickSummary(sentences: string[]): string {
     .sort((a, b) => a.i - b.i)
     .map((c) => c.s)
     .join(" ");
-  return text.length <= 420 ? text : `${text.slice(0, text.lastIndexOf(" ", 418))}…`;
+  return text.length <= limit ? text : `${text.slice(0, text.lastIndexOf(" ", limit - 2))}…`;
 }
 
 // ---------- kinds ----------

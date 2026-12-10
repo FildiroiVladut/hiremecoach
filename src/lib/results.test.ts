@@ -85,9 +85,11 @@ describe("buildResults", () => {
     // A rules profile saved with 3 everywhere is estimated again: HoReCa picked first on the dial, Head Chef until 2024.
     expect(r.roles[0]).toMatchObject({ pull: 5, pullEstimated: true, following: false });
     expect(r.roles[0].fit).not.toBe(88);
-    // The AI's own estimate stays.
+    // Every role is estimated the same way, the AI's too; a pull the person set wins over it.
     const ai = buildResults({ ...input(), profile: { ...input().profile, analyzedBy: "claude" } }, NOW);
-    expect(ai.roles[0]).toMatchObject({ pull: 3, fit: 88 });
+    expect(ai.roles[0].pull).toBe(r.roles[0].pull);
+    const set = buildResults({ ...input(), directions: input().directions.map((d) => ({ ...d, interest: 2, fit: 70 })) }, NOW);
+    expect(set.roles[0]).toMatchObject({ pull: 2, pullEstimated: false, fit: 70, pullWhy: ["Setat de tine"] });
     expect(r.gaps.map((g) => g.title)).toEqual(["Fără cifre la bucătăriile tale", "Food cost: dovadă subțire", "Italiană A2"]);
     expect(r.strengths[1]).toEqual({ title: "Construit de la zero", detail: "Brasserie: Opened the kitchen from zero in 2 months." });
   });

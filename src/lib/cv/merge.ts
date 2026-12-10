@@ -1,6 +1,7 @@
 import { fold } from "./rules/text";
 import type { SourceEntry } from "./entry";
 import { QUANTITY } from "@/lib/analysis/synonyms";
+import { extractFacts, unionFacts } from "./facts";
 import SYNONYMS from "./dictionaries/title-synonyms.json";
 
 /**
@@ -231,6 +232,8 @@ export function combine(entries: SourceEntry[]): Combined {
   const result = pick(entries, (e) => (e.result ? richness(e.result) : -1), () => 0).result;
   const description = withFacts(richest.description, result, entries);
   const container = entries.every((e) => e.container);
+  // Every source's facts, the summary's cut or not; removing a source rebuilds them.
+  const facts = unionFacts(entries.map((e) => (e.facts ?? extractFacts(`${e.description}\n${e.result}`, "")).map((f) => ({ ...f, from: e.source }))));
   return {
     kind: kind.kind,
     kindSure: kind.kindSure,
@@ -251,6 +254,7 @@ export function combine(entries: SourceEntry[]): Combined {
     result,
     container: container || undefined,
     recognitions: [...new Set(entries.flatMap((e) => e.recognitions))],
+    facts,
     guess: period.guess ?? entries.find((e) => e.guess)?.guess,
     months: entries.find((e) => e.months)?.months,
     from: {

@@ -1,4 +1,5 @@
 import { cleanSkills } from "@/lib/skills/valid";
+import { metricOf, strongestFact } from "@/lib/cv/facts";
 import { bestMatch, combine, monthsOf, normOrg, orgScore, overlap, titleScore } from "@/lib/cv/merge";
 import { GROUP_TITLE, groupedRoles } from "@/lib/cv/rules/group";
 import { fold } from "@/lib/cv/rules/text";
@@ -70,7 +71,7 @@ export function editedBy(e: DraftExperience, patch: Partial<DraftExperience>): P
   const edited = [...new Set([...(e.edited ?? []), ...touched])];
   const check = e.check ? { ...e.check } : undefined;
   if (check) for (const f of touched) delete check[f as keyof typeof check];
-  return { ...patch, edited, check };
+  return { ...patch, edited, check, ...("result" in patch ? { metricProposed: false } : {}) };
 }
 
 const shown = (value: string, sure: number, options: string[]) =>
@@ -108,6 +109,19 @@ function asksFor(c: ReturnType<typeof combine>, edited: EditedField[]): Ask[] {
   return asks;
 }
 
+/**
+ * The block's result: the sources' own, else a metric proposed from the
+ * strongest fact ("15 persoane"), which stays proposed until the person taps
+ * ✓ or edits it. An accepted proposal stays accepted when the block rebuilds.
+ */
+function metricFor(c: ReturnType<typeof combine>, prev: DraftExperience, kept: boolean): Pick<DraftExperience, "result" | "metricProposed"> {
+  if (kept || c.result) return { result: kept ? prev.result : c.result, metricProposed: kept ? prev.metricProposed : undefined };
+  const best = strongestFact(c.facts ?? []);
+  if (!best) return { result: "", metricProposed: undefined };
+  const result = metricOf(best);
+  return { result, metricProposed: !(prev.result === result && prev.metricProposed === false) };
+}
+
 /** One block from its entries; `prev` keeps the id, the person's edits and answers. */
 export function blockFrom(entries: SourceEntry[], prev: DraftExperience): DraftExperience {
   const c = combine(entries);
@@ -135,7 +149,8 @@ export function blockFrom(entries: SourceEntry[], prev: DraftExperience): DraftE
     sector: c.sector || prev.sector,
     ...(keep("period") ? {} : period),
     description: keep("description") ? prev.description : c.description,
-    result: keep("description") ? prev.result : c.result,
+    ...metricFor(c, prev, keep("description")),
+    facts: c.facts,
     recognitions: c.recognitions,
     container: c.container,
     fromCv: entries.some((e) => !isTextSource(e.source)),

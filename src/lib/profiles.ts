@@ -4,6 +4,7 @@ import { getDb, schema } from "@/lib/db";
 import type { ProfileResult } from "@/lib/analysis/build";
 import type { QuizAnswers } from "@/lib/quiz/schema";
 import { fitScore, isExploreRole } from "@/lib/scoring/fit";
+import { keepPull } from "@/lib/scoring/pull";
 
 const { profiles, experiences, profileSkills, careerDirections } = schema;
 
@@ -54,8 +55,16 @@ export async function saveProfile(
       await tx.insert(profileSkills).values(result.skills.map((s) => ({ profileId: profile.id, ...s })));
     }
     if (result.directions.length) {
+      // The pull the person set on the last version stays: a re-run never overwrites it.
+      const set = last
+        ? await tx
+            .select({ role: careerDirections.role, interest: careerDirections.interest })
+            .from(careerDirections)
+            .innerJoin(profiles, eq(careerDirections.profileId, profiles.id))
+            .where(and(eq(profiles.userId, userId), eq(profiles.version, last)))
+        : [];
       await tx.insert(careerDirections).values(
-        result.directions.map((d) => ({ profileId: profile.id, ...d })),
+        result.directions.map((d) => ({ profileId: profile.id, ...keepPull(d, set) })),
       );
     }
     return profile.id;

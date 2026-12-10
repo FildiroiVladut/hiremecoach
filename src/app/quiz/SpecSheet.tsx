@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { strongestFact } from "@/lib/cv/facts";
 import type { Lang } from "@/lib/cv/freetext";
 import type { Draft, DraftExperience } from "./draft";
 import {
@@ -61,6 +62,7 @@ export function SpecSheet({
   const [opened] = useState(() => profileStrength(draft, now).percent);
   const [ownTitle, setOwnTitle] = useState(false);
   const done = cardFields(exp);
+  const metricInput = useRef<HTMLInputElement>(null);
   const score = cardScore(exp);
   const gain = gains(draft, exp, now);
   const strength = profileStrength(draft, now).percent;
@@ -169,7 +171,18 @@ export function SpecSheet({
                 <span className="label !text-[10px]">Un număr</span>
                 {gain.metric ? <span className="label !text-[10px] !text-bone">+{gain.metric}% dacă adaugi</span> : null}
               </span>
-              <input className="field" value={exp.result} placeholder="ex. ~400 de oferte pe lună" onChange={(e) => onChange({ result: e.target.value })} />
+              {exp.metricProposed && exp.result ? (
+                <span className="flex flex-wrap items-center gap-2 border border-dashed border-bone px-3 py-2" title={strongestFact(exp.facts ?? [])?.text}>
+                  <span className="text-sm">{exp.result}{factNoun(exp)}?</span>
+                  <button type="button" className="chip !min-h-8" aria-label={`Da, ${exp.result}`} onClick={() => onChange({ metricProposed: false })}>
+                    ✓
+                  </button>
+                  <button type="button" className="chip !min-h-8" aria-label="Scriu eu numărul" onClick={() => metricInput.current?.focus()}>
+                    ✎
+                  </button>
+                </span>
+              ) : null}
+              <input ref={metricInput} className="field" value={exp.result} placeholder="ex. ~400 de oferte pe lună" onChange={(e) => onChange({ result: e.target.value })} />
             </label>
           </Tile>
 
@@ -221,4 +234,14 @@ export function SpecSheet({
       {exp.enjoyment ? <span className="sr-only" aria-live="polite">{LIKED[exp.enjoyment - 1]}</span> : null}
     </div>
   );
+}
+
+/** " în brigadă" for a people fact said of a brigade, " pe zi" for covers a day: what the proposal is about. */
+function factNoun(exp: DraftExperience): string {
+  const f = strongestFact(exp.facts ?? []);
+  if (!f) return "";
+  const t = f.text.toLowerCase();
+  if (f.kind === "people") return /brigad/.test(t) ? " în brigadă" : /echip|team/.test(t) ? " în echipă" : "";
+  if (f.kind === "volume") return /\b(?:a day|pe zi|daily|zilnic)\b/.test(t) ? " pe zi" : /\b(?:a night|pe sear[aă])\b/.test(t) ? " pe seară" : "";
+  return "";
 }
