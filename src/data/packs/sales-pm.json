@@ -18,7 +18,8 @@
   "3324",
   "3339",
   "2423",
-  "1213"
+  "1213",
+  "1420"
  ],
  "skillAliases": {
   "crm": "CRM",
@@ -88,14 +89,14 @@
   "email marketing": "email marketing"
  },
  "titleAliases": {
-  "kam": "key account manager",
-  "key account manager": "key account manager",
-  "account manager": "account manager",
-  "am": "account manager",
-  "ae": "account executive",
-  "account executive": "account executive",
+  "kam": "sales account manager",
+  "key account manager": "sales account manager",
+  "account manager": "sales account manager",
+  "am": "sales account manager",
+  "ae": "sales account manager",
+  "account executive": "sales account manager",
   "bdr": "business development representative",
-  "sdr": "sales development representative",
+  "sdr": "commercial sales representative",
   "business development manager": "business development manager",
   "bdm": "business development manager",
   "agent vanzari": "sales representative",
@@ -107,15 +108,15 @@
   "director vanzari": "sales director",
   "sales engineer": "sales engineer",
   "presales": "sales engineer",
-  "customer success manager": "customer success manager",
-  "csm": "customer success manager",
+  "customer success manager": "ict account manager",
+  "csm": "ict account manager",
   "project manager": "project manager",
   "manager de proiect": "project manager",
   "pm": "project manager",
   "project coordinator": "project coordinator",
   "coordonator proiect": "project coordinator",
   "program manager": "programme manager",
-  "pmo": "project management office specialist",
+  "pmo": "project support officer",
   "marketing manager": "marketing manager",
   "marketing specialist": "marketing specialist",
   "specialist marketing": "marketing specialist"
@@ -141,10 +142,13 @@
    "sr"
   ],
   "lead": [
-   "manager",
    "head of",
    "director",
    "lead",
+   "team lead",
+   "sales manager",
+   "manager vanzari",
+   "director vanzari",
    "coordonator"
   ]
  },

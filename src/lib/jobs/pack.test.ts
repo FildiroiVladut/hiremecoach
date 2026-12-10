@@ -39,6 +39,10 @@ describe("J1: ESCO occupations and skills", () => {
       expect(o.optional.length).toBeLessThanOrEqual(15);
     }
   });
+  it("every pack's title alias points at an ESCO occupation label", () => {
+    const labels = new Set(occupations.flatMap((o) => o.labels));
+    for (const p of PACKS) for (const [k, v] of Object.entries(p.titleAliases)) expect([p.id, k, labels.has(v)]).toEqual([p.id, k, true]);
+  });
   it("labels are folded and RO + EN merged; every skill an occupation names exists", () => {
     const chef = occupations.find((o) => o.labels.includes("head chef"))!;
     expect(chef.labels).toContain("maestru bucatar sef");
