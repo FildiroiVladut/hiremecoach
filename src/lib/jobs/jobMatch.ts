@@ -99,7 +99,8 @@ export function resolveProfile(profile: JobProfile, packs: readonly Pack[], esco
   };
 }
 
-function haveFor(req: ParsedJob["reqs"][number], p: ResolvedProfile): ProfileSkill | undefined {
+/** The profile skill that answers a requirement, if any: the tailor uses the same rule as the score. */
+export function haveFor(req: ParsedJob["reqs"][number], p: ResolvedProfile): ProfileSkill | undefined {
   const byId = p.skills.find((s) => p.skillIds[norm(s.name)]?.includes(req.skillId) || p.skillIds[norm(s.name)]?.includes(`alias:${norm(req.label)}`) || norm(s.name) === norm(req.label));
   if (byId) return byId;
   // The same loose match the Results page uses (one name containing the other).

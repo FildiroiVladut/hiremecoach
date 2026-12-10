@@ -89,8 +89,6 @@
   "wine pairing": "wine knowledge",
   "pos": "point of sale systems",
   "casa de marcat": "point of sale systems",
-  "brigazi": "leading a kitchen team",
-  "brigazii": "leading a kitchen team",
   "conducerea echipei": "leading a kitchen team",
   "conducerea bucatariei": "leading a kitchen team",
   "furnizorii": "supplier management",
@@ -112,7 +110,16 @@
   "controlul risipei": "control of food costs",
   "kitchen operations": "kitchen operations",
   "operatiuni bucatarie": "kitchen operations",
-  "tasting menus": "fine dining"
+  "tasting menus": "fine dining",
+  "conducerea unei brigazi": "leading a kitchen team",
+  "conducerea brigazii": "leading a kitchen team",
+  "brigada de bucatarie": "leading a kitchen team",
+  "kitchen team": "leading a kitchen team",
+  "team coordination": "leading a kitchen team",
+  "sourcing": "supplier management",
+  "stock": "stock control",
+  "cutting waste": "control of food costs",
+  "pasta": "fresh pasta"
  },
  "titleAliases": {
   "commis": "commis chef",

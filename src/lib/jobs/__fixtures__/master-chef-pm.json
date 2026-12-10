@@ -1,0 +1,310 @@
+{
+ "_note": "Anonymised from a real profile: organisation names replaced, roles, periods and descriptions kept. Skills and levels from profile-chef-pm.json.",
+ "name": "Candidat Exemplu",
+ "city": "București",
+ "languages": [
+  {
+   "code": "ro",
+   "level": "nativ"
+  },
+  {
+   "code": "en",
+   "level": "C1"
+  },
+  {
+   "code": "it",
+   "level": "A2"
+  }
+ ],
+ "experiences": [
+  {
+   "id": "e10",
+   "kind": "freelance",
+   "role": "Private Chef",
+   "organization": "Freelance",
+   "startYear": 2026,
+   "endYear": null,
+   "startMonth": null,
+   "endMonth": null,
+   "description": "Since then, cook private events in Bucharest and Râmnicu Vâlcea and regular meals for a family of two, tailoring menus, sourcing and service to each client's tastes, diets and schedule; also guest-chef appearances in restaurants.\n\nRezultate: Private chef for high-profile Romanian artists and public figures, cooking breakfast, lunch and dinner for up to 15 guests a day.",
+   "result": "Live-in private chef for one month in Constanța for a high-profile household of 8–12 people, cooking breakfast, lunch and dinner daily for residents and guests, including public figures from…",
+   "recognitions": [],
+   "enjoyment": null,
+   "location": "Romania"
+  },
+  {
+   "id": "e11",
+   "kind": "stagiu",
+   "role": "Chef de Partie",
+   "organization": "Organizația A",
+   "startYear": 2026,
+   "endYear": 2026,
+   "startMonth": null,
+   "endMonth": null,
+   "description": "Secondi station (fish & meat) in a tasting-menu kitchen built on Apulian seafood and regional tradition. Delivered precise, consistent courses through a busy summer season.",
+   "result": "",
+   "recognitions": [
+    "MICHELIN Guide",
+    "Gambero Rosso",
+    "JRE",
+    "Jeunes Restaurateurs"
+   ],
+   "enjoyment": null,
+   "location": "Vieste, Puglia"
+  },
+  {
+   "id": "e12",
+   "kind": "stagiu",
+   "role": "Chef de Partie",
+   "organization": "Organizația B",
+   "startYear": 2026,
+   "endYear": 2026,
+   "startMonth": null,
+   "endMonth": null,
+   "description": "Rotated through pasta, meat and fish stations and worked the pass during service. Mediterranean cuisine built around local fish and island produce, cooked to MICHELIN-level precision.",
+   "result": "",
+   "recognitions": [
+    "MICHELIN Guide"
+   ],
+   "enjoyment": null,
+   "location": "Salina, Sicily"
+  },
+  {
+   "id": "e9",
+   "kind": "job",
+   "role": "Sous Chef",
+   "organization": "Organizația C",
+   "startYear": 2025,
+   "endYear": 2026,
+   "startMonth": null,
+   "endMonth": null,
+   "description": "Modern Italian kitchen focused on fresh pasta and strong ingredient quality. Ran service sections, maintained consistency and supported the overall kitchen flow. Focused on clean execution, prep discipline and team coordination.",
+   "result": "Ran prep, team coordination and the line at a 20-year-established Italian restaurant serving 100+ covers a day",
+   "recognitions": [],
+   "enjoyment": null,
+   "location": "Bucharest"
+  },
+  {
+   "id": "e8",
+   "kind": "job",
+   "role": "Head Chef",
+   "organization": "Organizația D",
+   "startYear": 2024,
+   "endYear": 2025,
+   "startMonth": null,
+   "endMonth": null,
+   "description": "Added a new 7-dish specials menu every week, additional menus including a fish-led sturgeon menu from the owners' own farm, and weekly events for up to 70 guests; managed suppliers, stock and daily operations.",
+   "result": "Led a 15-person multicultural brigade at 100+ covers a day, keeping the established menu while growing the offer around it",
+   "recognitions": [],
+   "enjoyment": null,
+   "location": "Râmnicu Vâlcea"
+  },
+  {
+   "id": "e7",
+   "kind": "job",
+   "role": "Head Chef",
+   "organization": "Organizația E",
+   "startYear": 2022,
+   "endYear": 2024,
+   "startMonth": null,
+   "endMonth": null,
+   "description": "Led a 6-person kitchen serving 50–60 covers a day to high-net-worth members, plus brunches and private parties for 40–60 guests, adapting menus to special diets and wellness regimens.",
+   "result": "Led a 6-person kitchen serving 50–60 covers a day to high-net-worth members, plus brunches and private parties for 40–60 guests, adapting menus to special diets and wellness regimens",
+   "recognitions": [],
+   "enjoyment": null,
+   "location": "Bucharest"
+  },
+  {
+   "id": "e6",
+   "kind": "job",
+   "role": "Executive & Head Chef",
+   "organization": "Organizația F",
+   "startYear": 2021,
+   "endYear": 2022,
+   "startMonth": null,
+   "endMonth": null,
+   "description": "hired and trained 15 staff and held 4.8+ ratings on delivery apps and Google. Invented a third brand, creative fusion burgers, almost entirely from the first two brands' ingredients, cutting waste and raising revenue per ingredient.",
+   "result": "Launched a multi-brand dark kitchen (Indian cuisine, Korean fried chicken, Asian flavours) in 2 months, from site search to first orders",
+   "recognitions": [],
+   "enjoyment": null,
+   "location": "Bucharest"
+  },
+  {
+   "id": "e5",
+   "kind": "job",
+   "role": "Head Chef",
+   "organization": "Organizația G",
+   "startYear": 2020,
+   "endYear": 2021,
+   "startMonth": null,
+   "endMonth": null,
+   "description": "Ran a 30–40 cover bistro end to end and co-created wine-pairing tasting menus with the sommelier-owner.",
+   "result": "Ran a 30–40 cover bistro end to end and co-created wine-pairing tasting menus with the sommelier-owner",
+   "recognitions": [],
+   "enjoyment": null,
+   "location": "Bucharest"
+  },
+  {
+   "id": "e1",
+   "kind": "job",
+   "role": "Chef de Partie",
+   "organization": "Organizația H",
+   "startYear": 2019,
+   "endYear": 2020,
+   "startMonth": null,
+   "endMonth": null,
+   "description": "First real experience in fine dining: seasonal menus, high-quality ingredients and a disciplined way of working. Started on the vegetable station, then moved to meat, learning how much consistency and detail matter.",
+   "result": "",
+   "recognitions": [
+    "50 Best Discovery",
+    "Gault&Millau",
+    "JRE",
+    "3 Toques",
+    "Jeunes Restaurateurs"
+   ],
+   "enjoyment": null,
+   "location": "Bucharest"
+  },
+  {
+   "id": "e14",
+   "kind": "job",
+   "role": "IT Project Manager",
+   "organization": "Organizația I",
+   "startYear": 2019,
+   "endYear": 2020,
+   "startMonth": null,
+   "endMonth": null,
+   "description": "Owned everything on the web side: site builds, technical configuration and updates. Main point of contact for clients, turning their needs into clear tasks and keeping projects on track. Worked closely with the sales and marketing departments, linking client requirements with the technical team.",
+   "result": "Managed website projects end to end for 6 months before the pandemic, from setup and configuration to launch",
+   "recognitions": [],
+   "enjoyment": null,
+   "location": ""
+  },
+  {
+   "id": "e4",
+   "kind": "curs",
+   "role": "Bachelor’s Degree, Faculty of Cybernetics, Statistics and Economic Informatics",
+   "organization": "Organizația J",
+   "startYear": 2018,
+   "endYear": 2018,
+   "startMonth": null,
+   "endMonth": null,
+   "description": "Economics, statistics & forecasting, management, databases",
+   "result": "",
+   "recognitions": [],
+   "enjoyment": null,
+   "location": ""
+  },
+  {
+   "id": "e2",
+   "kind": "job",
+   "role": "Cook",
+   "organization": "Organizația K",
+   "startYear": 2018,
+   "endYear": 2019,
+   "startMonth": null,
+   "endMonth": null,
+   "description": "Small open kitchen under an Italian-trained chef; learned the value of simplicity, technique and making every plate count.",
+   "result": "",
+   "recognitions": [],
+   "enjoyment": null,
+   "location": "Bucharest"
+  },
+  {
+   "id": "e3",
+   "kind": "job",
+   "role": "Line Cook",
+   "organization": "Organizația L",
+   "startYear": 2017,
+   "endYear": 2018,
+   "startMonth": null,
+   "endMonth": null,
+   "description": "200+ covers a night",
+   "result": "Where it all started: high-volume service of 200+ covers every night, rotating through every station",
+   "recognitions": [],
+   "enjoyment": null,
+   "location": "Bucharest"
+  },
+  {
+   "id": "e13",
+   "kind": "job",
+   "role": "Web Developer & Event Organiser",
+   "organization": "Organizația M",
+   "startYear": 2016,
+   "endYear": 2018,
+   "startMonth": null,
+   "endMonth": null,
+   "description": "Joined this web development company while still at university and stayed until mid-2018, when I moved to restaurant full time. Learned to build, launch and maintain websites, and handled site maintenance and updates for clients. Helped organise medical conferences, coordinating logistics, partners and participants.",
+   "result": "",
+   "recognitions": [],
+   "enjoyment": null,
+   "location": ""
+  }
+ ],
+ "skills": [
+  {
+   "name": "leading a kitchen team",
+   "level": 9
+  },
+  {
+   "name": "Italian cuisine",
+   "level": 9
+  },
+  {
+   "name": "paste proaspete",
+   "level": 8
+  },
+  {
+   "name": "control of food costs",
+   "level": 8
+  },
+  {
+   "name": "gestiune stocuri",
+   "level": 8
+  },
+  {
+   "name": "supplier management",
+   "level": 7
+  },
+  {
+   "name": "menu development",
+   "level": 9
+  },
+  {
+   "name": "apply HACCP",
+   "level": 8
+  },
+  {
+   "name": "fine dining",
+   "level": 7
+  },
+  {
+   "name": "Asian cuisine",
+   "level": 7
+  },
+  {
+   "name": "negotiation",
+   "level": 5
+  },
+  {
+   "name": "communication",
+   "level": 7
+  },
+  {
+   "name": "client relations",
+   "level": 6
+  },
+  {
+   "name": "project management",
+   "level": 5
+  },
+  {
+   "name": "WordPress",
+   "level": 4
+  },
+  {
+   "name": "HTML",
+   "level": 3
+  }
+ ]
+}
