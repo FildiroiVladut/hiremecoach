@@ -102,6 +102,8 @@ export interface MasterProfile {
   experiences: MasterExperience[];
   skills: { name: string; level: number }[];
   languages: { code: string; level: string }[];
+  /** Roles the person grouped under a lead on /profil: role id → lead id. They follow the lead with no bullets. */
+  under?: Record<string, string>;
 }
 
 export interface TailorJob {
@@ -212,7 +214,10 @@ export function tailorCv(master: MasterProfile, resolved: ResolvedProfile, job: 
     return { e, rel: relevance(e, reqs, terms, group, now) + (named ? 2 : 0), onField, egroup: field };
   });
   // Ongoing first, then by end date: a reader scans a CV by time. Relevance picks who gets the most bullets.
-  const ordered = [...scored].sort((a, b) => Number(b.onField) - Number(a.onField) || byPeriod(a.e, b.e));
+  const byTime = [...scored].sort((a, b) => Number(b.onField) - Number(a.onField) || byPeriod(a.e, b.e));
+  // A role grouped under a lead comes right after it (B1), whatever its own date.
+  const under = master.under ?? {};
+  const ordered = byTime.filter((x) => !(under[x.e.id] && byTime.some((y) => y.e.id === under[x.e.id]))).flatMap((x) => [x, ...byTime.filter((y) => under[y.e.id] === x.e.id)]);
   const topIds = new Set(
     ordered
       .filter((x) => x.onField)
@@ -224,7 +229,7 @@ export function tailorCv(master: MasterProfile, resolved: ResolvedProfile, job: 
   const lineTaken = new Set<string>();
   const experiences = ordered.map(({ e, rel, onField, egroup }): CvExperience => {
     const all = candidatesOf(e, reqs, terms);
-    const k = onField ? (topIds.has(e.id) ? BULLETS_TOP : BULLETS_REST) : BULLETS_REST;
+    const k = under[e.id] ? 0 : onField ? (topIds.has(e.id) ? BULLETS_TOP : BULLETS_REST) : BULLETS_REST;
     const chosen = all.slice(0, k);
     const spareC = all.slice(k, k + 2);
     all.slice(k).forEach((c) => unused.push({ expId: e.id, rel, c }));

@@ -3,6 +3,8 @@ import { NO_PROOF } from "@/lib/analysis/build";
 import { LEADERSHIP_TITLE, QUANTITY } from "@/lib/analysis/synonyms";
 import { laneFor, laneName } from "@/lib/cv/lanes";
 import { extractFacts } from "@/lib/cv/facts";
+import { factPhrases } from "@/lib/tailor/factPhrase";
+import { quotable } from "@/lib/tailor/lang";
 import { fold } from "@/lib/cv/rules/text";
 import { CEFR_LEVELS } from "@/lib/quiz/about";
 import type { Experience, QuizAnswers } from "@/lib/quiz/schema";
@@ -23,7 +25,7 @@ export interface ResultsInput {
     version: number;
     createdAt: Date;
     analyzedBy: string;
-    quizAnswers: Pick<QuizAnswers, "domains" | "about" | "experiences" | "skills" | "goals" | "strength"> & { cv: { text: string } };
+    quizAnswers: Pick<QuizAnswers, "domains" | "about" | "experiences" | "skills" | "goals" | "strength" | "groupings"> & { cv: { text: string } };
   };
   skills: { name: string; level: number; selfRating: number | null; calibration: string | null; evidenceNote: string; experienceKeys: string[] }[];
   directions: {
@@ -81,7 +83,7 @@ export interface Results {
   strengths: { title: string; detail: string }[];
   gaps: { title: string; detail: string }[];
   /** `target`: the experience to open in the Spec sheet; null opens the master profile. */
-  cvFixes: { kind: FixKind; text: string; target: string | null }[];
+  cvFixes: { kind: FixKind; text: string; target: string | null; group?: { year: number; lead: string; members: string[] } }[];
 }
 
 // ---------- domains ----------
@@ -195,8 +197,13 @@ export function strengthsOf(exps: Experience[], lanes: Results["lanes"]): Result
   }
   const zero = exps.find((e) => FROM_ZERO.test(`${e.description} ${e.result}`));
   if (zero) {
-    const sentence = `${zero.description} ${zero.result}`.split(/(?<=[.!?;])\s+/).find((t) => FROM_ZERO.test(t)) ?? "";
-    out.push({ title: "Construit de la zero", detail: `${orgOf(zero) || titleOf(zero)}: ${sentence.trim().replace(/\.$/, "")}.` });
+    const sentence = (`${zero.description} ${zero.result}`.split(/(?<=[.!?;])\s+/).find((t) => FROM_ZERO.test(t)) ?? "").trim().replace(/\.$/, "");
+    // Never an English sentence inside the Romanian page (A4): a Romanian one as it is, else its facts retold, else the role alone.
+    const own = factPhrases(extractFacts(sentence, ""), "ro");
+    const facts = own.length ? own : factPhrases(extractFacts(`${zero.description}\n${zero.result}`, ""), "ro");
+    const what = sentence && quotable(sentence, "ro") ? sentence : facts.join(", ");
+    const where = orgOf(zero) || titleOf(zero);
+    out.push({ title: "Construit de la zero", detail: what ? `${where}: ${what}.` : `${titleOf(zero)}${orgOf(zero) ? ` · ${orgOf(zero)}` : ""}.` });
   }
   if (lanes.length >= 2) {
     const [a, ...rest] = lanes;
@@ -282,6 +289,14 @@ function awardsInSkills(cv: string): string[] {
 const SHOW: Record<string, string> = { michelin: "MICHELIN", "gambero rosso": "Gambero Rosso", jre: "JRE", gault: "Gault&Millau", "50 best": "50 Best", forbes: "Forbes", relais: "Relais & Châteaux" };
 const span = (e: Experience) => (e.endYear && e.endYear !== e.startYear ? `${e.startYear}–${e.endYear}` : e.endYear === null ? `${e.startYear}–prezent` : `${e.startYear}`);
 
+const OTHERS: Record<number, string> = { 1: "celălalt grupat", 2: "celelalte două grupate", 3: "celelalte trei grupate", 4: "celelalte patru grupate", 5: "celelalte cinci grupate" };
+/** "În 2026 ai 4 roluri scurte. Propunem: Private Chef ca rol principal, celelalte trei grupate sub el." Short = all begun that year. */
+export function busyYearText(y: number, roles: readonly Experience[], lead: Experience): string {
+  const short = roles.every((e) => e.startYear === y) ? " scurte" : "";
+  const rest = OTHERS[roles.length - 1] ?? `celelalte ${roles.length - 1} grupate`;
+  return `În ${y} ai ${roles.length} roluri${short}. Propunem: ${titleOf(lead)} ca rol principal, ${rest} sub el.`;
+}
+
 export function cvFixesOf(input: ResultsInput, now = new Date()): Results["cvFixes"] {
   const { quizAnswers: q } = input.profile;
   const out: Results["cvFixes"] = [];
@@ -292,13 +307,14 @@ export function cvFixesOf(input: ResultsInput, now = new Date()): Results["cvFix
   if (awards.length) {
     out.push({ kind: "Etichetat greșit", text: `${awards.map((a) => SHOW[a] ?? a).join(", ")} ${awards.length > 1 ? "erau trecute" : "era trecut"} la skilluri. Acum sunt recunoașteri.`, target: null });
   }
-  // A year with three roles or more: the headline has to choose.
+  // A year with three roles or more: the headline has to choose. Once the person answered for that year, it's done.
   const year = now.getFullYear();
   for (let y = year; y >= year - 15; y--) {
     const roles = q.experiences.filter((e) => paid(e) && e.startYear <= y && (e.endYear ?? year) >= y);
     if (roles.length >= 3) {
+      if (q.groupings?.some((g) => g.year === y)) break;
       const lead = [...roles].sort((a, b) => Number(b.endYear === null) - Number(a.endYear === null) || b.startYear - a.startYear)[0];
-      out.push({ kind: "Titlu", text: `${y} are ${roles.length} roluri. Pune în față ${titleOf(lead)} și ține restul pe un rând.`, target: lead.id });
+      out.push({ kind: "Titlu", text: busyYearText(y, roles, lead), target: lead.id, group: { year: y, lead: lead.id, members: roles.filter((e) => e !== lead).map((e) => e.id) } });
       break;
     }
   }

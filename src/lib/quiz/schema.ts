@@ -88,6 +88,8 @@ export const QuizAnswersSchema = z.preprocess(migrateQuiz, z.object({
       .object({ ro: z.literal(true).default(true), remote: z.boolean().default(false), abroad: z.boolean().default(false), countries: z.array(z.string().regex(/^[a-z]{2}$/)).max(10).default([]) })
       .optional(),
   }),
+  /** /profil "Ce poți repara": a busy year's short roles grouped under one lead role, or left apart (B1). */
+  groupings: z.array(z.object({ year, lead: z.string().min(1), members: z.array(z.string().min(1)).max(12), choice: z.enum(["group", "separate"]) })).max(20).optional(),
   cv: z.object({
     text: z.string().default(""),
     /** Base64 PDF, sent to Claude as a document block. Never stored. */

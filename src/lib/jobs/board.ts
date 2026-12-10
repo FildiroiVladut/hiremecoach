@@ -12,7 +12,7 @@ import { dbCache, jobById, jobsByKeys, upsertJobs, type JobRow } from "./jobStor
 import { pickPacks } from "./pack";
 import { jobProfileOf } from "./profileFor";
 import { drawJobs, SOURCES, type Draw, type JobScope, type Query } from "./sources/index";
-import { askedSources, atsAllowed, fieldGate, isTooFar, searchedSources, searchRoles, type Gate } from "./feed";
+import { askedSources, atsAllowed, firstRole, fieldGate, isTooFar, searchedSources, searchRoles, type Gate } from "./feed";
 import { fetchPage, fromText } from "./sources/paste";
 import { DEFAULT_SCOPE } from "./sources/types";
 import { moveEntry } from "./pipeline";
@@ -113,7 +113,7 @@ export function cardOf(row: JobRow, profile: ResolvedProfile, gate: Gate): Card 
 const fill = (url: string, q: string, city: string) => url.replaceAll("{q}", encodeURIComponent(q)).replaceAll("{city}", encodeURIComponent(city));
 
 /** The board without its jobs: roles, scope, links and the sources to ask. Fast: no source is called. */
-export async function boardShell(userId: string, scopeIn?: JobScope): Promise<Board | null> {
+export async function boardShell(userId: string, scopeIn?: JobScope, focus?: number): Promise<Board | null> {
   const p = await profileFor(userId);
   if (!p) return null;
   const scope = scopeIn ?? p.scope;
@@ -127,7 +127,7 @@ export async function boardShell(userId: string, scopeIn?: JobScope): Promise<Bo
     scope,
     city,
     topRole: p.topRole,
-    roles: p.searched,
+    roles: firstRole(p.searched, p.data.directions.find((d) => d.id === focus)?.role),
     searched: searchedSources(asked.map((s) => s.id), NAMES, boards),
     searchLinks: links.map((l) => ({ ...l, url: fill(l.url, p.topRole ?? "", city ?? "") })),
     sources: asked.map((s) => ({ id: s.id, name: s.id === "ats" ? "Site-uri de firme" : s.name })),

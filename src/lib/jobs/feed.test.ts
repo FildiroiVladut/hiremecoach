@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PACKS } from "@/data/packs";
 import { loadEsco } from "./esco";
-import { askedSources, atsAllowed, fieldGate, isTooFar, mergeCards, placeLine, searchedSources, searchRoles, splitDeck, statusLine, type RoleLite } from "./feed";
+import { askedSources, atsAllowed, firstRole, fieldGate, isTooFar, mergeCards, placeLine, searchedSources, searchRoles, splitDeck, statusLine, type RoleLite } from "./feed";
 import { matchJob, resolveProfile, type JobProfile } from "./jobMatch";
 import { pickPacks } from "./pack";
 import { parseJob } from "./parse";
@@ -98,5 +98,15 @@ describe("B8: feed helpers", () => {
     ];
     expect(askedSources(src, { remote: false, abroad: false }, { JOOBLE_KEY_RO: "k" }, false).map((s) => s.id)).toEqual(["jooble"]);
     expect(askedSources(src, { remote: true, abroad: false }, { JOOBLE_KEY_RO: "k" }, true).map((s) => s.id)).toEqual(["jooble", "ats", "remotive"]);
+  });
+});
+
+describe("B1: a followed role leads the /jobs header", () => {
+  it("following adds the role to the search; ?roles puts it first", () => {
+    const roles = [...ROLES.map((r) => ({ ...r, following: false })), { role: "Food Stylist", fit: 40, following: true, unexpected: false }];
+    const searched = searchRoles(roles);
+    expect(searched).toContain("Food Stylist");
+    expect(firstRole(searched, "food stylist")[0]).toBe("Food Stylist");
+    expect(firstRole(searched)).toEqual(searched);
   });
 });

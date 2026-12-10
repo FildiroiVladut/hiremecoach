@@ -184,3 +184,19 @@ describe("A6: order, collapse and the one-line field", () => {
     expect(cv.skills.slice(0, 2)).toEqual(["Communication", "Project management"]);
   });
 });
+
+describe("B1: roles grouped under a lead on /profil", () => {
+  it("each grouped role follows its lead, with no bullets", () => {
+    const j = JOBS.find((x) => x.id === "chef-ro-1")!;
+    const parsed = parseJob(j, PACKS, esco);
+    const match = matchJob(resolved, { id: "chef-ro-1", parsed, text: j.text }, PACKS);
+    const base = tailorCv(master, resolved, { title: j.title, company: j.company, text: j.text, parsed }, match, { packs: PACKS, esco, now });
+    const onField = base.experiences.filter((e) => e.onField);
+    const [lead, a, , b] = [onField.at(-1)!, onField[0], onField[1], onField[2]];
+    const grouped = tailorCv({ ...master, under: { [a.expId]: lead.expId, [b.expId]: lead.expId } }, resolved, { title: j.title, company: j.company, text: j.text, parsed }, match, { packs: PACKS, esco, now });
+    const ids = grouped.experiences.map((e) => e.expId);
+    expect(ids.slice(ids.indexOf(lead.expId), ids.indexOf(lead.expId) + 3)).toEqual([lead.expId, a.expId, b.expId]);
+    for (const id of [a.expId, b.expId]) expect(grouped.experiences.find((e) => e.expId === id)!.bullets).toEqual([]);
+    expect(grouped.experiences.length).toBe(base.experiences.length);
+  });
+});

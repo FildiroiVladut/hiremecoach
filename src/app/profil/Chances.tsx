@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, useTransition, type KeyboardEvent, type PointerEvent } from "react";
+import { useRouter } from "next/navigation";
 import { changeDirection } from "@/app/actions";
 import type { Results } from "@/lib/results";
 import { fitScore } from "@/lib/scoring/fit";
@@ -99,11 +100,22 @@ export function Chances({ roles: initial, jobs = [] }: { roles: Role[]; jobs?: M
     }
     start(() => changeDirection({ id, interest: pull }));
   };
+  const router = useRouter();
   const follow = (id: number) => {
     const r = roles.find((x) => x.id === id);
     if (!r) return;
     setRoles((rs) => rs.map((x) => (x.id === id ? { ...x, following: !x.following } : x)));
     start(() => changeDirection({ id, confirmed: !r.following }));
+  };
+  // "Caută joburi →": the role is followed (the feed searches followed roles), then /jobs opens with it first.
+  const searchJobs = (id: number) => {
+    const r = roles.find((x) => x.id === id);
+    if (!r) return;
+    if (!r.following) setRoles((rs) => rs.map((x) => (x.id === id ? { ...x, following: true } : x)));
+    start(async () => {
+      if (!r.following) await changeDirection({ id, confirmed: true });
+      router.push(`/jobs?roles=${id}`);
+    });
   };
   // A click on a marker: the role in the ranking, scrolled to and opened.
   const openRow = (id: number) => {
@@ -334,7 +346,7 @@ export function Chances({ roles: initial, jobs = [] }: { roles: Role[]; jobs?: M
             setExpanded((x) => (x === id ? null : id));
           }}
           onPull={setPull}
-          onFollow={follow}
+          onSearch={searchJobs}
         />
       </div>
 
@@ -369,9 +381,11 @@ export function Chances({ roles: initial, jobs = [] }: { roles: Role[]; jobs?: M
             </div>
             <p className="label m-0 mt-2 !text-[9px]">{current.pullEstimated ? `estimat ${current.pull}/5` : `${current.pull}/5`}</p>
           </div>
-          <button type="button" aria-pressed={current.following} onClick={() => follow(current.id)} className="flex min-h-12 cursor-pointer items-center justify-between border-0 bg-bone px-4 text-[#0a0a0a]">
-            <span className="display text-2xl !text-[#0a0a0a]">{current.following ? "✓ Urmărit" : "Urmărește"}</span>
-            <span className="font-mono text-xs">F</span>
+          <button type="button" onClick={() => searchJobs(current.id)} className="flex min-h-12 cursor-pointer items-center justify-between border-0 bg-bone px-4 text-[#0a0a0a]">
+            <span className="display text-2xl !text-[#0a0a0a]">Caută joburi →</span>
+          </button>
+          <button type="button" aria-pressed={current.following} onClick={() => follow(current.id)} className="label -mt-2 cursor-pointer self-start border-0 bg-transparent p-0 !text-[9px] underline">
+            {current.following ? "✓ urmărit · F ca să nu-l mai urmărești" : "F · urmărește fără să cauți acum"}
           </button>
         </div>
       </div>
@@ -387,7 +401,7 @@ function Standings({
   onHover,
   onSelect,
   onPull,
-  onFollow,
+  onSearch,
 }: {
   ranked: Role[];
   current: number;
@@ -396,9 +410,9 @@ function Standings({
   onHover: (id: number | null) => void;
   onSelect: (id: number) => void;
   onPull: (id: number, pull: number) => void;
-  onFollow: (id: number) => void;
+  onSearch: (id: number) => void;
 }) {
-  const COLS = "md:grid-cols-[5rem_minmax(0,1.3fr)_minmax(0,1fr)_9rem_8rem]";
+  const COLS = "md:grid-cols-[5rem_minmax(0,1.3fr)_minmax(0,1fr)_9rem_10.5rem]";
   // FLIP: when a pull change re-sorts the ranking, each row glides from where it was.
   const list = useRef<HTMLOListElement>(null);
   const before = useRef(new Map<string, number>());
@@ -499,11 +513,11 @@ function Standings({
               </div>
               <button
                 type="button"
-                aria-pressed={r.following}
-                onClick={() => onFollow(r.id)}
-                className={`chip justify-self-end text-center ${top ? "!border-[#0a0a0a] !text-[#0a0a0a]" : ""} ${r.following ? (top ? "!bg-[#0a0a0a] !text-bone" : "!bg-bone !text-[#0a0a0a]") : ""}`}
+                onClick={() => onSearch(r.id)}
+                title={r.following ? "Urmărit: îl căutăm în joburi" : "Îl urmărim și căutăm joburi pentru el"}
+                className={`chip justify-self-end whitespace-nowrap text-center ${top ? "!border-[#0a0a0a] !text-[#0a0a0a]" : ""} ${r.following ? (top ? "!bg-[#0a0a0a] !text-bone" : "!bg-bone !text-[#0a0a0a]") : ""}`}
               >
-                {r.following ? "✓ Urmărit" : "Urmărește"}
+                {r.following ? "✓ Caută joburi →" : "Caută joburi →"}
               </button>
               </div>
               {expanded === r.id && (
