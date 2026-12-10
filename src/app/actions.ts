@@ -9,6 +9,7 @@ import { demoAnalysis } from "@/lib/analysis/demo";
 import { saveProfile, updateDirection } from "@/lib/profiles";
 import { QuizAnswersSchema } from "@/lib/quiz/schema";
 import { ensureUserId, getUserId } from "@/lib/session";
+import { getResultsLanguage, RESULTS_LANGUAGES, saveResultsLanguage } from "@/lib/settings";
 
 export type SubmitResult = { error: string } | undefined;
 
@@ -21,16 +22,16 @@ export async function submitQuiz(raw: unknown): Promise<SubmitResult> {
   const quiz = parsed.data;
 
   const useClaude = hasClaudeCredentials();
+  const userId = await ensureUserId();
   let analysis;
   try {
-    analysis = useClaude ? await analyzeWithClaude(quiz) : demoAnalysis(quiz);
+    analysis = useClaude ? await analyzeWithClaude(quiz, await getResultsLanguage(userId)) : demoAnalysis(quiz);
   } catch (error) {
     if (error instanceof AnalysisError) return { error: error.message };
     console.error("analysis failed", error);
     return { error: "Analiza nu a mers. Încearcă din nou." };
   }
 
-  const userId = await ensureUserId();
   await saveProfile(userId, quiz, buildProfile(quiz, analysis), useClaude ? "claude" : "demo");
   redirect("/profil");
 }
@@ -48,4 +49,15 @@ export async function changeDirection(input: z.input<typeof DirectionPatch>) {
   if (!userId) throw new Error("Nu există un profil pentru acest browser.");
   await updateDirection(userId, id, patch);
   refresh();
+}
+
+export type SettingsState = { ok: string } | { error: string } | undefined;
+
+/** /setari: the language analyses, CVs and letters are written in. */
+export async function updateSettings(_: SettingsState, form: FormData): Promise<SettingsState> {
+  const lang = z.enum(RESULTS_LANGUAGES).safeParse(form.get("resultsLanguage"));
+  if (!lang.success) return { error: "Alege română sau engleză." };
+  await saveResultsLanguage(await ensureUserId(), lang.data);
+  refresh();
+  return { ok: "Salvat. Se aplică la următoarea analiză și la documentele noi." };
 }

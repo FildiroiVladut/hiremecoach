@@ -9,6 +9,7 @@ const LINKS = [
   { href: "/surse", label: "Surse" },
   { href: "/joburi", label: "Joburi" },
   { href: "/aplicari", label: "Aplicări" },
+  { href: "/setari", label: "Setări" },
 ];
 
 /** Rendered without the active state while the path streams in (dynamic routes). */

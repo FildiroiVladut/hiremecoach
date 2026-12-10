@@ -10,6 +10,8 @@ import { extractPosting } from "./extract";
 import { fetchArbeitnow, fetchRemotive, type FetchedPosting } from "./fetchers";
 import { DEDUPE_DAYS, dedupeKey, matchPosting, type DirectionInput, type Limits, type PostingInput } from "./match";
 import { suggestSources } from "./sources";
+import { readAbout, type About } from "@/lib/quiz/about";
+import { getResultsLanguage } from "@/lib/settings";
 import { isStale } from "./dashboard";
 import { decide, type Thresholds } from "./thresholds";
 
@@ -40,11 +42,11 @@ export function minutesUntilSearch(lastSearchAt: Date | null, now = new Date()) 
 /* ---------- sources ---------- */
 
 /** First visit: the catalog sites that suit the user's location, as suggestions. */
-export async function listSources(userId: string, location: string) {
+export async function listSources(userId: string, about: Pick<About, "locations" | "legacyLocation">) {
   const db = await getDb();
   const existing = await db.select().from(jobSources).where(eq(jobSources.userId, userId)).orderBy(jobSources.id);
   if (existing.length) return existing;
-  const suggested = suggestSources(location).map((s) => ({
+  const suggested = suggestSources(about).map((s) => ({
     userId,
     key: s.key,
     name: s.name,
@@ -89,14 +91,10 @@ function inputsFrom(data: LatestProfile, exps: (typeof experiences.$inferSelect)
     explore: d.explore,
     confirmed: d.confirmed,
   }));
-  const limits: Limits = {
-    location: quiz.about.location,
-    workMode: quiz.about.workMode,
-    minSalary: quiz.goals.minSalary,
-    dealBreakers: quiz.goals.dealBreakers,
-  };
+  // Profiles saved before "Despre tine" was structured are converted on read.
+  const limits: Limits = { ...readAbout(quiz), dealBreakers: quiz.goals.dealBreakers };
   const cvExperiences: CvExperience[] = exps.map((e) => ({ ...e }));
-  return { skills, directions, limits, cvExperiences, resultsLanguage: quiz.about.resultsLanguage };
+  return { skills, directions, limits, cvExperiences };
 }
 
 async function loadInputs(userId: string) {
@@ -302,7 +300,7 @@ export async function prepareDocuments(userId: string, matchId: number) {
   const target = { title: posting.title, company: posting.company, facts };
   const result = tailorCv(inputs.cvExperiences, inputs.skills, target);
   // Without AI nothing is translated: the letter uses the language the profile was written in.
-  const language = inputs.resultsLanguage;
+  const language = await getResultsLanguage(userId);
   const letter = writeLetter(result.cv, target, language);
 
   const [{ last }] = await db

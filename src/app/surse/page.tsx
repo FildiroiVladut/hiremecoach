@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { readAbout } from "@/lib/quiz/about";
+import { placesText } from "@/lib/geo/types";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AddSourceForm, AutoApplyToggle, SourceButtons, ThresholdsForm } from "@/components/jobs-ui";
@@ -26,7 +28,7 @@ async function SourcesView() {
   if (!userId || !data) return <NoProfile what="Sursele potrivite" />;
 
   const [sources, thresholds] = await Promise.all([
-    listSources(userId, data.profile.quizAnswers.about.location),
+    listSources(userId, readAbout(data.profile.quizAnswers)),
     getThresholds(userId),
   ]);
   const followed = data.directions.filter((d) => d.confirmed);
@@ -37,7 +39,7 @@ async function SourcesView() {
         <p className="eyebrow">Pasul 3 · surse și permisiuni</p>
         <h1 className="m-0 text-[38px] leading-[1.12]">Unde căutăm și ce avem voie să facem</h1>
         <p className="m-0 text-[17px] leading-relaxed text-body">
-          Ți-am propus site-urile potrivite pentru {data.profile.quizAnswers.about.location || "locația ta"}. Acceptă-le pe cele
+          Ți-am propus site-urile potrivite pentru {placesText(readAbout(data.profile.quizAnswers))}. Acceptă-le pe cele
           pe care le vrei urmărite. Fiecare spune, după termenii site-ului, dacă aplicarea poate fi automată sau primești doar alerta.
         </p>
       </section>

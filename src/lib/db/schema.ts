@@ -23,6 +23,8 @@ export const users = pgTable("users", {
   dailyLimit: integer("daily_limit").notNull().default(10),
   /** Job boards ask for few requests: one search an hour per user. */
   lastSearchAt: timestamp("last_search_at", { withTimezone: true }),
+  /** "ro" or "en", set on /setari. Null until set: older users fall back to their quiz answer. */
+  resultsLanguage: text("results_language").$type<"ro" | "en">(),
 });
 
 /** Every quiz submission is a new version, so the profile's evolution stays visible. */

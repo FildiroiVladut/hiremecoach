@@ -8,6 +8,9 @@ import {
   type Seniority,
   type UserSkill,
 } from "@/lib/scoring/fit";
+import { distanceKm, resolveLocation } from "@/lib/geo/places";
+import { EU_COUNTRIES, foldPlace, type Place } from "@/lib/geo/types";
+import { CEFR_LEVELS, languageName, LANGUAGES, monthlyEur, parseSalary, type About, type CefrLevel } from "@/lib/quiz/about";
 import type { PostingFacts } from "./extract";
 
 /**
@@ -37,12 +40,8 @@ export interface DirectionInput {
   confirmed: boolean;
 }
 
-export interface Limits {
-  location: string;
-  workMode: "remote" | "hibrid" | "birou" | "oricare";
-  minSalary: string;
-  dealBreakers: string;
-}
+/** The quiz's "Despre tine" answers, plus what the person won't accept. Every one is a hard filter. */
+export type Limits = About & { dealBreakers: string };
 
 export type MatchOutcome =
   | { filtered: string }
@@ -94,30 +93,135 @@ export function pickDirection(title: string, facts: PostingFacts, directions: Di
   return best?.d ?? null;
 }
 
-const SALARY_NUMBERS = /(\d[\d.,\s]{2,})\s*(k\b)?/gi;
-function salaryCeiling(text: string): number | null {
-  const values = [...text.matchAll(SALARY_NUMBERS)].map((m) => {
-    const n = Number(m[1].replace(/[.,\s]/g, ""));
-    return m[2] ? n * 1000 : n;
-  });
-  return values.length ? Math.max(...values) : null;
+const HYBRID = /hibrid|hybrid/i;
+const SEASONAL = /sezon(?:ier|ul|al)|seasonal|summer season|winter season|stagional|saison/i;
+const CONTRACT = /contract (?:pe )?(?:perioad[aă] determinat[aă]|proiect)|fixed[- ]term|temporary contract|temporar|project[- ]based|contract de \d+ luni|\d+[- ]month contract/i;
+const ACCOMMODATION = /cazare|accommodation|housing|lodging|alloggio|locuin[tț][aă] (?:asigurat|oferit)|staff house|room and board|vitto e alloggio/i;
+const IMMEDIATE = /start imediat|[iî]ncepere imediat[aă]|angajare imediat[aă]|immediate start|start immediately|start asap|\basap\b|urgent/i;
+
+const EMPLOYMENT_PATTERNS: [Limits["employmentTypes"][number], RegExp][] = [
+  ["full-time", /full[- ]time|norm[aă] [iî]ntreag[aă]|8\s?h(?:ours)?\/zi|40\s?h/i],
+  ["part-time", /part[- ]time|jum[aă]tate de norm[aă]|norm[aă] par[tț]ial[aă]|4\s?h\/zi|20\s?h/i],
+  ["freelance", /freelanc|\bpfa\b|colaborare|contractor|b2b contract/i],
+  ["evenimente", /eveniment|\bevents? (?:staff|team|only)|banquet staff|extra (?:staff|waiter|cook|chef)|zilier|per event/i],
+];
+
+const MODE_WORDS: Record<string, string> = { birou: "la sediu", hibrid: "hibrid", remote: "remote" };
+
+/** Work mode and job kind: remote, hybrid, on site, seasonal, fixed-term. */
+function workModeProblem(p: PostingInput, text: string, modes: Limits["workModes"]): string | null {
+  if (!modes.length) return null;
+  const hybrid = HYBRID.test(`${p.location} ${text}`);
+  const place = modes.filter((m) => m === "birou" || m === "hibrid" || m === "remote");
+  if (place.length) {
+    const chosen = place.map((m) => MODE_WORDS[m]).join(" sau ");
+    if (p.remote && !hybrid && !place.includes("remote")) return `E un job remote; ai ales ${chosen}.`;
+    if (!p.remote && hybrid && !place.includes("hibrid") && !place.includes("birou")) return "E hibrid, iar tu ai ales doar remote.";
+    if (!p.remote && !hybrid && !place.includes("birou")) return place.includes("hibrid") ? `E doar la sediu; ai ales ${chosen}.` : "Nu e remote.";
+  }
+  if (SEASONAL.test(text) && !modes.includes("sezonier")) return "E un job sezonier, pe care nu l-ai ales.";
+  if (CONTRACT.test(text) && !modes.includes("contract")) return "E un contract pe perioadă determinată, pe care nu l-ai ales.";
+  return null;
 }
 
-/** Hard filters, applied before the score: a posting that breaks one never shows up. */
+/** Does a posting's place fall inside one the person picked? */
+function inside(r: Place, q: Place): boolean {
+  if (q.type === "eu") return EU_COUNTRIES.has(r.countryCode);
+  if (q.type === "remote") return false;
+  if (r.countryCode !== q.countryCode) return false;
+  if (q.type === "country") return true;
+  if (q.type === "region") return (r.type === "region" && foldPlace(r.name) === foldPlace(q.name)) || (r.type === "city" && (distanceKm(r, q) ?? Infinity) <= 80);
+  return r.type === "city" && (foldPlace(r.name) === foldPlace(q.name) || (distanceKm(r, q) ?? Infinity) <= 40);
+}
+
+/** Location, relocation and housing, for a posting that isn't remote. */
+function locationProblem(p: PostingInput, text: string, limits: Limits): string | null {
+  const picked = limits.locations.filter((q) => q.type !== "remote");
+  const away = `Locația (${p.location}) nu e una dintre cele alese.`;
+  if (!picked.length) {
+    // Only "Remote" picked: an on-site job is out, unless the person accepts on-site work.
+    if (limits.locations.length) return limits.workModes.some((m) => m === "birou" || m === "hibrid") ? null : away;
+    // An older answer: its free-text location, word by word.
+    const wanted = foldPlace(limits.legacyLocation ?? "").split(/[^a-z0-9]+/).filter((t) => t.length > 2 && !/^(oriunde|oricare|remote|hibrid|sau)$/.test(t));
+    const where = foldPlace(p.location);
+    return wanted.length && !wanted.some((t) => where.includes(t)) ? away : null;
+  }
+  const places = resolveLocation(p.location);
+  if (!places.length) {
+    // A place too small for the list: its text may still name a picked one.
+    const where = foldPlace(p.location);
+    return picked.some((q) => where.includes(foldPlace(q.name))) ? null : away;
+  }
+  const local = places.some((r) => picked.some((q) => (q.type === "city" || q.type === "region") && inside(r, q)));
+  if (local) return null;
+  const wider = places.some((r) => picked.some((q) => inside(r, q)));
+  // Moving: anywhere in the countries of the places picked.
+  const countries = new Set(picked.map((q) => q.countryCode));
+  const relocating = limits.relocate && places.some((r) => countries.has(r.countryCode) || (countries.has("EU") && EU_COUNTRIES.has(r.countryCode)));
+  if (!wider && !relocating) return away;
+  // Not where the person lives (no picked city or region): housing may be a condition.
+  if (limits.relocate && limits.needsAccommodation && !ACCOMMODATION.test(text)) return "Te muți doar cu cazare, iar anunțul nu oferă cazare.";
+  return null;
+}
+
+const LEVEL_ORDER = (l: CefrLevel) => CEFR_LEVELS.indexOf(l);
+/** Words that set the level a posting asks for, folded. Fluent is read as B2: postings use it loosely. */
+const REQUIRED_LEVEL: [CefrLevel, RegExp][] = [
+  ["C2", /\b(?:native|nativ[aă]?|c2|mother tongue)\b/],
+  ["C1", /\bc1\b/],
+  ["B2", /\b(?:fluent|fluenta|fluency|b2|excellent|very good|foarte bun[aă]|avansat[aă]?|advanced|proficien\w*)\b/],
+  ["B1", /\b(?:b1|intermediate|intermediar|good|bun[aă]|conversational)\b/],
+];
+
+/** A language the posting requires at a level the person doesn't have. */
+function languageProblem(text: string, limits: Limits): string | null {
+  const t = foldPlace(text);
+  for (const [code, , aliases] of LANGUAGES) {
+    for (const a of aliases) {
+      const re = new RegExp(`([^.;\\n]{0,40})\\b${a}\\b([^.;\\n]{0,40})`);
+      const m = re.exec(t);
+      if (!m) continue;
+      const around = `${m[1]} ${m[2]}`;
+      const need = REQUIRED_LEVEL.find(([, w]) => w.test(around))?.[0];
+      if (!need || /nice to have|a plus|un avantaj|constituie un avantaj|preferabil|optional/.test(around)) break;
+      const have = limits.languages.find((l) => l.code === code);
+      if (!have || LEVEL_ORDER(have.level) < LEVEL_ORDER(need)) {
+        return `Cere ${languageName(code).toLowerCase()} la nivel ${need}${have ? `; tu ai ${have.level === "nativ" ? "nativ" : have.level}` : ""}.`;
+      }
+      break;
+    }
+  }
+  return null;
+}
+
+/** Hard filters, applied before the score: a posting that breaks one never shows up, and never becomes an alert. */
 export function hardFilter(p: PostingInput, limits: Limits, direction: DirectionInput | null, seniority: Seniority): string | null {
-  const text = normalize(`${p.title} ${p.description}`);
+  const raw = `${p.title} ${p.description}`;
+  const text = normalize(raw);
 
-  if (limits.workMode === "remote" && !p.remote) return "Nu e remote.";
+  const mode = workModeProblem(p, raw, limits.workModes);
+  if (mode) return mode;
 
-  if (!p.remote && limits.workMode !== "remote") {
-    const wanted = [...tokens(limits.location)].filter((t) => !/^(oriunde|oricare|remote|hibrid)$/.test(t));
-    const where = normalize(p.location);
-    if (wanted.length && !wanted.some((t) => where.includes(t))) return `Locația (${p.location}) nu e una dintre cele alese.`;
+  if (!p.remote || HYBRID.test(raw)) {
+    const where = locationProblem(p, raw, limits);
+    if (where) return where;
   }
 
-  const min = salaryCeiling(limits.minSalary);
-  const offered = p.salary ? salaryCeiling(p.salary) : null;
-  if (min && offered && offered < min) return `Salariul (${p.salary}) e sub minimul tău.`;
+  if (limits.minSalary.amount > 0 && p.salary) {
+    // The top of the posting's range; a bare number is read in the person's own currency.
+    const offered = parseSalary(p.salary, "high", limits.minSalary.currency);
+    if (offered && monthlyEur(offered) < monthlyEur(limits.minSalary)) return `Salariul (${p.salary}) e sub minimul tău.`;
+  }
+
+  if (limits.employmentTypes.length) {
+    const kinds = EMPLOYMENT_PATTERNS.filter(([, re]) => re.test(raw)).map(([k]) => k);
+    if (kinds.length && !kinds.some((k) => limits.employmentTypes.includes(k))) return `E ${kinds.join(" / ")}, iar tu ai ales ${limits.employmentTypes.join(", ")}.`;
+  }
+
+  if (limits.availability === "3-luni" && IMMEDIATE.test(raw)) return "Cere începere imediată; tu ești disponibil abia în 3 luni.";
+
+  const language = languageProblem(raw, limits);
+  if (language) return language;
 
   for (const term of limits.dealBreakers.split(/[,;\n]+/).map((t) => normalize(t)).filter((t) => t.length >= 4)) {
     if (text.includes(term)) return `Conține „${term}”, pe care nu-l accepți.`;

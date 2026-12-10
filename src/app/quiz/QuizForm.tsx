@@ -3,10 +3,12 @@
 import { useEffect, useState, useTransition } from "react";
 import { submitQuiz } from "@/app/actions";
 import { Pills, Rating } from "@/components/controls";
+import { AboutStep } from "./AboutStep";
 import { CvStep } from "./CvStep";
 import { ExperienceCard, ExperienceRow, HistoryIssues, type FocusField } from "./ExperienceCard";
 import { DomainDial } from "@/components/DomainDial";
 import { DOMAINS } from "@/lib/quiz/domains";
+import { AboutShape, migrateAbout } from "@/lib/quiz/about";
 import {
   emptyDraft,
   emptyExperience,
@@ -22,6 +24,11 @@ import {
 
 
 
+function aboutFrom(d: Partial<Draft>): Draft["about"] {
+  const parsed = AboutShape.safeParse(migrateAbout(d.about, d.goals as { minSalary?: unknown } | undefined));
+  return parsed.success ? parsed.data : emptyDraft().about;
+}
+
 /** Reads the autosaved draft (the PDF is never saved: too big). Browser only. */
 export function loadDraft(): Draft | null {
   try {
@@ -33,7 +40,8 @@ export function loadDraft(): Draft | null {
     return {
       ...empty,
       ...d,
-      about: { ...empty.about, ...d.about },
+      // A draft from before "Despre tine" was structured: converted, or started over.
+      about: aboutFrom(d),
       goals: { ...empty.goals, ...d.goals },
       cv: { ...empty.cv, ...d.cv, pdfBase64: null, pdfName: null },
     };
@@ -165,43 +173,8 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
 
         {step === 1 && (
           <>
-            <StepTitle title="Despre tine" lead="Câteva filtre de bază: unde și cum vrei să lucrezi." />
-            <section className="neu flex flex-col gap-5 rounded-none p-6">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="label">
-                  Locația dorită
-                  <input className="field" value={draft.about.location} placeholder="ex. București sau remote" onChange={(e) => set("about", { ...draft.about, location: e.target.value })} />
-                </label>
-                <label className="label">
-                  Limbi și nivel
-                  <input className="field" value={draft.about.languages} placeholder="ex. română nativ, engleză B2" onChange={(e) => set("about", { ...draft.about, languages: e.target.value })} />
-                </label>
-              </div>
-              <Group label="Mod de lucru">
-                <Pills
-                  label="Mod de lucru"
-                  value={draft.about.workMode}
-                  onChange={(workMode) => set("about", { ...draft.about, workMode })}
-                  options={[
-                    { value: "remote", label: "Remote" },
-                    { value: "hibrid", label: "Hibrid" },
-                    { value: "birou", label: "La birou" },
-                    { value: "oricare", label: "Oricare" },
-                  ]}
-                />
-              </Group>
-              <Group label="Limba rezultatelor">
-                <Pills
-                  label="Limba rezultatelor"
-                  value={draft.about.resultsLanguage}
-                  onChange={(resultsLanguage) => set("about", { ...draft.about, resultsLanguage })}
-                  options={[
-                    { value: "ro", label: "Română" },
-                    { value: "en", label: "Engleză" },
-                  ]}
-                />
-              </Group>
-            </section>
+            <StepTitle title="Despre tine" lead="Unde, cum și de când vrei să lucrezi. Fiecare răspuns devine un filtru pentru joburi și alerte." />
+            <AboutStep about={draft.about} onChange={(about) => set("about", about)} />
           </>
         )}
 
@@ -309,7 +282,6 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
               <GoalField draft={draft} set={set} k="interests" label="Roluri sau domenii care te atrag (chiar fără experiență)" placeholder="ex. Sales Engineer, product, UX" />
               <div className="grid gap-4 sm:grid-cols-2">
                 <GoalField draft={draft} set={set} k="timeframe" label="Termen" placeholder="ex. în 3 luni" />
-                <GoalField draft={draft} set={set} k="minSalary" label="Salariu minim" placeholder="ex. 1.800 € net" />
                 <GoalField draft={draft} set={set} k="energizers" label="Ce îți dă energie" />
                 <GoalField draft={draft} set={set} k="drainers" label="Ce te seacă" />
               </div>

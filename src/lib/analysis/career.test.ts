@@ -32,7 +32,7 @@ const KITCHEN_SKILLS = [
 ];
 
 function quizFrom(cv: ParsedCv) {
-  const draft = applyCvImport({ ...emptyDraft(), about: { ...emptyDraft().about, location: "București" } }, toCvImport(cv, NOW), "replace", null);
+  const draft = applyCvImport({ ...emptyDraft(), about: { ...emptyDraft().about, locations: [{ name: "București", countryCode: "RO", lat: 44.432, lng: 26.106, type: "city" }] } }, toCvImport(cv, NOW), "replace", null);
   return QuizAnswersSchema.parse(toAnswers(draft));
 }
 

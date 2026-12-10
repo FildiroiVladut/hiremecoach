@@ -1,5 +1,6 @@
 import type { ExperienceKind, QuizAnswers } from "@/lib/quiz/schema";
 import type { CvImport, Field } from "@/lib/cv/rules";
+import { NO_SALARY, parseLanguages, type About } from "@/lib/quiz/about";
 import { DOMAINS, type DomainId } from "@/lib/quiz/domains";
 
 /**
@@ -45,7 +46,7 @@ export interface DraftSkill {
 
 export interface Draft {
   domains: string[];
-  about: QuizAnswers["about"];
+  about: About;
   experiences: DraftExperience[];
   skills: DraftSkill[];
   goals: QuizAnswers["goals"];
@@ -84,14 +85,22 @@ export const emptyExperience = (id: string): DraftExperience => ({
 
 export const emptyDraft = (): Draft => ({
   domains: [],
-  about: { location: "", languages: "", workMode: "oricare", resultsLanguage: "ro" },
+  about: {
+    locations: [],
+    relocate: false,
+    needsAccommodation: false,
+    languages: [],
+    workModes: [],
+    employmentTypes: [],
+    minSalary: NO_SALARY,
+    availability: "acum",
+  },
   experiences: [emptyExperience("e1")],
   skills: [],
   goals: {
     mainGoal: "",
     interests: "",
     timeframe: "",
-    minSalary: "",
     energizers: "",
     drainers: "",
     dealBreakers: "",
@@ -106,10 +115,21 @@ export const emptyDraft = (): Draft => ({
 export const exampleDraft = (): Draft => ({
   domains: ["sales", "software", "design"],
   about: {
-    location: "Chișinău sau remote",
-    languages: "Română (nativ), engleză (B2), rusă (B1)",
-    workMode: "remote",
-    resultsLanguage: "ro",
+    locations: [
+      { name: "Chișinău", countryCode: "MD", lat: 47.005, lng: 28.858, type: "city" },
+      { name: "Remote", countryCode: "", lat: null, lng: null, type: "remote" },
+    ],
+    relocate: false,
+    needsAccommodation: false,
+    languages: [
+      { code: "ro", level: "nativ" },
+      { code: "en", level: "B2" },
+      { code: "ru", level: "B1" },
+    ],
+    workModes: ["remote", "hibrid"],
+    employmentTypes: ["full-time"],
+    minSalary: { amount: 1800, currency: "EUR", period: "luna" },
+    availability: "1-luna",
   },
   experiences: [
     {
@@ -160,7 +180,6 @@ export const exampleDraft = (): Draft => ({
     mainGoal: "Un rol care combină vânzările cu partea tehnică",
     interests: "Sales Engineer, automatizări, product",
     timeframe: "În 3 luni",
-    minSalary: "1.800 € net",
     energizers: "Să rezolv probleme reale pentru clienți, demo-urile",
     drainers: "Cold calling toată ziua",
     dealBreakers: "Program fix la birou, 9–18",
@@ -177,7 +196,7 @@ const toYear = (s: string) => (s.trim() === "" ? NaN : Number(s));
 export function stepError(step: StepKey, d: Draft): string | null {
   const now = new Date().getFullYear();
   if (step === "domenii" && d.domains.length === 0) return "Alege cel puțin un domeniu pe roată.";
-  if (step === "despre" && !d.about.location.trim()) return "Scrie unde vrei să lucrezi.";
+  if (step === "despre" && d.about.locations.length === 0) return "Alege din listă cel puțin un loc unde vrei să lucrezi.";
   if (step === "experiente") {
     if (d.experiences.length === 0) return "Adaugă cel puțin o experiență.";
     for (const [i, e] of d.experiences.entries()) {
@@ -254,7 +273,8 @@ export function applyCvImport(
     .map((s) => ({ name: s.name, years: s.years, selfRating: 3 }));
   return {
     ...d,
-    about: { ...d.about, languages: d.about.languages.trim() || data.languages },
+    // Languages from the CV only fill an empty list: what the person picked stays.
+    about: { ...d.about, languages: d.about.languages.length ? d.about.languages : parseLanguages(data.languages) },
     experiences: imported.length ? [...kept, ...imported] : d.experiences,
     skills: [...d.skills, ...newSkills],
     cv: pdf

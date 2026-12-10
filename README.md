@@ -9,6 +9,8 @@ The interface is in Romanian.
 ## Features (phase 1)
 
 - **6-step quiz**: work domains on a dial, about you, CV, experiences, skills, goals. Autosaved in the browser, with a one-click example profile.
+- **"About you" as job filters**: nothing typed free. Places are picked from a bundled [GeoNames](https://www.geonames.org) list (cities over 15,000 people, regions, countries, plus "Remote" and "Anywhere in the EU"); search ignores diacritics, so "Bucuresti" finds "București, RO". Also relocation (with or without housing), languages with a CEFR level (filled in from the CV), work mode, job type, a minimum salary in RON, EUR, USD or GBP per month or per hour, and availability. Each one filters postings and alerts: a job in another city, under the salary, part-time when you want full-time, or asking for a language level you don't have never shows up.
+- **Settings** (`/setari`): the language of analyses, CVs and letters.
 - **CV read in the browser, by rules, with no API key**: upload a PDF, Word (.docx) or text CV and every experience becomes an editable card (position, company, period, what you did, kind). Each field carries a confidence: sure fields are filled in, unsure ones are marked "check", and when the rules can't tell they ask, with the candidate answers as buttons. Gaps of more than 6 months, overlapping jobs and entries with no description become questions above the cards. Corrections are remembered in your browser for the next CV. See [How the CV is read](#how-the-cv-is-read).
 - **Evidence-based skill levels (1–10)** on a fixed grid. The AI proposes a level, then the code clamps it to what the facts allow (paid years, numbers in your results, last use).
 - **Calibration**: skills you over- or under-rate are flagged, as an observation rather than a penalty.
@@ -98,3 +100,7 @@ npm run db:generate  # new migration after a schema change
 ## License
 
 MIT
+
+## Credits
+
+Place names come from [GeoNames](https://www.geonames.org), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Rebuild the bundled list with `npm run geo:build -- <folder>` after downloading `cities15000.zip`, `countryInfo.txt` and `admin1CodesASCII.txt` from download.geonames.org.

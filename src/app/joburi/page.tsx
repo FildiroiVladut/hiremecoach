@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { readAbout } from "@/lib/quiz/about";
 import Link from "next/link";
 import { Suspense } from "react";
 import { JobActions, ManualPostingForm, SearchButton, STAGE_LABEL } from "@/components/jobs-ui";
@@ -29,7 +30,7 @@ async function JobsView() {
 
   const [rows, sources, thresholds] = await Promise.all([
     listMatches(userId),
-    listSources(userId, data.profile.quizAnswers.about.location),
+    listSources(userId, readAbout(data.profile.quizAnswers)),
     getThresholds(userId),
   ]);
   const accepted = sources.filter((s) => s.status === "acceptat");

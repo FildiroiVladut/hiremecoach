@@ -10,7 +10,8 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "cv:accuracy": "vitest run --config vitest.accuracy.mts accuracy",
-    "cv:esco": "node scripts/build-esco.ts"
+    "cv:esco": "node scripts/build-esco.ts",
+    "geo:build": "node scripts/build-geo.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",

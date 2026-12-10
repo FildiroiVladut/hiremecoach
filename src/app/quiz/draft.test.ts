@@ -41,7 +41,7 @@ describe("applyCvImport", () => {
     expect(d.experiences).toHaveLength(3);
     expect(d.experiences.every((e) => e.fromCv && e.enjoyment === 3)).toBe(true);
     expect(new Set(d.experiences.map((e) => e.id)).size).toBe(3);
-    expect(d.about.languages).toBe("Română – nativ, Engleză – B2");
+    expect(d.about.languages).toEqual([{ code: "ro", level: "nativ" }, { code: "en", level: "B2" }]);
     expect(d.cv.text).toContain("Agent vânzări B2B");
     expect(d.cvSource).toBe("generic");
   });
