@@ -6,7 +6,7 @@ import { readPdf } from "@/lib/cv/rules/reader";
 import { emptyDraft, emptyExperience, toAnswers, type Draft } from "@/app/quiz/draft";
 import { addCv } from "@/app/quiz/master";
 import { demoAnalysis } from "./demo";
-import { buildProfile } from "./build";
+import { buildProfile, NO_PROOF } from "./build";
 
 /**
  * Skill levels on the owner's two real CVs (private: never in the repo). Runs
@@ -48,5 +48,17 @@ describe.skipIf(!NEW || !existsSync(NEW) || !existsSync(OLD))("skill levels on b
     expect(l["Website building, setup & maintenance"]).toBeLessThanOrEqual(7);
     expect(l["Sales & marketing coordination"]).toBeLessThanOrEqual(7);
     expect(l["Kitchen leadership"]).toBeGreaterThanOrEqual(9);
+  });
+  it("task 4: what the AI links without proof doesn't count", async () => {
+    const { merged } = await drafts();
+    const quiz = toAnswers({ ...merged, skills: [{ name: "Excel", years: "3", selfRating: 5 }] });
+    const ai = demoAnalysis(quiz, 2026);
+    const all = quiz.experiences.map((e) => e.id);
+    const claim = (name: string) => ({ name, category: "Tehnic" as const, evidenceExperienceIds: all, proposedLevel: 10, ledOrTaught: true, inferred: false, marketDemand: "mare" as const, evidenceNote: "AI" });
+    const profile = buildProfile(quiz, { ...ai, skills: [...ai.skills.filter((s) => !/excel|negoc/i.test(s.name)), claim("Excel"), claim("Negociere")] }, 2026);
+    const excel = profile.skills.find((s) => /excel/i.test(s.name))!;
+    expect([excel.level <= 2, excel.evidenceNote, excel.experienceKeys]).toEqual([true, NO_PROOF, []]);
+    expect(profile.skills.find((s) => s.name === "Negociere")).toBeUndefined();
+    for (const s of profile.skills) if (!s.experienceKeys.length) expect([s.name, s.level <= 2]).toEqual([s.name, true]);
   });
 });

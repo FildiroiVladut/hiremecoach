@@ -4,7 +4,8 @@ import { findSkill, type Demand, type Seniority } from "@/lib/scoring/fit";
 import { SKILLS, type SkillDef } from "@/lib/skills/catalog";
 import { readCareer } from "./career";
 import type { Analysis, AnalysisDirection, AnalysisSkill } from "./schema";
-import { CONCEPTS, conceptsFor, wordsPattern, type Concept } from "./synonyms";
+import { ledOn, proofFor, provenBy, textOf } from "./proof";
+import { CONCEPTS, conceptsFor, type Concept } from "./synonyms";
 
 /**
  * Demo analysis, used when no Anthropic credentials are configured (for
@@ -107,18 +108,6 @@ const ROLES: RoleDef[] = [
     why: "Știi din bucătărie unde se pierd banii, iar studiile tale de statistică și economie îți dau unealta să-i măsori." },
 ];
 
-const textOf = (e: QuizAnswers["experiences"][number]) =>
-  `${e.role} ${e.organization} ${e.description} ${e.result}`;
-
-/** The clauses of what someone did: split at sentence ends, commas, semicolons and dashes. */
-const clauses = (e: QuizAnswers["experiences"][number]) => `${e.description}. ${e.result}`.split(/[.!?;,:]\s+|\s[–—-]\s|\n+/);
-
-/** Led, taught or trained people: in Romanian and English. */
-// Never glued to a hyphen: "fish-led menu" and "Italian-trained chef" lead nobody. "Brigade" alone is where you work, not whom you lead.
-const LED = /(?<![\p{L}-])(?:condus|coordonat|predat|mentorat|instruit|led|trained|taught|hired|mentored|coached)(?![\p{L}-])/iu;
-
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 interface Built extends AnalysisSkill {
   concepts: Set<string>;
   generic: boolean;
@@ -136,20 +125,11 @@ export function demoAnalysis(quiz: QuizAnswers, now = new Date().getFullYear()):
   ) => {
     if (skills.has(name)) return;
     const { def, concepts, declaredLevel } = opts;
-    // Evidence: the catalog's own pattern, every concept the name points to,
-    // and, when neither exists, the name's distinctive words.
-    const patterns = [def?.pattern, ...concepts.map((k) => k.evidence)].filter((x): x is RegExp => !!x);
-    if (!patterns.length) patterns.push(wordsPattern(name) ?? new RegExp(escape(name), "i"));
-    const generic = concepts.length > 0 && concepts.every((k) => k.generic);
-    let linked = exps.filter((e) => patterns.some((re) => re.test(textOf(e))));
-    // Anyone can claim a soft skill: one passing mention doesn't prove it.
-    if (generic && linked.length < 2) linked = [];
+    const proof = proofFor(name, { def, concepts });
+    const { generic } = proof;
+    const linked = provenBy(proof, exps);
     if (declaredLevel === null && !linked.length) return;
-    // Led or taught this skill: one clause of a paid job says both, "trained 4 cooks in fresh pasta".
-    // "Led a 6-person kitchen …, adapting menus to special diets" leads the kitchen, not the diets.
-    const ledOrTaught = linked.some(
-      (e) => PAID_KINDS.includes(e.kind) && clauses(e).some((t) => LED.test(t) && patterns.some((re) => re.test(t))),
-    );
+    const ledOrTaught = ledOn(proof, linked);
     const withResult = linked.find((e) => /\d/.test(e.result));
     skills.set(name, {
       name,
