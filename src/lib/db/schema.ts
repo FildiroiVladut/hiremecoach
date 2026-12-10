@@ -264,6 +264,10 @@ export const PIPELINE = ["saved", "tailored", "applied", "replied", "interview",
 export type PipelineStatus = (typeof PIPELINE)[number] | "skipped";
 export const SKIP_REASONS = ["too-junior", "too-far", "salary", "not-my-field"] as const;
 export type SkipReason = (typeof SKIP_REASONS)[number];
+export const CHANNELS = ["gmail", "email-manual", "site", "other"] as const;
+export type Channel = (typeof CHANNELS)[number];
+export const OUTCOMES = ["interview", "rejected", "offer", "ghosted"] as const;
+export type Outcome = (typeof OUTCOMES)[number];
 
 /**
  * What the person did with a job from the board: skipped it (with an optional
@@ -283,6 +287,21 @@ export const pipeline = pgTable(
     notes: text("notes").notNull().default(""),
     history: jsonb("history").$type<{ status: PipelineStatus; at: string }[]>().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    // ---- chapter 4: the application itself ----
+    channel: text("channel").$type<Channel>(),
+    contactEmail: text("contact_email"),
+    appliedAt: timestamp("applied_at", { withTimezone: true }),
+    /** Gmail thread of the sent application (G2). */
+    threadId: text("thread_id"),
+    lastActivityAt: timestamp("last_activity_at", { withTimezone: true }),
+    nextFollowUpAt: timestamp("next_follow_up_at", { withTimezone: true }),
+    followUps: integer("follow_ups").notNull().default(0),
+    outcome: text("outcome").$type<Outcome>(),
+    tailoredId: integer("tailored_id"),
+    /** The interview's date and time, when the card moved to Interview. */
+    interviewAt: timestamp("interview_at", { withTimezone: true }),
+    /** "Not yet" on "Mark as ghosted?": ask again after this. */
+    ghostSnoozeUntil: timestamp("ghost_snooze_until", { withTimezone: true }),
   },
   (t) => [uniqueIndex("pipeline_user_job_idx").on(t.userId, t.jobId)],
 );

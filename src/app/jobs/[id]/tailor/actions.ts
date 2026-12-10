@@ -7,6 +7,7 @@ import type { CvDraft } from "@/lib/tailor/cv";
 import type { Letter } from "@/lib/tailor/letter";
 import { polishBullet } from "@/lib/tailor/polish";
 import { lockTailored, saveLineToProfile } from "@/lib/tailor/store";
+import { markApplied } from "@/lib/jobs/applications";
 
 async function requireUser() {
   const id = await getUserId();
@@ -62,4 +63,13 @@ export async function polishAction(text: string): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+/** "I sent it" or "Applied on the site": the application moves to Applied, with its channel. */
+export async function appliedAction(jobId: number, channel: "email-manual" | "site" | "other", contactEmail: string): Promise<boolean> {
+  const userId = await requireUser();
+  const parsed = z.union([z.literal(""), z.string().trim().email().max(200)]).safeParse(contactEmail);
+  if (!parsed.success) return false;
+  const email = parsed.data;
+  return !!(await markApplied(userId, z.number().int().positive().parse(jobId), z.enum(["email-manual", "site", "other"]).parse(channel), email || null));
 }

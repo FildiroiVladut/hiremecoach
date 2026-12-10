@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { listPipeline } from "@/lib/jobs/board";
+import { listApplications } from "@/lib/jobs/applications";
 import { getUserId } from "@/lib/session";
 import { PipelineBoard } from "./PipelineBoard";
 
@@ -20,7 +20,7 @@ export default function PipelinePage() {
 
 async function View() {
   const userId = await getUserId();
-  const cards = userId ? await listPipeline(userId) : [];
+  const cards = userId ? await listApplications(userId) : [];
   if (!cards.length) {
     return (
       <section className="flex max-w-xl flex-col items-start gap-4 bg-[#1a1918] p-8">
@@ -30,5 +30,5 @@ async function View() {
       </section>
     );
   }
-  return <PipelineBoard initial={cards} />;
+  return <PipelineBoard initial={cards} now={new Date().toISOString()} />;
 }

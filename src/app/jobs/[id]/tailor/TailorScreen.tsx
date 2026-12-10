@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import type { Bullet, CvDraft } from "@/lib/tailor/cv";
 import type { Letter, LetterParagraph } from "@/lib/tailor/letter";
 import type { TailorView } from "@/lib/tailor/store";
-import { lockAction, polishAction, saveLineAction } from "./actions";
+import { appliedAction, lockAction, polishAction, saveLineAction } from "./actions";
 
 /**
  * The tailor screen: a first CV and letter for one job, every block the
@@ -193,6 +193,8 @@ export function TailorScreen({ view, ai }: { view: TailorView; ai: boolean }) {
           </Link>
         </p>
       )}
+
+      {locked && readOnly && <SendPanel jobId={view.job.id} status={view.status} subject={`${cv.lang === "ro" ? "Aplicare" : "Application"}: ${view.job.title}`} body={letterText({ ...letter, name })} lang={cv.lang} />}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section className="flex min-w-0 flex-col gap-3">
@@ -582,5 +584,71 @@ function LetterView({ letter, name, setName, readOnly, setPara }: { letter: Lett
         )}
       </p>
     </div>
+  );
+}
+
+const SENT = new Set(["applied", "replied", "interview", "offer", "closed"]);
+
+/** The no-Gmail send flow: open the email app with the letter, or say it went out another way. */
+function SendPanel({ jobId, status, subject, body, lang }: { jobId: number; status: string | null; subject: string; body: string; lang: "ro" | "en" }) {
+  const [done, setDone] = useState(!!status && SENT.has(status));
+  const [form, setForm] = useState(false);
+  const [channel, setChannel] = useState<"email-manual" | "other">("email-manual");
+  const [email, setEmail] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const attach = lang === "ro" ? "\n\n(Am atașat CV-ul în PDF.)" : "\n\n(My CV is attached as a PDF.)";
+  const mailto = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body + attach)}`;
+  const send = async (ch: "email-manual" | "site" | "other") => {
+    setErr(null);
+    if (await appliedAction(jobId, ch, ch === "site" ? "" : email.trim())) setDone(true);
+    else setErr("Emailul de contact nu pare valid.");
+  };
+  if (done)
+    return (
+      <p className="no-print m-0 text-sm text-body">
+        Aplicat ✓{" "}
+        <Link href="/pipeline" className="text-body">
+          Urmărește-o în aplicări
+        </Link>
+      </p>
+    );
+  return (
+    <section aria-label="Trimite" className="no-print flex flex-col gap-3 bg-[#1a1918] p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <a href={mailto} className="btn no-underline">
+          Deschide în aplicația de email
+        </a>
+        <button type="button" className="btn-primary" onClick={() => setForm((f) => !f)}>
+          L-am trimis
+        </button>
+        <button type="button" className="btn" onClick={() => send("site")}>
+          Am aplicat pe site
+        </button>
+      </div>
+      <p className="m-0 font-mono text-[11px] text-muted">Linkul de email nu poate atașa fișiere: atașează PDF-ul exportat (Export PDF).</p>
+      {form && (
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="label">
+            Pe unde
+            <select value={channel} onChange={(e) => setChannel(e.target.value as typeof channel)} className="border border-line bg-[#121211] p-2 font-mono text-xs text-ink normal-case">
+              <option value="email-manual">Email</option>
+              <option value="other">Altfel</option>
+            </select>
+          </label>
+          <label className="label">
+            Email de contact (opțional)
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="hr@firma.ro" className="border border-line bg-transparent p-2 font-mono text-xs text-ink normal-case" />
+          </label>
+          <button type="button" className="btn-primary" onClick={() => send(channel)}>
+            Mută la Aplicat
+          </button>
+        </div>
+      )}
+      {err && (
+        <p role="alert" data-send-error className="m-0 text-sm text-body">
+          {err}
+        </p>
+      )}
+    </section>
   );
 }
