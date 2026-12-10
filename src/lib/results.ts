@@ -321,6 +321,14 @@ function strengthFrom(q: ResultsInput["profile"]["quizAnswers"]): number {
   return Math.round(100 * (0.55 * completeness + 0.15 * metrics + 0.15 * sources + 0.15));
 }
 
+/** A degree alone is not a judgement on the person: level 3 at most, and the tile says where it comes from. */
+export const STUDIES_MAX = 3;
+export function studiesOnly(s: { level: number; evidenceNote: string; experienceKeys: string[] }, exps: Experience[]): { level: number; evidence: string } {
+  const linked = exps.filter((e) => s.experienceKeys.includes(e.id));
+  if (!linked.length || linked.some((e) => e.kind !== "curs")) return { level: s.level, evidence: s.evidenceNote };
+  return { level: Math.min(s.level, STUDIES_MAX), evidence: /^din studii/i.test(s.evidenceNote) ? s.evidenceNote : `din studii · ${s.evidenceNote}` };
+}
+
 // ---------- all of it ----------
 
 export function buildResults(input: ResultsInput, now = new Date()): Results {
@@ -368,9 +376,8 @@ export function buildResults(input: ResultsInput, now = new Date()): Results {
     }),
     skills: skills.map((s) => ({
       name: s.name,
-      level: s.level,
+      ...studiesOnly(s, exps),
       selfRating: s.selfRating,
-      evidence: s.evidenceNote,
       tag: s.calibration === "subevaluat" ? "Subevaluat" : s.calibration === "supraevaluat" ? "Supraevaluat" : null,
     })),
     strengths: strengthsOf(exps, lanes),

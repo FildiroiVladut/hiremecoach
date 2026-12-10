@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Experience } from "@/lib/quiz/schema";
-import { archetypeOf, buildResults, cvFixesOf, honestPicture, lanesOf, type ResultsInput } from "./results";
+import { archetypeOf, buildResults, cvFixesOf, honestPicture, lanesOf, studiesOnly, type ResultsInput } from "./results";
 
 const NOW = new Date(2026, 11, 10);
 let n = 0;
@@ -101,5 +101,18 @@ describe("buildResults", () => {
     expect(gaps(measuredChef)).not.toContain("Fără cifre la bucătăriile tale");
     const durations = chef.map((e) => ({ ...e, result: "Managed projects for 6 months, at a 20-year-established place, since 2019" }));
     expect(gaps(durations)).toContain("Fără cifre la bucătăriile tale");
+  });
+});
+
+describe("A8: a skill known only from a degree", () => {
+  const course = { id: "c", kind: "curs", role: "Bachelor's Degree", organization: "Bucharest University", startYear: 2012, endYear: 2015 } as never;
+  const job = { id: "j", kind: "job", role: "IT Project Manager", organization: "Nion", startYear: 2019, endYear: 2020 } as never;
+  it("is level 3 at most and the tile says 'din studii'", () => {
+    expect(studiesOnly({ level: 5, evidenceNote: "Bachelor's Degree · Bucharest University", experienceKeys: ["c"] }, [course, job])).toEqual({ level: 3, evidence: "din studii · Bachelor's Degree · Bucharest University" });
+    expect(studiesOnly({ level: 1, evidenceNote: "Bachelor's Degree", experienceKeys: ["c"] }, [course])).toEqual({ level: 1, evidence: "din studii · Bachelor's Degree" });
+  });
+  it("practice anywhere keeps the level and the note as they are", () => {
+    expect(studiesOnly({ level: 5, evidenceNote: "IT Project Manager · Nion", experienceKeys: ["c", "j"] }, [course, job])).toEqual({ level: 5, evidence: "IT Project Manager · Nion" });
+    expect(studiesOnly({ level: 4, evidenceNote: "—", experienceKeys: [] }, [course])).toEqual({ level: 4, evidence: "—" });
   });
 });
