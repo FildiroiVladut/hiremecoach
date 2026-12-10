@@ -69,6 +69,8 @@ export interface ParsedEntry {
   descriptionText: string;
   /** A more precise period the text suggests, for the person to confirm. */
   guess?: PeriodGuess;
+  /** Stands for several jobs it couldn't be split into ("Fine-dining placements, Italy"): dropped once another source has them. */
+  container?: boolean;
   /** Guides and awards listed under the entry (MICHELIN Guide, JRE…). */
   recognitions: string[];
   /** Characters of description text found under the entry, before picking the summary. */

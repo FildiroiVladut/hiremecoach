@@ -1,4 +1,8 @@
-import { bestMatch, combine, monthsOf } from "@/lib/cv/merge";
+import { bestMatch, combine, monthsOf, normOrg, orgScore, overlap, titleScore } from "@/lib/cv/merge";
+import { GROUP_TITLE, groupedRoles } from "@/lib/cv/rules/group";
+import { fold } from "@/lib/cv/rules/text";
+import type { Field } from "@/lib/cv/rules";
+import PLACES from "@/lib/cv/rules/dictionaries/places.json";
 import { laneFor, STUDY_LANE } from "@/lib/cv/lanes";
 import type { Source, SourceEntry } from "@/lib/cv/entry";
 import { field } from "@/lib/cv/rules/types";
@@ -71,10 +75,16 @@ export function editedBy(e: DraftExperience, patch: Partial<DraftExperience>): P
 const shown = (value: string, sure: number, options: string[]) =>
   sure >= UNSURE ? field(value, sure, options) : field("", sure, [...new Set([value, ...options].filter(Boolean))].slice(0, 4));
 
+/** A suggested period that only repeats what the sources already say ("2019 – 2020" again) is no question. */
+function samePeriod(g: { start: string; end: string | null }, c: ReturnType<typeof combine>) {
+  const at = (p: string | null) => (p === null ? null : c.yearOnly ? p.slice(0, 4) : p);
+  return g.start === at(c.start) && g.end === (c.ongoing ? null : at(c.end));
+}
+
 /** The yes/no questions an entry raises. */
 function asksFor(c: ReturnType<typeof combine>, edited: EditedField[]): Ask[] {
   const asks: Ask[] = [];
-  if (c.guess && !edited.includes("period")) {
+  if (c.guess && !edited.includes("period") && !samePeriod(c.guess, c)) {
     const { start, end } = c.guess;
     asks.push({
       id: `period:${start}-${end ?? "now"}`,
@@ -106,7 +116,7 @@ export function blockFrom(entries: SourceEntry[], prev: DraftExperience): DraftE
   const org = shown(c.organization, c.orgSure, c.orgOptions);
   const period = periodPatch(c.start && c.yearOnly ? c.start.slice(0, 4) : c.start, c.end && c.yearOnly ? c.end.slice(0, 4) : c.end, c.ongoing);
   const answered = prev.answered ?? [];
-  const asks = [...asksFor(c, edited), ...(prev.asks ?? []).filter((a) => a.type === "same")].filter((a) => !answered.includes(a.id));
+  const asks = [...asksFor(c, edited), ...(prev.asks ?? []).filter((a) => a.type === "same" || a.type === "conflict")].filter((a) => !answered.includes(a.id));
   const check = {
     role,
     organization: org,
@@ -126,6 +136,7 @@ export function blockFrom(entries: SourceEntry[], prev: DraftExperience): DraftE
     description: keep("description") ? prev.description : c.description,
     result: keep("description") ? prev.result : c.result,
     recognitions: c.recognitions,
+    container: c.container,
     fromCv: entries.some((e) => !isTextSource(e.source)),
     check,
     sources: [...new Set(entries.map((e) => e.source))],
@@ -179,7 +190,9 @@ export interface Added {
  * it matches (never one that already holds an entry of the same source),
  * starts a block that asks "same as …?", or starts a new block.
  */
-export function addSource(d: Draft, source: Source, now = new Date()): Added {
+export function addSource(input: Draft, source: Source, now = new Date()): Added {
+  // What was in the profile before sources existed takes part like any source.
+  const d = adoptSaved(input);
   const map = new Map([...entryMap(d), ...source.entries.map((e) => [e.id, e] as const)]);
   let exps = d.experiences.filter((e) => !isBlank(e));
   const id = nextId(d.experiences);
@@ -201,6 +214,19 @@ export function addSource(d: Draft, source: Source, now = new Date()): Added {
       merged.push({ id: target.id, entry: entry.id });
       continue;
     }
+    if (decision === "conflict") {
+      // One job, two periods: no second block, a question on the first.
+      const target = exps[index];
+      const ask: Ask = {
+        id: `conflict:${entry.id}`,
+        type: "conflict",
+        question: `${shortOrg(target.organization) || target.role}: ce perioadă e corectă?`,
+        entry: entry.id,
+        periods: [periodLabel(target), entryPeriod(entry)],
+      };
+      exps = exps.map((e, i) => (i === index ? { ...e, asks: [...(e.asks ?? []), ask], state: e.state === "confirmed" ? "check" : e.state } : e));
+      continue;
+    }
     const block = blockFrom([entry], { ...emptyExperience(id()), enjoyment: 3 });
     if (decision === "ask") {
       const other = exps[index];
@@ -213,7 +239,166 @@ export function addSource(d: Draft, source: Source, now = new Date()): Added {
     exps = [...exps, block];
     fresh.push(block.id);
   }
-  return { draft: { ...d, sources: [...d.sources, source], experiences: exps.sort(byStart) }, merged, fresh };
+  const kept = pruneContainers(exps, now);
+  return {
+    draft: { ...d, sources: [...d.sources, source], experiences: kept.sort(byStart) },
+    merged: merged.filter((m) => kept.some((e) => e.id === m.id)),
+    fresh: fresh.filter((f) => kept.some((e) => e.id === f)),
+  };
+}
+
+const shortOrg = (o: string) => o.split(/\s*,\s*|\s+·\s+/)[0]?.trim() ?? "";
+
+/** An entry's period as shown: "2022 – 2024". */
+function entryPeriod(e: SourceEntry): string {
+  return periodLabel({ ...(periodPatch(e.yearOnly ? (e.start?.slice(0, 4) ?? null) : e.start, e.yearOnly ? (e.end?.slice(0, 4) ?? null) : e.end, e.ongoing) as DraftExperience) });
+}
+
+/**
+ * Containers ("Earlier career", "Fine-dining placements, Italy") leave once
+ * other blocks hold their jobs: a stage container when another stage shares
+ * its time, a career container when every role it lists (or, listing none,
+ * some other job in its years) is on the timeline.
+ */
+export function pruneContainers(exps: DraftExperience[], now = new Date()): DraftExperience[] {
+  const real = exps.filter((e) => !e.container);
+  return exps.filter((c) => {
+    if (!c.container) return true;
+    const span = spanOf(c);
+    const meets = (e: DraftExperience) => overlap(span, spanOf(e), now) > 0;
+    if (c.kind === "stagiu") return !real.some((e) => e.kind === "stagiu" && meets(e));
+    const listed = groupedRoles(c.description, 1);
+    if (listed?.length) return !listed.every((r) => real.some((e) => orgScore(e.organization, r.organization || r.role) >= 0.88 || titleScore(e.role, r.role) >= 0.95 && meets(e)));
+    return !real.some((e) => e.kind !== "curs" && meets(e) && !(e.sources ?? []).every((x) => (c.sources ?? []).includes(x)));
+  });
+}
+
+/** The person's pick between two periods of one job, or "both": two stints, two blocks. */
+export function resolveConflict(d: Draft, blockId: string, askId: string, choice: "a" | "b" | "both"): Draft {
+  const block = d.experiences.find((e) => e.id === blockId);
+  const ask = block?.asks?.find((a) => a.id === askId);
+  const map = entryMap(d);
+  const entry = ask?.entry ? map.get(ask.entry) : undefined;
+  if (!block || !ask || !entry) return d;
+  const answered = [...(block.answered ?? []), askId];
+  const asks = (block.asks ?? []).filter((a) => a.id !== askId);
+  if (choice === "both") {
+    const alone = blockFrom([entry], { ...emptyExperience(nextId(d.experiences)()), enjoyment: 3 });
+    const rest = { ...block, asks, answered };
+    rest.state = settle(rest);
+    return { ...d, experiences: [...d.experiences.map((e) => (e.id === blockId ? rest : e)), alone].sort(byStart) };
+  }
+  const entries = [...(block.mergedFrom ?? []), entry.id].map((x) => map.get(x)).filter((x): x is SourceEntry => !!x);
+  const period =
+    choice === "a"
+      ? { startYear: block.startYear, startMonth: block.startMonth, endYear: block.endYear, endMonth: block.endMonth, ongoing: block.ongoing }
+      : periodPatch(entry.yearOnly ? (entry.start?.slice(0, 4) ?? null) : entry.start, entry.yearOnly ? (entry.end?.slice(0, 4) ?? null) : entry.end, entry.ongoing);
+  const base: DraftExperience = { ...block, ...period, asks, answered, edited: [...new Set([...(block.edited ?? []), "period" as const])] };
+  const next = blockFrom(entries, base);
+  next.state = settle(next);
+  return { ...d, experiences: d.experiences.map((e) => (e.id === blockId ? next : e)).sort(byStart) };
+}
+
+/** check → confirmed once nothing is asked and nothing is unsure. */
+function settle(e: DraftExperience): DraftExperience["state"] {
+  if (e.state !== "check") return e.state;
+  const { role, organization, period } = e.check ?? {};
+  const unsure = [role, organization, period].some((f) => f && f.confidence < PROBABLY);
+  return e.asks?.length || unsure ? "check" : "confirmed";
+}
+
+// ---------- the profile saved before sources ----------
+
+const PLACEMENTS = /placements|stag(?:e|ii)\b|internships/i;
+const placeSet = new Set([...PLACES.cities, ...PLACES.countries].map((x) => fold(x)));
+
+/** "Barko, Râmnicu Vâlcea" → ["Barko", "Râmnicu Vâlcea"], when the tail is a known place. */
+function orgAndPlace(org: string): [string, string] {
+  const parts = org.split(/\s*,\s*/);
+  let i = parts.length;
+  while (i > 1 && placeSet.has(fold(parts[i - 1]))) i--;
+  return i < parts.length ? [parts.slice(0, i).join(", "), parts.slice(i).join(", ")] : [org, ""];
+}
+
+/**
+ * Experiences saved before the timeline (typed, or from an older CV import)
+ * become a "Profil salvat" source, so they merge with every CV like any other
+ * source. What the person typed stays theirs; an old grouped entry
+ * ("Chef de Partie · Cook" at "Kaiamo · Koketerie") becomes its jobs.
+ */
+export function adoptSaved(d: Draft): Draft {
+  const legacy = d.experiences.filter((e) => !e.mergedFrom?.length && !isBlank(e));
+  if (!legacy.length) return { ...d, experiences: d.experiences.filter((e) => !isBlank(e) || e.mergedFrom?.length) };
+  const sid = sourceId(d, "saved");
+  const entries: SourceEntry[] = [];
+  const id = nextId(d.experiences);
+  const blocks: DraftExperience[] = [];
+  for (const e of legacy) {
+    const start = e.startYear ? (e.startMonth ? `${e.startYear}-${String(e.startMonth).padStart(2, "0")}` : `${e.startYear}-01`) : null;
+    const endY = e.ongoing ? "" : e.endYear || e.startYear;
+    const end = endY ? (e.endMonth ? `${endY}-${String(e.endMonth).padStart(2, "0")}` : `${endY}-12`) : null;
+    const typed = !e.fromCv;
+    const sure = (f?: Field) => (typed ? 0.9 : (f?.confidence ?? 0.8));
+    const base = (role: string, org: string, extra: Partial<SourceEntry> = {}): SourceEntry => {
+      const [organization, location] = orgAndPlace(org);
+      return {
+        id: `${sid}:${entries.length}`,
+        source: sid,
+        kind: e.kind,
+        kindSure: 0.9,
+        role,
+        roleSure: role ? sure(e.check?.role) : 0,
+        roleOptions: e.check?.role?.candidates ?? [],
+        organization,
+        orgSure: organization ? sure(e.check?.organization) : 0,
+        orgOptions: e.check?.organization?.candidates ?? [],
+        location: e.location || location,
+        sector: e.sector ?? "",
+        start,
+        end: e.ongoing ? null : end,
+        ongoing: e.ongoing,
+        yearOnly: !e.startMonth && !e.endMonth,
+        periodSure: start ? (typed ? 0.9 : Math.min(0.7, e.check?.period?.confidence ?? 0.7)) : 0,
+        description: e.description,
+        result: e.result,
+        recognitions: e.recognitions ?? [],
+        ...extra,
+      };
+    };
+    const roles = e.role.split(/\s+·\s+/);
+    const orgs = e.organization.split(/\s+·\s+/);
+    if (roles.length > 1 && roles.length === orgs.length) {
+      // An old grouped entry: its jobs, sharing its years until a CV says better.
+      roles.forEach((r, i) => {
+        const x = base(r.trim(), orgs[i].trim(), { periodSure: 0.5, description: "" });
+        entries.push(x);
+        blocks.push(blockFrom([x], { ...emptyExperience(i === 0 ? e.id : id()), enjoyment: e.enjoyment }));
+      });
+      continue;
+    }
+    const container = GROUP_TITLE.test(e.role.trim()) || PLACEMENTS.test(`${e.role} ${e.organization}`);
+    const x = base(e.role, e.organization, container ? { container: true, kind: PLACEMENTS.test(`${e.role} ${e.organization}`) ? "stagiu" : e.kind } : {});
+    entries.push(x);
+    // Fields the person typed (or corrected after an import: they left its check) stay theirs.
+    const edited: EditedField[] = typed ? ["role", "organization", "period", "description"] : (["role", "organization", "period", "description"] as const).filter((f) => e.check && !e.check[f]);
+    blocks.push(blockFrom([x], { ...e, organization: x.organization, location: x.location, edited, state: undefined, check: undefined }));
+  }
+  const source: Source = { id: sid, kind: "saved", label: "Profil salvat", addedAt: 0, entries };
+  // An old profile may tell a job twice (two imports, or a grouped card next to its jobs): those become one block.
+  const map = new Map(entries.map((x) => [x.id, x] as const));
+  const merged: DraftExperience[] = [];
+  for (const b of blocks) {
+    const { decision, index } = bestMatch({ role: b.role, organization: b.organization, ...spanOf(b) }, merged.map((m) => ({ role: m.role, organization: m.organization, ...spanOf(m) })));
+    if (decision !== "merge") {
+      merged.push(b);
+      continue;
+    }
+    const target = merged[index];
+    const all = [...(target.mergedFrom ?? []), ...(b.mergedFrom ?? [])].map((x) => map.get(x)).filter((x): x is SourceEntry => !!x);
+    merged[index] = blockFrom(all, { ...target, edited: [...new Set([...(target.edited ?? []), ...(b.edited ?? [])])] });
+  }
+  const others = d.experiences.filter((e) => e.mergedFrom?.length);
+  return { ...d, sources: [source, ...d.sources], experiences: pruneContainers([...others, ...merged]).sort(byStart) };
 }
 
 /** "YYYY-MM" ends of a block, for comparing it with an entry. */
@@ -239,7 +424,8 @@ export function removeSource(d: Draft, sourceId: string): Draft {
     const left = e.mergedFrom.filter((x) => !gone.has(x)).map((x) => map.get(x)).filter((x): x is SourceEntry => !!x);
     return left.length ? [blockFrom(left, e)] : [];
   });
-  return { ...d, sources, experiences: experiences.map((e) => ({ ...e, asks: e.asks?.filter((a) => a.type !== "same" || experiences.some((x) => x.id === a.other)) })) };
+  const live = (a: Ask) => (a.type === "same" ? experiences.some((x) => x.id === a.other) : a.type === "conflict" ? !gone.has(a.entry ?? "") : true);
+  return { ...d, sources, experiences: experiences.map((e) => ({ ...e, asks: e.asks?.filter(live) })) };
 }
 
 /** Undo of an automatic merge: the entry leaves the block and gets its own again. */
@@ -372,7 +558,7 @@ export function packRows(exps: DraftExperience[], now = new Date()): Map<string,
 // ---------- a CV as a source ----------
 
 /** A fresh source id of a kind: "cv-1", "li-2", "txt-3". */
-export function sourceId(d: Pick<Draft, "sources">, prefix: "cv" | "li" | "txt"): string {
+export function sourceId(d: Pick<Draft, "sources">, prefix: "cv" | "li" | "txt" | "saved"): string {
   const n = Math.max(0, ...d.sources.map((s) => Number(s.id.split("-")[1]) || 0)) + 1;
   return `${prefix}-${n}`;
 }
@@ -400,12 +586,8 @@ export function addCv(
   const added = addSource(d, source, now);
   const exps = added.draft.experiences;
   const blockOf = (i: number) => exps.find((e) => e.mergedFrom?.includes(`${id}:${i}`))?.id;
-  // Gaps show on the timeline itself; the other questions point at blocks.
+  // Gaps and overlaps show on the timeline itself (hatches, sub-rows); only "nothing about what you did" is asked.
   const issues: DraftIssue[] = data.issues.flatMap((issue): DraftIssue[] => {
-    if (issue.type === "overlap") {
-      const [a, b] = [blockOf(issue.a), blockOf(issue.b)];
-      return a && b && a !== b ? [{ type: "overlap", a, b }] : [];
-    }
     if (issue.type === "no-summary") {
       const x = blockOf(issue.entry);
       return x ? [{ type: "no-summary", id: x }] : [];
@@ -421,7 +603,7 @@ export function addCv(
       about: { ...d.about, languages: d.about.languages.length ? d.about.languages : parseLanguages(data.languages) },
       skills: [...d.skills, ...skills],
       cv: pdf && !d.cv.pdfBase64 ? { ...d.cv, pdfName: pdf.name, pdfBase64: pdf.base64 } : { ...d.cv, text: d.cv.text.trim() || data.text },
-      cvIssues: [...d.cvIssues.filter((i) => i.type !== "gap"), ...issues],
+      cvIssues: [...d.cvIssues.filter((i) => i.type === "no-summary"), ...issues],
       cvSource: data.source,
     },
   };
@@ -431,4 +613,16 @@ export function addCv(
 export function applyCvImport(d: Draft, data: CvImport, mode: "replace" | "add", pdf: { name: string; base64: string } | null, now = new Date()): Draft {
   const base = mode === "replace" ? { ...d, sources: [], experiences: [], cvIssues: [] } : d;
   return addCv(base, data, { label: pdf?.name ?? "CV", pdf, now }).draft;
+}
+
+/** Blocks that still tell the same job twice (same company, shared time): should be none. */
+export function duplicates(exps: DraftExperience[], now = new Date()): string[] {
+  const out: string[] = [];
+  exps.forEach((a, i) =>
+    exps.slice(i + 1).forEach((b) => {
+      const same = normOrg(a.organization) && normOrg(a.organization) === normOrg(b.organization);
+      if (same && overlap(spanOf(a), spanOf(b), now) > 0) out.push(`${a.organization} ×2`);
+    }),
+  );
+  return out;
 }

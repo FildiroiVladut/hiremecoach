@@ -31,8 +31,8 @@ function readItem(item: string): GroupedRole | null {
   return { role, organization: m ? trimPunct(m[2]) : "" };
 }
 
-/** The roles listed in a grouped entry's text, or null when it isn't a list of 2+ roles. */
-export function groupedRoles(text: string): GroupedRole[] | null {
+/** The roles listed in a grouped entry's text, or null when it isn't a list of at least `min` roles. */
+export function groupedRoles(text: string, min = 2): GroupedRole[] | null {
   // Notes in brackets may hold the same separator: "(50 Best · JRE)".
   const items = text
     .replace(/\([^)]*\)/g, " ")
@@ -40,7 +40,7 @@ export function groupedRoles(text: string): GroupedRole[] | null {
     .map((s) => s.trim())
     .filter(Boolean);
   const roles = items.map(readItem);
-  if (roles.length < 2 || roles.some((r) => !r)) return null;
+  if (roles.length < min || roles.some((r) => !r)) return null;
   return roles as GroupedRole[];
 }
 

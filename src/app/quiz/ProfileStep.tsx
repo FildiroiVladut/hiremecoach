@@ -19,6 +19,7 @@ import {
   monthLabel,
   moveToLane,
   removeSource,
+  resolveConflict,
   sourceId,
   statsOf,
   undoMerge,
@@ -153,6 +154,7 @@ export function ProfileStep({
 
   const exps = draft.experiences.filter((e) => e.startYear || e.mergedFrom?.length);
   const placed = exps.filter((e) => e.startYear);
+  const undated = exps.filter((e) => !e.startYear);
   const used = [...new Set(placed.map((e) => e.lane ?? OTHER_LANE))];
   const lanes = laneOrder(draft.domains, used).filter((l) => used.includes(l));
   const emptyLanes = draft.domains.filter((d) => !used.includes(d));
@@ -336,6 +338,25 @@ export function ProfileStep({
         <>
           <TimelineWide {...timeline} />
           <TimelineTall {...timeline} />
+          {undated.length > 0 && (
+            <section aria-label="Fără dată încă" className="-mt-4 flex flex-wrap items-center gap-2 border border-dashed border-bone/40 p-3">
+              <span className="caption mr-2">Fără dată încă · alege anii și intră pe linie</span>
+              {undated.map((e) => (
+                <button
+                  key={e.id}
+                  type="button"
+                  aria-pressed={selected === e.id}
+                  className={`chip normal-case outline-dashed outline-1 outline-bone ${dropping.has(e.id) ? "tl-drop" : ""}`}
+                  onClick={() => {
+                    setSelected(e.id);
+                    setEditing(false);
+                  }}
+                >
+                  ◌ {e.role || e.organization || "Bloc nou"}
+                </button>
+              ))}
+            </section>
+          )}
         </>
       ) : (
         <div
@@ -499,6 +520,7 @@ export function ProfileStep({
                 if (ask?.other) setAbsorbing(new Set([ask.other]));
               }
             }}
+            onResolve={(askId, choice) => current && onChange(resolveConflict(draft, current.id, askId, choice))}
             onConfirm={() => current && confirm(current.id)}
             onEdit={() => setEditing((x) => !x)}
             onRemove={() => {
@@ -526,7 +548,7 @@ export function ProfileStep({
       )}
 
       {toast && (
-        <div role="status" className="tl-toast fixed bottom-24 left-1/2 z-30 flex -translate-x-1/2 items-center gap-4 bg-bone px-5 py-3 text-[#0a0a0a] shadow-[0_10px_40px_rgb(0_0_0/0.5)]">
+        <div role="status" className="tl-toast fixed bottom-24 left-1/2 z-30 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-4 bg-bone px-5 py-3 text-[#0a0a0a] shadow-[0_10px_40px_rgb(0_0_0/0.5)]">
           <span className="font-mono text-xs uppercase tracking-[0.12em]">{toast.text}</span>
           {toast.undo && (
             <button

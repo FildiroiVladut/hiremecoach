@@ -60,11 +60,15 @@ describe("applyCvImport", () => {
     expect(d.cvIssues).toEqual([{ type: "no-summary", id: agent.id }]);
   });
 
-  it("keeps what the person wrote when adding", () => {
+  it("keeps what the person wrote when adding, and merges the job the CV tells again", () => {
     const before = exampleDraft();
     const d = applyCvImport(before, data, "add", { name: "cv.pdf", base64: "AAA" });
-    expect(d.experiences).toHaveLength(6);
-    for (const e of before.experiences) expect(d.experiences).toContainEqual(e);
+    // The typed profile is a source too: the B2B job is one block told by both, the CV adds its other two.
+    expect(d.experiences).toHaveLength(5);
+    const agent = d.experiences.find((e) => e.id === "e1")!;
+    expect(agent.sources).toEqual(["saved-1", "cv-1"]);
+    // What the person typed wins over the CV.
+    expect(agent).toMatchObject({ role: "Agent vânzări B2B", organization: "Firmă SaaS", location: "Chișinău", description: before.experiences[0].description });
     expect(d.about.languages).toBe(before.about.languages);
     expect(d.skills.filter((s) => s.name === "Negociere")).toHaveLength(1);
     expect(d.cv.pdfName).toBe("cv.pdf");

@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { readFreeText } from "@/lib/cv/freetext";
 import { parseCvText, toCvImport } from "@/lib/cv/rules";
 import { emptyDraft, toAnswers, type Draft } from "./draft";
-import { addCv, addSource, answerAsk, confirmBlock, gapsOf, moveToLane, packRows, removeSource, sourceId, statsOf, undoMerge } from "./master";
+import { emptyExperience, type DraftExperience } from "./draft";
+import { addCv, addSource, adoptSaved, duplicates, answerAsk, confirmBlock, gapsOf, moveToLane, packRows, removeSource, resolveConflict, sourceId, statsOf, undoMerge } from "./master";
 
 const NOW = new Date(2026, 11, 10);
 const cvText = readFileSync(join(process.cwd(), "test/fixtures/cv/two-careers-anon.txt"), "utf8");
@@ -107,3 +108,72 @@ describe("Profil complet: a two-career CV on the timeline", () => {
     expect(answers.experiences.find((e) => e.organization.startsWith("Casa Marea"))?.description).toContain("Recunoașteri: Gambero Rosso");
   });
 });
+
+/** A profile saved by the old quiz: an import with grouped jobs and the placements as one card, plus one typed job. */
+function oldSavedDraft(): Draft {
+  const old = (id: string, over: Partial<DraftExperience>): DraftExperience => ({ ...emptyExperience(id), fromCv: true, ...over });
+  return {
+    ...emptyDraft(),
+    experiences: [
+      old("e1", { role: "Chef de Partie", organization: "Fine-dining placements, Italy", startYear: "2026", endYear: "2026", description: "Ran the fish station on a tasting menu." }),
+      old("e2", { role: "Sous Chef", organization: "Forno Verde, Bucharest", startYear: "2025", endYear: "2026", fromCv: false, description: "My own words about Forno Verde." }),
+      old("e3", { role: "Head Chef", organization: "Pescaria, Constanța", startYear: "2024", endYear: "2025" }),
+      old("e4", { role: "Chef de Partie · Cook · Line Cook", organization: "Origami · Tavola · Grill House", startYear: "2017", endYear: "2020" }),
+      old("e5", { role: "Earlier career", organization: "", startYear: "2017", endYear: "2020", description: "Chef de Partie, Origami · Cook, Tavola · Line Cook, Grill House" }),
+    ],
+  };
+}
+
+describe("every source at once: an old saved profile and two CVs of one person", () => {
+  const oldCv = toCvImport(parseCvText(readFileSync(join(process.cwd(), "test/fixtures/cv/two-careers-old-anon.txt"), "utf8"), {}, NOW), NOW);
+
+  it("14 unique entries (13 jobs and the degree), no duplicates, no containers", () => {
+    let d = addCv(oldSavedDraft(), oldCv, { label: "CV vechi", now: NOW }).draft;
+    d = addCv(d, cvData, { label: "CV nou", now: NOW }).draft;
+    const names = d.experiences.map((e) => `${e.role} @ ${e.organization}`);
+    expect(names, names.join("\n")).toHaveLength(14);
+    expect(duplicates(d.experiences)).toEqual([]);
+    expect(names.some((n) => /placements|Earlier|·.*·/i.test(n))).toBe(false);
+    expect(d.experiences.filter((e) => e.kind === "curs")).toHaveLength(1);
+    expect(d.experiences.filter((e) => e.kind === "stagiu").map((e) => e.organization).sort()).toEqual(["Casa Marea", "Il Faro"]);
+    // Told by the saved profile and both CVs, the typed words win; "Pescaria · Constanța" is "Pescaria, Constanța".
+    expect(find(d, "Forno Verde")).toMatchObject({ description: "My own words about Forno Verde.", sources: ["saved-1", "cv-1", "cv-2"] });
+    expect(find(d, "Pescaria").sources).toHaveLength(3);
+    // The richer description is kept whole, not glued to the other.
+    const lotus = find(d, "Lotus");
+    expect(/Founded/.test(lotus.description) && /Opened/.test(lotus.description)).toBe(false);
+    expect(lotus.result).toMatch(/15 staff/);
+    // A suggested period that repeats the CV is no question.
+    expect(find(d, "Origami").asks ?? []).toEqual([]);
+  });
+
+  it("the saved profile alone becomes a source, its grouped card its jobs", () => {
+    const d = adoptSaved(oldSavedDraft());
+    expect(d.sources.map((s) => s.kind)).toEqual(["saved"]);
+    expect(d.experiences.map((e) => e.organization)).toEqual(expect.arrayContaining(["Origami", "Tavola", "Grill House"]));
+    expect(find(d, "Forno Verde")).toMatchObject({ location: "Bucharest", edited: ["role", "organization", "period", "description"] });
+  });
+
+  it("one job with two periods asks once, and keeps one block", () => {
+    const { draft: d } = say(draft0(), "IT project manager la Weblane, 2022 - 2024");
+    const weblane = d.experiences.filter((e) => e.organization === "Weblane");
+    expect(weblane).toHaveLength(1);
+    const ask = weblane[0].asks!.find((a) => a.type === "conflict")!;
+    expect(ask.periods).toEqual(["2019 – 2020", "2022 – 2024"]);
+    expect(find(resolveConflict(d, weblane[0].id, ask.id, "b"), "Weblane")).toMatchObject({ startYear: "2022", endYear: "2024" });
+    expect(find(resolveConflict(d, weblane[0].id, ask.id, "a"), "Weblane")).toMatchObject({ startYear: "2019", endYear: "2020" });
+    expect(resolveConflict(d, weblane[0].id, ask.id, "both").experiences.filter((e) => e.organization === "Weblane")).toHaveLength(2);
+  });
+
+  it("a word alone drops a block that asks what's missing", () => {
+    const { draft: d, fresh } = say(draft0(), "Analyst");
+    const e = d.experiences.find((x) => x.id === fresh[0])!;
+    expect(e).toMatchObject({ role: "Analyst", organization: "", startYear: "", state: "new" });
+    expect(e.check?.organization?.confidence).toBe(0);
+    expect(e.check?.period?.confidence).toBe(0);
+  });
+});
+
+function draft0() {
+  return withCv().draft;
+}
