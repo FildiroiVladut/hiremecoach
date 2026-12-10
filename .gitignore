@@ -50,3 +50,6 @@ CLAUDE.md
 
 # real CVs used to measure the CV reader: they never leave this machine
 /test/fixtures/cv/private/
+
+# ESCO raw download (large, from esco.ec.europa.eu)
+/data/esco-raw/
