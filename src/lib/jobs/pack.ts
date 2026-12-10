@@ -1,0 +1,65 @@
+import { z } from "zod";
+import { DOMAIN_IDS } from "@/lib/quiz/domains";
+
+/**
+ * Profession packs: data, not code. A pack adds synonyms, seniority words,
+ * certificates and where a field's jobs are posted on top of ESCO; no pack
+ * means plain ESCO ("generic"). Adding a profession = adding one JSON file.
+ */
+
+const FEEDS = ["jooble", "careerjet", "himalayas", "remotive", "jobicy", "adzuna", "arbeitnow", "ats"] as const;
+const ATS = ["greenhouse", "lever", "ashby", "smartrecruiters", "recruitee", "workable"] as const;
+const aliases = z.record(z.string().min(1), z.string().min(1));
+
+export const PackSchema = z
+  .object({
+    id: z.string().regex(/^[a-z][a-z0-9-]*$/),
+    name: z.string().min(1),
+    /** Dial domains this pack serves. */
+    domains: z.array(z.enum(DOMAIN_IDS)),
+    /** ISCO prefixes: a job or occupation in them uses this pack. */
+    isco: z.array(z.string().regex(/^\d{1,4}$/)),
+    skillAliases: aliases,
+    titleAliases: aliases,
+    seniority: z.object({ junior: z.array(z.string()), mid: z.array(z.string()), senior: z.array(z.string()), lead: z.array(z.string()) }),
+    mustHaveCues: z.array(z.string()).optional(),
+    certificates: z.array(z.string()).optional(),
+    /** Skills that matter more in this field, ×1.5 at most. */
+    weightBoost: z.record(z.string(), z.number().min(1).max(1.5)).optional(),
+    /** "You may have this": suggestions only, never added on their own. */
+    adjacent: z.record(z.string(), z.array(z.string())).optional(),
+    sources: z.object({
+      feeds: z.array(z.object({ id: z.enum(FEEDS), scope: z.enum(["ro", "remote", "abroad"]) })),
+      atsBoards: z.array(z.object({ kind: z.enum(ATS), slug: z.string().min(1) })).optional(),
+    }),
+    /** Plain links, opened in a new tab: {q} = the top role title, {city} = the profile's city. */
+    searchLinks: z.array(z.object({ label: z.string(), url: z.string().url(), scope: z.enum(["ro", "abroad"]) })),
+  })
+  .strict()
+  // Alias keys are matched on folded text: lower case, no diacritics.
+  .refine((p) => [...Object.keys(p.skillAliases), ...Object.keys(p.titleAliases)].every((k) => k === k.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")), {
+    message: "alias keys must be lower case without diacritics",
+  });
+
+export type Pack = z.infer<typeof PackSchema>;
+
+/**
+ * The packs for a profile: those serving a domain picked on the Dial, in pack
+ * order; `generic` when none does. Pass `packs` to test with other data.
+ */
+export function pickPacks(profile: { domains: readonly string[] }, packs: readonly Pack[]): Pack[] {
+  const picked = packs.filter((p) => p.id !== "generic" && p.domains.some((d) => profile.domains.includes(d)));
+  return picked.length ? picked : packs.filter((p) => p.id === "generic");
+}
+
+/** The pack of a job's occupation, by the longest matching ISCO prefix; `generic` when none matches. */
+export function packForIsco(isco4: string, packs: readonly Pack[]): Pack {
+  let best: Pack | undefined;
+  let len = 0;
+  for (const p of packs) {
+    for (const prefix of p.isco) {
+      if (isco4.startsWith(prefix) && prefix.length > len) [best, len] = [p, prefix.length];
+    }
+  }
+  return best ?? packs.find((p) => p.id === "generic")!;
+}

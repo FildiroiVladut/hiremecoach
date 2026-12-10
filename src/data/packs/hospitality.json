@@ -1,0 +1,248 @@
+{
+ "id": "hospitality",
+ "name": "HoReCa · bucătărie și F&B",
+ "domains": [
+  "hospitality"
+ ],
+ "isco": [
+  "3434",
+  "5120",
+  "9411",
+  "9412",
+  "1411",
+  "1412",
+  "5131",
+  "5132",
+  "7512",
+  "3515"
+ ],
+ "skillAliases": {
+  "haccp": "apply HACCP",
+  "siguranta alimentara": "food safety",
+  "food safety": "food safety",
+  "igiena": "food hygiene",
+  "food hygiene": "food hygiene",
+  "mise en place": "kitchen organisation",
+  "organizare bucatarie": "kitchen organisation",
+  "food cost": "control of food costs",
+  "food costing": "control of food costs",
+  "cost alimentar": "control of food costs",
+  "meniu": "menu development",
+  "meniuri": "menu development",
+  "menu development": "menu development",
+  "menu engineering": "menu development",
+  "creare meniu": "menu development",
+  "fine dining": "fine dining",
+  "tasting menu": "fine dining",
+  "pastry": "pastry",
+  "patiserie": "pastry",
+  "cofetarie": "pastry",
+  "bakery": "baking",
+  "brutarie": "baking",
+  "paste proaspete": "fresh pasta",
+  "fresh pasta": "fresh pasta",
+  "sous vide": "sous vide cooking",
+  "gratar": "grilling",
+  "grill": "grilling",
+  "peste": "fish preparation",
+  "fish": "fish preparation",
+  "seafood": "seafood preparation",
+  "fructe de mare": "seafood preparation",
+  "sauces": "sauce making",
+  "sosuri": "sauce making",
+  "butchery": "meat preparation",
+  "transare": "meat preparation",
+  "banqueting": "banqueting",
+  "banchete": "banqueting",
+  "evenimente": "event catering",
+  "catering": "event catering",
+  "private dining": "private dining",
+  "stock control": "stock control",
+  "gestiune stoc": "stock control",
+  "inventar": "stock control",
+  "furnizori": "supplier management",
+  "suppliers": "supplier management",
+  "comenzi marfa": "purchasing",
+  "procurement": "purchasing",
+  "alergeni": "allergen management",
+  "allergens": "allergen management",
+  "special diets": "special diets",
+  "diete": "special diets",
+  "vegan": "vegan cooking",
+  "plating": "food presentation",
+  "prezentare": "food presentation",
+  "waste": "waste reduction",
+  "risipa": "waste reduction",
+  "team leadership": "leading a kitchen team",
+  "conducere echipa": "leading a kitchen team",
+  "brigada": "leading a kitchen team",
+  "brigade": "leading a kitchen team",
+  "training": "staff training",
+  "instruire": "staff training",
+  "rota": "staff scheduling",
+  "program ture": "staff scheduling",
+  "barista": "coffee preparation",
+  "bartending": "cocktail making",
+  "cocktail": "cocktail making",
+  "sommelier": "wine knowledge",
+  "vinuri": "wine knowledge",
+  "wine pairing": "wine knowledge",
+  "pos": "point of sale systems",
+  "casa de marcat": "point of sale systems"
+ },
+ "titleAliases": {
+  "commis": "commis chef",
+  "commis chef": "commis chef",
+  "ajutor bucatar": "kitchen assistant",
+  "ajutor de bucatar": "kitchen assistant",
+  "kitchen assistant": "kitchen assistant",
+  "line cook": "cook",
+  "cook": "cook",
+  "bucatar": "cook",
+  "bucatareasa": "cook",
+  "chef de partie": "chef de partie",
+  "cdp": "chef de partie",
+  "demi chef de partie": "chef de partie",
+  "sous": "sous chef",
+  "sous chef": "sous chef",
+  "sous-chef": "sous chef",
+  "chef adjunct": "sous chef",
+  "second chef": "sous chef",
+  "head chef": "head chef",
+  "chef": "head chef",
+  "bucatar sef": "head chef",
+  "chef de cuisine": "head chef",
+  "executive chef": "executive chef",
+  "chef executiv": "executive chef",
+  "private chef": "private chef",
+  "personal chef": "private chef",
+  "chef privat": "private chef",
+  "pastry chef": "pastry chef",
+  "cofetar": "pastry chef",
+  "patiser": "pastry chef",
+  "baker": "baker",
+  "brutar": "baker",
+  "pizzaiolo": "pizza maker",
+  "pizzar": "pizza maker",
+  "f&b manager": "food and beverage manager",
+  "food and beverage manager": "food and beverage manager",
+  "restaurant manager": "restaurant manager",
+  "manager restaurant": "restaurant manager",
+  "kitchen manager": "kitchen manager",
+  "ospatar": "waiter/waitress",
+  "waiter": "waiter/waitress",
+  "barman": "bartender",
+  "bartender": "bartender",
+  "barista": "barista",
+  "sommelier": "sommelier",
+  "steward": "kitchen porter",
+  "spalator vase": "kitchen porter",
+  "dishwasher": "kitchen porter"
+ },
+ "seniority": {
+  "junior": [
+   "commis",
+   "ajutor",
+   "stagiar",
+   "trainee",
+   "junior",
+   "debutant"
+  ],
+  "mid": [
+   "chef de partie",
+   "demi chef",
+   "cdp",
+   "bucatar"
+  ],
+  "senior": [
+   "sous",
+   "sous chef",
+   "senior",
+   "chef adjunct"
+  ],
+  "lead": [
+   "head chef",
+   "executive",
+   "chef executiv",
+   "bucatar sef",
+   "chef de cuisine",
+   "manager",
+   "f&b manager"
+  ]
+ },
+ "mustHaveCues": [
+  "experienta in bucatarie",
+  "experienta minima",
+  "certificat haccp",
+  "carnet de sanatate"
+ ],
+ "certificates": [
+  "HACCP",
+  "certificat de calificare bucătar",
+  "carnet de sănătate",
+  "WSET",
+  "igienă alimentară",
+  "Igiena (curs DSP)"
+ ],
+ "weightBoost": {
+  "apply HACCP": 1.3,
+  "leading a kitchen team": 1.3,
+  "control of food costs": 1.2,
+  "menu development": 1.2
+ },
+ "adjacent": {
+  "fine dining": [
+   "food presentation"
+  ],
+  "pastry": [
+   "baking"
+  ],
+  "banqueting": [
+   "event catering"
+  ]
+ },
+ "sources": {
+  "feeds": [
+   {
+    "id": "jooble",
+    "scope": "ro"
+   },
+   {
+    "id": "careerjet",
+    "scope": "ro"
+   }
+  ]
+ },
+ "searchLinks": [
+  {
+   "label": "eJobs",
+   "url": "https://www.ejobs.ro/locuri-de-munca/{city}/{q}",
+   "scope": "ro"
+  },
+  {
+   "label": "BestJobs",
+   "url": "https://www.bestjobs.eu/ro/locuri-de-munca?keyword={q}&location={city}",
+   "scope": "ro"
+  },
+  {
+   "label": "OLX Locuri de muncă",
+   "url": "https://www.olx.ro/locuri-de-munca/q-{q}/",
+   "scope": "ro"
+  },
+  {
+   "label": "LinkedIn Jobs",
+   "url": "https://www.linkedin.com/jobs/search/?keywords={q}&location={city}%2C%20Romania",
+   "scope": "ro"
+  },
+  {
+   "label": "Hipo",
+   "url": "https://www.hipo.ro/locuri-de-munca/cautajob/{q}/{city}",
+   "scope": "ro"
+  },
+  {
+   "label": "EURES",
+   "url": "https://europa.eu/eures/portal/jv-se/search?keywordsEverywhere={q}",
+   "scope": "abroad"
+  }
+ ]
+}

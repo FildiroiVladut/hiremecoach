@@ -1,0 +1,239 @@
+{
+ "id": "sales-pm",
+ "name": "Vânzări, account management și project management",
+ "domains": [
+  "sales",
+  "support",
+  "operations",
+  "marketing"
+ ],
+ "isco": [
+  "1221",
+  "1324",
+  "2421",
+  "2431",
+  "2433",
+  "3322",
+  "3323",
+  "3324",
+  "3339",
+  "2423",
+  "1213"
+ ],
+ "skillAliases": {
+  "crm": "CRM",
+  "salesforce": "Salesforce",
+  "sfdc": "Salesforce",
+  "hubspot": "HubSpot",
+  "pipedrive": "Pipedrive",
+  "zoho": "Zoho CRM",
+  "dynamics": "Microsoft Dynamics",
+  "pipeline": "sales pipeline management",
+  "pipeline management": "sales pipeline management",
+  "forecast": "sales forecasting",
+  "forecasting": "sales forecasting",
+  "quota": "sales targets",
+  "target": "sales targets",
+  "targets": "sales targets",
+  "tinte": "sales targets",
+  "obiective vanzari": "sales targets",
+  "kam": "key account management",
+  "key account": "key account management",
+  "key account management": "key account management",
+  "account management": "account management",
+  "b2b": "B2B sales",
+  "vanzari b2b": "B2B sales",
+  "b2c": "B2C sales",
+  "lead generation": "lead generation",
+  "prospectare": "prospecting",
+  "prospecting": "prospecting",
+  "cold calling": "cold calling",
+  "negociere": "negotiation",
+  "negotiation": "negotiation",
+  "closing": "closing deals",
+  "upsell": "upselling",
+  "upselling": "upselling",
+  "cross-sell": "cross-selling",
+  "customer success": "customer success",
+  "retentie": "customer retention",
+  "retention": "customer retention",
+  "onboarding": "customer onboarding",
+  "presales": "presales",
+  "demo": "product demonstrations",
+  "rfp": "tender management",
+  "licitatii": "tender management",
+  "tender": "tender management",
+  "pmp": "project management",
+  "prince2": "PRINCE2",
+  "project management": "project management",
+  "management de proiect": "project management",
+  "agile": "Agile",
+  "scrum": "Scrum",
+  "kanban": "Kanban",
+  "waterfall": "waterfall project management",
+  "jira": "Jira",
+  "ms project": "Microsoft Project",
+  "gantt": "project planning",
+  "planificare": "project planning",
+  "stakeholder management": "stakeholder management",
+  "bugetare": "budget management",
+  "budgeting": "budget management",
+  "risk management": "risk management",
+  "raportare": "reporting",
+  "reporting": "reporting",
+  "excel": "Excel",
+  "google ads": "Google Ads",
+  "seo": "SEO",
+  "social media": "social media marketing",
+  "email marketing": "email marketing"
+ },
+ "titleAliases": {
+  "kam": "key account manager",
+  "key account manager": "key account manager",
+  "account manager": "account manager",
+  "am": "account manager",
+  "ae": "account executive",
+  "account executive": "account executive",
+  "bdr": "business development representative",
+  "sdr": "sales development representative",
+  "business development manager": "business development manager",
+  "bdm": "business development manager",
+  "agent vanzari": "sales representative",
+  "reprezentant vanzari": "sales representative",
+  "sales representative": "sales representative",
+  "consultant vanzari": "sales consultant",
+  "sales manager": "sales manager",
+  "manager vanzari": "sales manager",
+  "director vanzari": "sales director",
+  "sales engineer": "sales engineer",
+  "presales": "sales engineer",
+  "customer success manager": "customer success manager",
+  "csm": "customer success manager",
+  "project manager": "project manager",
+  "manager de proiect": "project manager",
+  "pm": "project manager",
+  "project coordinator": "project coordinator",
+  "coordonator proiect": "project coordinator",
+  "program manager": "programme manager",
+  "pmo": "project management office specialist",
+  "marketing manager": "marketing manager",
+  "marketing specialist": "marketing specialist",
+  "specialist marketing": "marketing specialist"
+ },
+ "seniority": {
+  "junior": [
+   "junior",
+   "trainee",
+   "assistant",
+   "asistent",
+   "stagiar",
+   "entry level"
+  ],
+  "mid": [
+   "specialist",
+   "consultant",
+   "executive",
+   "mid"
+  ],
+  "senior": [
+   "senior",
+   "key account",
+   "sr"
+  ],
+  "lead": [
+   "manager",
+   "head of",
+   "director",
+   "lead",
+   "coordonator"
+  ]
+ },
+ "mustHaveCues": [
+  "experienta in vanzari",
+  "target",
+  "permis auto categoria b"
+ ],
+ "certificates": [
+  "PMP",
+  "PRINCE2",
+  "PSM I",
+  "CSM",
+  "Salesforce Administrator",
+  "HubSpot Sales",
+  "Google Ads",
+  "permis cat. B"
+ ],
+ "weightBoost": {
+  "CRM": 1.2,
+  "negotiation": 1.2,
+  "key account management": 1.3
+ },
+ "adjacent": {
+  "HubSpot": [
+   "Salesforce",
+   "Pipedrive"
+  ],
+  "Salesforce": [
+   "HubSpot",
+   "Microsoft Dynamics"
+  ],
+  "Scrum": [
+   "Kanban"
+  ],
+  "PRINCE2": [
+   "project management"
+  ]
+ },
+ "sources": {
+  "feeds": [
+   {
+    "id": "jooble",
+    "scope": "ro"
+   },
+   {
+    "id": "careerjet",
+    "scope": "ro"
+   },
+   {
+    "id": "himalayas",
+    "scope": "remote"
+   },
+   {
+    "id": "adzuna",
+    "scope": "abroad"
+   }
+  ]
+ },
+ "searchLinks": [
+  {
+   "label": "eJobs",
+   "url": "https://www.ejobs.ro/locuri-de-munca/{city}/{q}",
+   "scope": "ro"
+  },
+  {
+   "label": "BestJobs",
+   "url": "https://www.bestjobs.eu/ro/locuri-de-munca?keyword={q}&location={city}",
+   "scope": "ro"
+  },
+  {
+   "label": "OLX Locuri de muncă",
+   "url": "https://www.olx.ro/locuri-de-munca/q-{q}/",
+   "scope": "ro"
+  },
+  {
+   "label": "LinkedIn Jobs",
+   "url": "https://www.linkedin.com/jobs/search/?keywords={q}&location={city}%2C%20Romania",
+   "scope": "ro"
+  },
+  {
+   "label": "Hipo",
+   "url": "https://www.hipo.ro/locuri-de-munca/cautajob/{q}/{city}",
+   "scope": "ro"
+  },
+  {
+   "label": "EURES",
+   "url": "https://europa.eu/eures/portal/jv-se/search?keywordsEverywhere={q}",
+   "scope": "abroad"
+  }
+ ]
+}

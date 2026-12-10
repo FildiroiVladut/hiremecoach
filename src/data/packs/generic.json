@@ -1,0 +1,58 @@
+{
+ "id": "generic",
+ "name": "Orice meserie (ESCO)",
+ "domains": [],
+ "isco": [],
+ "skillAliases": {},
+ "titleAliases": {},
+ "seniority": {
+  "junior": [],
+  "mid": [],
+  "senior": [],
+  "lead": []
+ },
+ "sources": {
+  "feeds": [
+   {
+    "id": "jooble",
+    "scope": "ro"
+   },
+   {
+    "id": "careerjet",
+    "scope": "ro"
+   }
+  ]
+ },
+ "searchLinks": [
+  {
+   "label": "eJobs",
+   "url": "https://www.ejobs.ro/locuri-de-munca/{city}/{q}",
+   "scope": "ro"
+  },
+  {
+   "label": "BestJobs",
+   "url": "https://www.bestjobs.eu/ro/locuri-de-munca?keyword={q}&location={city}",
+   "scope": "ro"
+  },
+  {
+   "label": "OLX Locuri de muncă",
+   "url": "https://www.olx.ro/locuri-de-munca/q-{q}/",
+   "scope": "ro"
+  },
+  {
+   "label": "LinkedIn Jobs",
+   "url": "https://www.linkedin.com/jobs/search/?keywords={q}&location={city}%2C%20Romania",
+   "scope": "ro"
+  },
+  {
+   "label": "Hipo",
+   "url": "https://www.hipo.ro/locuri-de-munca/cautajob/{q}/{city}",
+   "scope": "ro"
+  },
+  {
+   "label": "EURES",
+   "url": "https://europa.eu/eures/portal/jv-se/search?keywordsEverywhere={q}",
+   "scope": "abroad"
+  }
+ ]
+}
