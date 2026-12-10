@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, use
 import { changeDirection } from "@/app/actions";
 import type { Results } from "@/lib/results";
 import { fitScore } from "@/lib/scoring/fit";
+import { dismissHint, HINT_MS, hintDue } from "./hint";
 
 /**
  * "Real chances": the Fit × Pull map, the Standings under it, and the selected
@@ -16,15 +17,8 @@ type Role = Results["roles"][number];
 const SWEET_FIT = 82;
 const SWEET_PULL = 3.5;
 const isSweet = (r: Role) => r.fit >= SWEET_FIT && r.pull >= SWEET_PULL;
-const HINT_KEY = "hmc.map.hint";
 const noSubscribe = () => () => {};
-const hintSeen = () => {
-  try {
-    return localStorage.getItem(HINT_KEY) !== null;
-  } catch {
-    return true;
-  }
-};
+const hintSeen = () => !hintDue(typeof localStorage === "undefined" ? null : localStorage);
 const LEVEL: Record<string, string> = { intern: "intern", junior: "junior", mid: "mid", senior: "senior" };
 
 function H({ n, title, note }: { n: string; title: string; note?: string }) {
@@ -54,10 +48,17 @@ export function Chances({ roles: initial }: { roles: Role[] }) {
   const hint = !seen && !closed;
   const hideHint = () => {
     setClosed(true);
-    try {
-      localStorage.setItem(HINT_KEY, "1");
-    } catch {}
+    dismissHint(localStorage);
   };
+  // Gone by itself after 8 seconds, and seen for good.
+  useEffect(() => {
+    if (!hint) return;
+    const t = setTimeout(() => {
+      setClosed(true);
+      dismissHint(localStorage);
+    }, HINT_MS);
+    return () => clearTimeout(t);
+  }, [hint]);
 
   useLayoutEffect(() => {
     const el = plot.current;
@@ -168,14 +169,6 @@ export function Chances({ roles: initial }: { roles: Role[] }) {
         </div>
         <div>
           <div ref={plot} className="relative h-[460px] touch-none bg-[#121211]" role="group" aria-label="Harta rolurilor: potrivire pe orizontală, atracție pe verticală">
-            {hint && (
-              <div className="absolute top-3 left-8 z-10 flex items-center gap-3 border border-bone bg-[#0a0a0a] py-2 pr-2 pl-3" role="note">
-                <span className="label !text-bone">↕ Trage rolurile pe hartă: sus = te atrage mai mult</span>
-                <button type="button" onClick={hideHint} aria-label="Am înțeles" className="flex size-7 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-bone">
-                  ×
-                </button>
-              </div>
-            )}
             {SWEET_FIT < x1 && (
               <div className="absolute bg-[#1f1e1c]" style={{ left: `${fx(Math.max(SWEET_FIT, x0))}%`, right: 0, top: 0, bottom: `${100 - py(SWEET_PULL)}%` }}>
                 <span className="label absolute top-3 right-3 !text-bone">Zona bună</span>
@@ -212,13 +205,16 @@ export function Chances({ roles: initial }: { roles: Role[] }) {
                   onBlur={() => setHover(null)}
                   className={`map-marker display absolute flex size-9 -translate-x-1/2 -translate-y-1/2 cursor-grab items-center justify-center p-0 text-xl transition-[top,left] duration-300 active:cursor-grabbing ${
                     sweet ? "bg-bone !text-[#0a0a0a]" : r.unexpected ? "border-2 border-dashed border-bone bg-[#121211]" : "border-0 bg-[#3a3835]"
-                  } ${on || lit ? "outline-2 outline-offset-4 outline-bone" : ""} ${flash === r.id ? "sweet-flash" : ""}`}
+                  } ${on || lit ? "outline-2 outline-offset-4 outline-bone" : ""} ${flash === r.id ? "sweet-flash" : ""} ${hint && i === 0 ? "ghost-drag" : ""}`}
                   style={{ left: `${fx(r.fit) + (nudge.get(r.id) ?? 0)}%`, top: `${py(r.pull)}%`, animationDelay: `${i * 60}ms` }}
                 >
                   {i + 1}
                 </button>
               );
             })}
+            {hint && ranked[0] && (
+              <HintCallout left={fx(ranked[0].fit) + (nudge.get(ranked[0].id) ?? 0)} top={py(ranked[0].pull)} onClose={hideHint} />
+            )}
           </div>
           <div className="relative mt-1 h-3" aria-hidden="true">
             {ticks.map((f) => (
@@ -459,5 +455,19 @@ function CompactList({
         );
       })}
     </ol>
+  );
+}
+
+/** Bone callout by marker #1, toward the empty side: above it when it sits high, below when low; it never covers marker #2 on the same row. */
+function HintCallout({ left, top, onClose }: { left: number; top: number; onClose: () => void }) {
+  const x = left > 50 ? { right: `calc(${100 - left}% - 18px)` } : { left: `calc(${left}% - 18px)` };
+  const y = top < 50 ? { bottom: `calc(${100 - top}% + 26px)` } : { top: `calc(${top}% + 26px)` };
+  return (
+    <div role="note" className="absolute z-10 flex items-center gap-2 bg-bone py-2 pr-1 pl-3 text-[#0a0a0a]" style={{ ...x, ...y }}>
+      <span className="label whitespace-nowrap !text-[#0a0a0a]">↕ Trage în sus sau în jos: cât de mult vrei asta?</span>
+      <button type="button" onClick={onClose} aria-label="Închide indiciul" className="flex size-7 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-[#0a0a0a]">
+        ×
+      </button>
+    </div>
   );
 }
