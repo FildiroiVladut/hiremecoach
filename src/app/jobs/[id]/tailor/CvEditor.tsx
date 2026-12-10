@@ -192,22 +192,22 @@ export function CvEditor({
           .map(({ g, items }) => {
             const bullet = items.find((e) => e.lineBullet)?.lineBullet;
             return (
-              <div key={g.group} className="mb-3">
+              <div key={g.group} className="group/line mb-3">
+                {/* One text run: nothing between the roles that takes width, so "; " never wraps alone. */}
                 <p className="m-0">
-                  <strong className={ink}>{g.label}:</strong>{" "}
-                  {items.map((e, k) => (
-                    <span key={e.expId} className="group/line">
-                      {e.title}
-                      {e.org && ` · ${e.org}`} <span className={`text-sm ${soft}`}>({e.period})</span>
-                      {!readOnly && (
-                        <span className="no-print ml-1 inline-flex align-middle opacity-0 group-hover/line:opacity-100 group-focus-within/line:opacity-100">
-                          <ModeToggle e={e} small onMode={(m) => edit((c) => setMode(c, e.expId, m))} />
-                        </span>
-                      )}
-                      {k < items.length - 1 ? "; " : ""}
-                    </span>
-                  ))}
+                  <strong className={ink}>{g.label}:</strong> {items.map((e) => `${e.title}${e.org ? ` · ${e.org}` : ""} (${e.period.replace(/ – /g, "\u00a0–\u2060\u00a0")})`).join("; ")}
                 </p>
+                {!readOnly && (
+                  // Zero height until hovered or reached with Tab: the buttons stay focusable, unlike display:none.
+                  <div className="no-print flex max-h-0 flex-wrap gap-x-4 gap-y-1 overflow-hidden group-hover/line:mt-1 group-hover/line:max-h-40 focus-within:mt-1 focus-within:max-h-40">
+                    {items.map((e) => (
+                      <span key={e.expId} className="inline-flex items-center gap-2 text-xs text-[#55534e]">
+                        {e.title}
+                        <ModeToggle e={e} small onMode={(m) => edit((c) => setMode(c, e.expId, m))} />
+                      </span>
+                    ))}
+                  </div>
+                )}
                 {bullet && (
                   <ul className="m-0 mt-1 pl-5">
                     <li>{bullet.text}</li>

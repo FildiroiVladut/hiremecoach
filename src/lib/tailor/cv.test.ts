@@ -1,3 +1,4 @@
+import { yearsOfPeriods, yearsText } from "@/lib/cv/years";
 import { describe, expect, it } from "vitest";
 import { PACKS } from "@/data/packs";
 import { fold } from "@/lib/cv/rules/text";
@@ -80,7 +81,9 @@ describe("T1: tailored CV", () => {
       matchJob(resolved, { id: "x", parsed: parseJob(JOBS[3], PACKS, esco) }, PACKS),
       { packs: PACKS, esco, now },
     );
-    expect(old.experiences.at(-1)).toMatchObject({ title: "Waiter", mode: "line", collapsed: true, lineBullet: null });
+    // A waiter is in a chef job's field (same pack): shown in full, and last, being the oldest (A6).
+    expect(old.experiences.find((e) => e.title === "Waiter")).toMatchObject({ mode: "full", onField: true });
+    expect(old.experiences.filter((e) => e.onField).at(-1)?.title).toBe("Waiter");
   });
   it("bullet rewording: an action verb in the past, cut at a clause, never before the fact", () => {
     expect(withVerb("leading a team of 8 cooks")).toEqual({ text: "Led a team of 8 cooks", verb: true });
@@ -142,5 +145,42 @@ describe("T1: tailored CV", () => {
       expect(roleOf("Working Student - Data Integration Analyst")).toBe("Data Integration Analyst");
       expect(roleOf("Intern: Marketing Assistant (m/w/d)")).toBe("Marketing Assistant");
     });
+  });
+});
+
+describe("A6: order, collapse and the one-line field", () => {
+  const DATA = {
+    id: "data-en-1",
+    title: "Data Analyst",
+    company: "Northwind Analytics",
+    location: "Bucharest, Romania",
+    text: "We are looking for a Data Analyst to join our team.\n\nRequirements:\n- SQL and Excel for reporting\n- Python for data cleaning\n- Power BI or Tableau dashboards\n- Good communication with stakeholders\n- Project management experience is a plus\n\nWe offer a hybrid schedule and a friendly team.",
+  };
+  const year = (e: { period: string }) => Number(e.period.match(/(\d{4})(?!.*\d{4})/)?.[1] ?? 9999);
+  it("in-field roles first, newest first (ongoing on top); never collapsed", () => {
+    const { cv } = draft("chef-ro-1");
+    const on = cv.experiences.filter((e) => e.onField);
+    const off = cv.experiences.filter((e) => !e.onField);
+    expect(cv.experiences.slice(0, on.length)).toEqual(on);
+    expect(on.every((e) => e.mode === "full")).toBe(true);
+    expect(on.map((e) => e.title)).toContain("Line Cook");
+    const ends = on.map((e) => (/prezent|present/.test(e.period) ? 9999 : year(e)));
+    expect(ends).toEqual([...ends].sort((a, b) => b - a));
+    expect(off.every((e) => e.mode === "line")).toBe(true);
+  });
+  it("Data Analyst EN for a chef: kitchen roles fold into one line with the union of their years", () => {
+    const parsed = parseJob(DATA, PACKS, esco);
+    const match = matchJob(resolved, { id: DATA.id, parsed, text: DATA.text }, PACKS);
+    const cv = tailorCv(master, resolved, { title: DATA.title, company: DATA.company, location: DATA.location, text: DATA.text, parsed }, match, { packs: PACKS, esco, now });
+    expect(cv.lang).toBe("en");
+    const kitchen = cv.experiences.filter((e) => e.group === "hospitality");
+    expect(kitchen.length).toBeGreaterThan(3);
+    expect(kitchen.every((e) => e.mode === "line")).toBe(true);
+    const line = cv.lineGroups.find((g) => g.group === "hospitality")!;
+    const union = yearsText(yearsOfPeriods(master.experiences.filter((e) => kitchen.some((k) => k.expId === e.id)), now), "en");
+    expect(line.label).toBe(`Professional kitchens · ${union}`);
+    expect(cv.headline.split(" · ")[0]).toMatch(/data analyst/i);
+    // Skills: what the ad asks and the profile has come first.
+    expect(cv.skills.slice(0, 2)).toEqual(["Communication", "Project management"]);
   });
 });

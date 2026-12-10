@@ -79,7 +79,11 @@ export function factPhrases(facts: readonly Fact[], lang: Lang, max = 2): string
   const out: string[] = [];
   const kinds = new Set<string>();
   for (const kind of ["people", "volume", "count", "rating"] as const) {
-    for (const f of facts.filter((x) => x.kind === kind)) {
+    // The strongest of a kind, whatever order the lines came in: a team led before people served, then the bigger number.
+    // A daily rate says more than a total ("100+ a day" over "200+ covers"), so it comes first.
+    const daily = (f: Fact) => Number(DAILY.test(fold(f.text)));
+    const ofKind = facts.filter((x) => x.kind === kind).sort((x, y) => Number(ledTeam(y)) - Number(ledTeam(x)) || daily(y) - daily(x) || y.value - x.value);
+    for (const f of ofKind) {
       if (out.length >= max || kinds.has(kind)) break;
       const p = factPhrase(f, lang);
       if (p && !out.includes(p)) {

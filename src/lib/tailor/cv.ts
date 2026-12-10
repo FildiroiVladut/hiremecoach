@@ -197,21 +197,29 @@ export function tailorCv(master: MasterProfile, resolved: ResolvedProfile, job: 
   const group = job.parsed.occupation?.isco4.slice(0, 2) ?? null;
   const musts = reqs.filter((r) => r.kind === "must" || (r.kind === "inferred" && !reqs.some((x) => x.kind === "must")));
 
-  // ---- experiences: by relevance to this job, never by date first ----
+  // ---- experiences: the job's field first, then the rest; newest first inside each ----
   const paid = master.experiences.filter(isPaid);
+  const jobPack = job.parsed.packId !== "generic" ? job.parsed.packId : null;
   const scored = paid.map((e) => {
     const text = `${e.role} ${e.description} ${e.result}`;
     const provesReq = reqs.some((r) => proves(text, terms.get(r.skillId) ?? []));
     // The match's own "why you" lines name it as proof ("HTML · nivel 7 · IT Project Manager · Org").
     const named = match.why.some((w) => w.includes(` · ${e.role.split(/\s*,\s*/)[0]} · `) || w.endsWith(` · ${e.role.split(/\s*,\s*/)[0]}`));
-    // In the job's field, or proving what it asks: relevant, so never folded into a line.
-    const onField = !group || !!e.isco4?.startsWith(group) || provesReq || named;
     // Lines group by field ("Bucătării profesionale"), not ISCO code: a chef and a cook are one kitchen.
-    const field = e.isco4 ? packForIsco(e.isco4, ctx.packs).id : "generic";
+    const field = packOf(e, ctx.packs);
+    // In the job's field (its pack, or its ISCO group), or proving what it asks: never folded into a line.
+    const onField = !group || field === jobPack || !!e.isco4?.startsWith(group) || provesReq || named;
     return { e, rel: relevance(e, reqs, terms, group, now) + (named ? 2 : 0), onField, egroup: field };
   });
-  const ordered = [...scored].sort((a, b) => Number(b.onField) - Number(a.onField) || b.rel - a.rel || byPeriod(a.e, b.e));
-  const topIds = new Set(ordered.filter((x) => x.onField).slice(0, TOP).map((x) => x.e.id));
+  // Ongoing first, then by end date: a reader scans a CV by time. Relevance picks who gets the most bullets.
+  const ordered = [...scored].sort((a, b) => Number(b.onField) - Number(a.onField) || byPeriod(a.e, b.e));
+  const topIds = new Set(
+    ordered
+      .filter((x) => x.onField)
+      .sort((a, b) => b.rel - a.rel)
+      .slice(0, TOP)
+      .map((x) => x.e.id),
+  );
   const unused: { expId: string; rel: number; c: Candidate }[] = [];
   const lineTaken = new Set<string>();
   const experiences = ordered.map(({ e, rel, onField, egroup }): CvExperience => {
@@ -241,6 +249,7 @@ export function tailorCv(master: MasterProfile, resolved: ResolvedProfile, job: 
     };
   });
   const lineGroups = [...new Set(experiences.filter((x) => x.mode === "line").map((x) => x.group ?? "generic"))].map((g) => {
+    // The years of the roles on the line, each month once (A5), not the whole field's.
     const exps = paid.filter((e) => experiences.find((x) => x.expId === e.id && x.mode === "line" && x.group === g));
     const name = DOMAIN[g]?.[lang] ?? (lang === "ro" ? "alte domenii" : "other fields");
     return { group: g, label: `${name[0].toUpperCase()}${name.slice(1)} · ${yearsText(yearsOfPeriods(exps, now), lang)}` };
