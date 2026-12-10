@@ -112,7 +112,7 @@ export function CvImportBox({ draft, onApply }: { draft: Draft; onApply: (next: 
           )}
           {data.skills.length > 0 && <p className="m-0 text-sm text-body">Skilluri: {data.skills.map((s) => s.name).join(", ")}</p>}
           {data.notes.map((n) => (
-            <p key={n} className="m-0 rounded-xl bg-[#FEF3C7] px-4 py-2 text-sm text-ink">
+            <p key={n} className="m-0 rounded-xl bg-warn-soft px-4 py-2 text-sm text-ink">
               {n}
             </p>
           ))}
@@ -142,7 +142,7 @@ export function CvImportBox({ draft, onApply }: { draft: Draft; onApply: (next: 
         </>
       )}
       {error && (
-        <p role="alert" className="m-0 rounded-xl bg-[#FEE4E2] px-4 py-3 text-sm text-danger">
+        <p role="alert" className="m-0 rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">
           {error}
         </p>
       )}

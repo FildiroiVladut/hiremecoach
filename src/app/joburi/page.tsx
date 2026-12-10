@@ -52,7 +52,7 @@ async function JobsView() {
     <>
       <section className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
         <div className="flex max-w-[680px] flex-col gap-3">
-          <p className="m-0 text-[13px] font-semibold text-[#4338CA]">
+          <p className="eyebrow">
             Pasul 4 · căutare și pregătire · {followed.length} {followed.length === 1 ? "direcție urmărită" : "direcții urmărite"} · {accepted.length} surse acceptate
           </p>
           <h1 className="m-0 text-[38px] leading-[1.12]">Joburi pentru tine</h1>

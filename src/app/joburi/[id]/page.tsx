@@ -35,7 +35,7 @@ async function JobView({ params }: { params: Promise<{ id: string }> }) {
       <Link href="/joburi" className="text-sm">← Toate joburile</Link>
       <section className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div className="flex max-w-[720px] flex-col gap-2">
-          <p className="m-0 text-[13px] font-semibold text-[#4338CA]">
+          <p className="eyebrow">
             {match.directionRole ? `Direcția ${match.directionRole}` : "Fără direcție potrivită"} · via {posting.sourceName} · profil v{match.profileVersion}
           </p>
           <h1 className="m-0 text-[34px] leading-[1.15]">{posting.title}</h1>

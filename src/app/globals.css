@@ -1,49 +1,60 @@
 @import "tailwindcss";
 
 /*
- * Neumorphism, as in the mockup: one light grey surface, light from the top
- * left (white shadow up-left, grey shadow down-right), pressed = inset, and a
- * single indigo accent.
+ * "Studio": a near-black canvas, a slow grey aurora as the only colour, frosted
+ * glass cards with a hairline border, pill buttons (light = primary, outline =
+ * secondary) and a display face at two weights.
+ *
+ * The neu* utility names are kept from the first (neumorphic) design so the
+ * pages did not have to change: they now mean glass surfaces.
  */
 @theme {
-  --color-surface: #e3e6eb;
-  --color-ink: #15171c;
-  --color-body: #33363d;
-  --color-muted: #5b5e66;
-  --color-line: #d3d8e0;
-  --color-accent: #4f46e5;
-  --color-accent-ink: #3730a3;
-  --color-accent-soft: #e0e7ff;
-  --color-warn-soft: #ffedd5;
-  --color-warn-ink: #9a3412;
-  --color-danger: #b42318;
-  --color-success: #15803d;
+  --color-surface: #000000;
+  --color-ink: #f4f4f5;
+  --color-body: #d4d4d8;
+  --color-muted: #a1a1aa;
+  --color-line: rgb(255 255 255 / 0.1);
+  --color-accent: #e4e4e7;
+  --color-accent-ink: #ffffff;
+  --color-accent-soft: rgb(255 255 255 / 0.08);
+  --color-warn-soft: rgb(251 191 36 / 0.12);
+  --color-warn-ink: #fcd34d;
+  --color-danger: #f6726f;
+  --color-danger-soft: rgb(246 114 111 / 0.12);
+  --color-success: #4ade80;
 
   --font-sans: var(--font-inter), system-ui, sans-serif;
-  --font-display: var(--font-space-grotesk), var(--font-inter), sans-serif;
+  --font-display: var(--font-urbanist), var(--font-inter), sans-serif;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* Glass card. */
 @utility neu {
-  background: var(--color-surface);
-  box-shadow: 8px 8px 18px #bec4cf, -8px -8px 18px #ffffff;
+  background: rgb(14 14 16 / 0.55);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
+/* Raised control: a little lighter than the card. */
 @utility neu-sm {
-  background: var(--color-surface);
-  box-shadow: 4px 4px 10px #bec4cf, -4px -4px 10px #ffffff;
+  background: rgb(255 255 255 / 0.05);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
 }
+/* Sunk area (inputs, selected pill, inner panels). */
 @utility neu-in {
-  background: var(--color-surface);
-  box-shadow: inset 5px 5px 10px #bec4cf, inset -5px -5px 10px #ffffff;
+  background: rgb(255 255 255 / 0.04);
+  box-shadow: inset 0 0 0 1px var(--color-line);
 }
 @utility neu-in-sm {
-  background: var(--color-surface);
-  box-shadow: inset 2px 2px 4px #bec4cf, inset -2px -2px 4px #ffffff;
+  background: rgb(255 255 255 / 0.03);
+  box-shadow: inset 0 0 0 1px var(--color-line);
 }
-/* Selected state of an accent control: pressed into the indigo. */
+/* Selected state of an accent control: solid light. */
 @utility neu-accent-in {
-  background: var(--color-accent);
-  color: #fff;
-  box-shadow: inset 3px 3px 6px #3a32b0, inset -3px -3px 6px #6c64f2;
+  background: #f4f4f5;
+  color: #0a0a0a;
+  box-shadow: none;
 }
 
 @layer base {
@@ -56,43 +67,187 @@
   h2,
   h3 {
     font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    color: #fff;
   }
   a {
-    color: #4338ca;
+    color: var(--color-ink);
+    text-decoration-color: rgb(255 255 255 / 0.35);
+    text-underline-offset: 3px;
   }
   a:hover {
-    color: #312e81;
+    color: #fff;
+    text-decoration-color: #fff;
+  }
+  ::selection {
+    background: rgb(228 228 231 / 0.85);
+    color: #000;
   }
   :focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid rgb(255 255 255 / 0.7);
     outline-offset: 3px;
+  }
+  select option {
+    background: #0c0c0e;
+    color: var(--color-ink);
   }
 }
 
 @layer components {
+  /* Small uppercase label above a heading, with the |||| mark. */
+  .eyebrow {
+    @apply m-0 inline-flex items-center gap-2.5 text-[11px] font-medium uppercase text-ink/40;
+    letter-spacing: 0.32em;
+  }
+  .eyebrow::before {
+    content: "||||";
+    letter-spacing: -1px;
+    font-size: 13px;
+    color: rgb(255 255 255 / 0.55);
+  }
   .field {
-    @apply neu-in w-full rounded-xl border-0 px-3.5 py-3 text-sm text-ink placeholder:text-muted/80;
+    @apply w-full rounded-xl border-0 px-4 py-3.5 text-ink placeholder:text-ink/40;
     font: inherit;
-    font-size: 14px;
+    font-size: 15px;
+    background: rgb(255 255 255 / 0.04);
+    box-shadow: inset 0 0 0 1px var(--color-line);
+    transition:
+      box-shadow 0.25s,
+      background 0.25s;
+  }
+  .field:focus {
+    outline: none;
+    background: rgb(255 255 255 / 0.07);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.4);
   }
   .label {
-    @apply flex flex-col gap-1.5 text-[13px] font-medium text-body;
+    @apply flex flex-col gap-2 text-xs font-medium uppercase text-ink/50;
+    letter-spacing: 0.12em;
   }
   .btn {
-    @apply neu-sm inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl px-4 text-sm text-body transition-transform active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border-0 bg-transparent px-5 text-sm font-medium text-ink no-underline disabled:cursor-not-allowed disabled:opacity-50;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+    backdrop-filter: blur(6px);
+    transition:
+      transform 0.25s var(--ease-out-expo),
+      background 0.25s,
+      box-shadow 0.25s;
+  }
+  .btn:hover:not(:disabled) {
+    color: #fff;
+    transform: scale(1.03);
+    background: rgb(255 255 255 / 0.08);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.4);
   }
   .btn-primary {
-    @apply inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-accent px-7 text-[15px] font-semibold text-white no-underline transition-transform hover:text-white active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60;
-    box-shadow: 4px 4px 10px #bec4cf, -4px -4px 10px #ffffff;
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border-0 px-7 text-[15px] font-medium no-underline disabled:cursor-not-allowed disabled:opacity-50;
+    background: #f4f4f5;
+    color: #0a0a0a;
+    transition:
+      transform 0.25s var(--ease-out-expo),
+      background 0.25s;
+  }
+  .btn-primary:hover:not(:disabled) {
+    color: #0a0a0a;
+    background: #fff;
+    transform: scale(1.04);
   }
   .chip {
-    @apply inline-block rounded-full px-2.5 py-1 text-xs font-semibold;
+    @apply inline-block rounded-full px-2.5 py-1 text-xs font-medium;
   }
+}
+
+/* ---------- Aurora: the page's only colour, slow and grey ---------- */
+.aurora {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(80% 60% at 50% 30%, #1c1c20 0%, #050505 70%);
+}
+.aurora span {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(90px);
+  will-change: transform;
+}
+.aurora span:nth-child(1) {
+  width: 60vmax;
+  height: 40vmax;
+  left: -10vmax;
+  top: -12vmax;
+  background: #4c4c55;
+  opacity: 0.55;
+  animation: drift-a 38s ease-in-out infinite alternate;
+}
+.aurora span:nth-child(2) {
+  width: 50vmax;
+  height: 36vmax;
+  right: -14vmax;
+  top: 18vh;
+  background: #6b6b76;
+  opacity: 0.35;
+  animation: drift-b 46s ease-in-out infinite alternate;
+}
+.aurora span:nth-child(3) {
+  width: 55vmax;
+  height: 30vmax;
+  left: 20vw;
+  bottom: -16vmax;
+  background: #3a3a43;
+  opacity: 0.6;
+  animation: drift-c 52s ease-in-out infinite alternate;
+}
+.aurora::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 85% at 50% 0%, transparent 35%, rgb(0 0 0 / 0.5) 100%),
+    linear-gradient(180deg, rgb(0 0 0 / 0.24) 0%, rgb(0 0 0 / 0.06) 30%, rgb(0 0 0 / 0.06) 70%, rgb(0 0 0 / 0.4) 100%);
+}
+@keyframes drift-a {
+  to {
+    transform: translate(18vw, 14vh) rotate(25deg) scale(1.15);
+  }
+}
+@keyframes drift-b {
+  to {
+    transform: translate(-22vw, 10vh) rotate(-20deg) scale(0.9);
+  }
+}
+@keyframes drift-c {
+  to {
+    transform: translate(-12vw, -20vh) rotate(15deg) scale(1.2);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aurora span {
+    animation: none;
+  }
+}
+
+/* ---------- The CV stays a white sheet of paper ---------- */
+.cv-sheet {
+  --color-ink: #15171c;
+  --color-body: #33363d;
+  --color-muted: #5b5e66;
+  --color-line: #d3d8e0;
+  color: var(--color-ink);
+  border-radius: 20px;
+}
+.cv-sheet h1,
+.cv-sheet h2,
+.cv-sheet h3 {
+  color: var(--color-ink);
 }
 
 @media print {
   .site-header,
-  .no-print {
+  .no-print,
+  .aurora {
     display: none !important;
   }
   body {
@@ -103,10 +258,13 @@
     max-width: none;
   }
   .cv-print .neu {
+    background: none;
     box-shadow: none;
+    backdrop-filter: none;
     padding: 0;
   }
   .cv-sheet {
     padding: 0;
+    border-radius: 0;
   }
 }

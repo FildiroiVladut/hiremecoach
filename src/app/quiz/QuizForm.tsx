@@ -133,12 +133,12 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
             onClick={() => goTo(i)}
             aria-current={i === step ? "step" : undefined}
             className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-[10px] border-0 bg-transparent px-3 text-left text-sm ${
-              i === step ? "neu-in font-semibold text-ink" : i < step ? "text-body" : "text-[#6B6E76]"
+              i === step ? "neu-in font-semibold text-ink" : i < step ? "text-body" : "text-muted"
             }`}
           >
             <span
               className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                i <= step ? "bg-[#4338CA] text-white" : "neu-sm text-[#4A4D55]"
+                i <= step ? "neu-accent-in" : "neu-sm text-body"
               }`}
             >
               {i < step ? "✓" : i + 1}
@@ -388,7 +388,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
         )}
 
         {error && (
-          <p role="alert" className="m-0 rounded-xl bg-[#FEE4E2] px-4 py-3 text-sm text-danger">
+          <p role="alert" className="m-0 rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">
             {error}
           </p>
         )}
@@ -410,7 +410,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
       </main>
 
       {pending && (
-        <div role="status" className="fixed inset-0 z-10 flex items-center justify-center bg-surface/80 p-6 backdrop-blur-sm">
+        <div role="status" className="fixed inset-0 z-10 flex items-center justify-center bg-black/70 p-6 backdrop-blur-md">
           <div className="neu flex max-w-sm flex-col items-center gap-4 rounded-[22px] p-8 text-center">
             <span className="size-10 animate-spin rounded-full border-4 border-accent-soft border-t-accent" aria-hidden="true" />
             <p className="m-0 font-display text-lg font-semibold">Analizăm profilul</p>
@@ -426,7 +426,7 @@ function StepTitle({ title, lead }: { title: string; lead: string }) {
   return (
     <div>
       <h1 className="m-0 mb-2 text-[34px] leading-tight">{title}</h1>
-      <p className="m-0 text-base leading-normal text-[#4A4D55]">{lead}</p>
+      <p className="m-0 text-base leading-normal text-body">{lead}</p>
     </div>
   );
 }

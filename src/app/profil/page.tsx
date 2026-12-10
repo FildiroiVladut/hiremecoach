@@ -41,7 +41,7 @@ async function ProfileView() {
   return (
     <>
       <section className="flex max-w-[760px] flex-col gap-3">
-        <p className="m-0 text-[13px] font-semibold text-[#4338CA]">
+        <p className="eyebrow">
           Profilul tău · versiunea {profile.version} · analizat pe {dateFmt.format(profile.createdAt)}
           {profile.analyzedBy === "demo" && " · analiză demo, fără AI"}
         </p>
@@ -125,7 +125,7 @@ async function ProfileView() {
                     </div>
                   </td>
                   <td className="border-b border-line px-4 py-3.5">{s.selfRating ? `${s.selfRating}/5` : "—"}</td>
-                  <td className="border-b border-line px-4 py-3.5 text-[#4A4D55]">{s.evidenceNote}</td>
+                  <td className="border-b border-line px-4 py-3.5 text-body">{s.evidenceNote}</td>
                 </tr>
               ))}
             </tbody>

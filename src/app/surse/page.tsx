@@ -34,7 +34,7 @@ async function SourcesView() {
   return (
     <>
       <section className="flex max-w-[760px] flex-col gap-3">
-        <p className="m-0 text-[13px] font-semibold text-[#4338CA]">Pasul 3 · surse și permisiuni</p>
+        <p className="eyebrow">Pasul 3 · surse și permisiuni</p>
         <h1 className="m-0 text-[38px] leading-[1.12]">Unde căutăm și ce avem voie să facem</h1>
         <p className="m-0 text-[17px] leading-relaxed text-body">
           Ți-am propus site-urile potrivite pentru {data.profile.quizAnswers.about.location || "locația ta"}. Acceptă-le pe cele

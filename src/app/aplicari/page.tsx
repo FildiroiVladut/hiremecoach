@@ -44,7 +44,7 @@ async function DashboardView() {
   return (
     <>
       <section className="flex max-w-[720px] flex-col gap-3">
-        <p className="m-0 text-[13px] font-semibold text-[#4338CA]">Pasul 5 · aplicare și urmărire</p>
+        <p className="eyebrow">Pasul 5 · aplicare și urmărire</p>
         <h1 className="m-0 text-[38px] leading-[1.12]">Aplicările tale</h1>
         <p className="m-0 text-[17px] leading-relaxed text-body">
           Fiecare aplicare ține minte versiunea de profil și CV-ul trimis. Până conectăm Gmail, muți tu aplicarea când primești un răspuns.
@@ -112,7 +112,7 @@ async function DashboardView() {
                     {STAGE_LABEL[stage]} <span className="font-normal text-muted">({col.length})</span>
                   </h3>
                   {col.map((a) => (
-                    <article key={a.id} className="neu-sm flex flex-col gap-2 rounded-[14px] bg-surface p-3">
+                    <article key={a.id} className="neu-sm flex flex-col gap-2 rounded-[14px] p-3">
                       <Link href={`/joburi/${a.matchId}`} className="text-sm font-semibold text-ink no-underline hover:underline">{a.title}</Link>
                       <span className="text-xs text-muted">{a.company}{a.direction && ` · ${a.direction}`}</span>
                       <StageSelect applicationId={a.id} stage={a.stage} label={a.title} />
