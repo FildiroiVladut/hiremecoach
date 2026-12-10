@@ -24,7 +24,7 @@ export function Pills<T extends string>({
             role="radio"
             aria-checked={on}
             onClick={() => onChange(o.value)}
-            className={`min-h-11 cursor-pointer rounded-full border-0 px-4 text-[13px] ${
+            className={`min-h-11 cursor-pointer rounded-none border-0 px-4 text-[13px] ${
               on ? "neu-in font-semibold text-accent-ink" : "neu-sm text-body"
             }`}
           >

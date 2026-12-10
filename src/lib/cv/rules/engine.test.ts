@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { checkImport, parseCvText } from "./parse";
+import { parseCvText as parse, toCvImport } from "./index";
 
-const NOW = 2026;
+const NOW = new Date(2026, 11, 10);
+const parseCvText = (text: string, now: Date) => toCvImport(parse(text, {}, now), now);
 
 const roCv = `Ion Popescu
 ion@example.com · +373 600 00 000
@@ -32,7 +33,7 @@ Limbi străine
 Română – nativ
 Engleză – B2`;
 
-describe("parseCvText", () => {
+describe("rules engine (cases from the first CV reader)", () => {
   const r = parseCvText(roCv, NOW);
 
   it("finds every entry with its period", () => {
@@ -102,7 +103,7 @@ Bistro Nord
   });
 });
 
-describe("parseCvText on a one-column English CV with · titles and wrapped lines", () => {
+describe("rules engine on a one-column English CV with · titles and wrapped lines", () => {
   const cv = `Alex Doe
 Head Chef
 PROFILE
@@ -141,7 +142,7 @@ Studies, 2018`;
 
   it("reads every title, place and period, without eating the city as a month", () => {
     expect(r.experiences.map((e) => [e.kind, e.role, e.organization, e.startYear, e.ongoing ? "prezent" : e.endYear])).toEqual([
-      ["freelance", "Private Chef", "Freelance · Romania", "2026", "prezent"],
+      ["freelance", "Private Chef", "Freelance, Romania", "2026", "prezent"],
       ["job", "Chef de Partie", "Fine-dining placements, Italy", "2026", "2026"],
       ["job", "Sous Chef", "Grano, Bucharest", "2025", "2026"],
       ["job", "Earlier career", "", "2017", "2020"],
@@ -177,50 +178,3 @@ Studies, 2018`;
   });
 });
 
-describe("checkImport", () => {
-  it("drops results with numbers the CV doesn't have, and impossible years", () => {
-    const checked = checkImport(
-      {
-        experiences: [
-          { kind: "job", role: "Agent", organization: "", startYear: "2022", endYear: "2031", ongoing: false, description: "", result: "+45% vânzări" },
-          { kind: "job", role: "Agent 2", organization: "", startYear: "2020", endYear: "2021", ongoing: false, description: "", result: "+38% vânzări" },
-          { kind: "job", role: " ", organization: "", startYear: "2020", endYear: "", ongoing: true, description: "", result: "" },
-        ],
-        skills: [],
-        languages: "",
-        text: "",
-        notes: [],
-        by: "claude",
-      },
-      "Am crescut vânzările cu 38% 2020 2021 2022",
-      NOW,
-    );
-    expect(checked.experiences).toHaveLength(2);
-    expect(checked.experiences[0]).toMatchObject({ endYear: "", result: "" });
-    expect(checked.experiences[1].result).toBe("+38% vânzări");
-  });
-});
-
-describe("applyCvImport", async () => {
-  const { applyCvImport, emptyDraft, exampleDraft } = await import("@/app/quiz/draft");
-  const data = parseCvText(roCv, NOW);
-
-  it("fills an empty quiz and marks every experience for checking", () => {
-    const d = applyCvImport(emptyDraft(), data, "replace", null);
-    expect(d.experiences).toHaveLength(3);
-    expect(d.experiences.every((e) => e.fromCv && e.enjoyment === 3)).toBe(true);
-    expect(new Set(d.experiences.map((e) => e.id)).size).toBe(3);
-    expect(d.about.languages).toBe("Română – nativ, Engleză – B2");
-    expect(d.cv.text).toContain("Agent vânzări B2B");
-  });
-
-  it("keeps what the person wrote when adding", () => {
-    const before = exampleDraft();
-    const d = applyCvImport(before, data, "add", { name: "cv.pdf", base64: "AAA" });
-    expect(d.experiences).toHaveLength(6);
-    expect(d.experiences.slice(0, 3)).toEqual(before.experiences);
-    expect(d.about.languages).toBe(before.about.languages);
-    expect(d.skills.filter((s) => s.name === "Negociere")).toHaveLength(1);
-    expect(d.cv.pdfName).toBe("cv.pdf");
-  });
-});

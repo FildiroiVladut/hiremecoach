@@ -1,3 +1,4 @@
+import { LEADERSHIP_TITLE, QUANTITY, RECOGNITION } from "@/lib/analysis/synonyms";
 import { PAID_KINDS, type Experience } from "@/lib/quiz/schema";
 
 /**
@@ -13,8 +14,12 @@ export interface EvidenceFacts {
   paidYears: number;
   /** Linked experiences exist, and not all of them are courses. */
   hasPractice: boolean;
-  /** At least one linked experience states a result with a number in it. */
+  /** At least one linked experience states a result with a number in it, or measures the work (team, covers, guests, rating, revenue). */
   quantified: boolean;
+  /** One of the linked paid experiences has a title that leads people (Head Chef, manager…). */
+  leadershipTitle: boolean;
+  /** The linked work was recognised (MICHELIN, Gambero Rosso, JRE, Gault&Millau, 50 Best…). */
+  recognition: boolean;
   /** Most recent year the skill was used; null when there is no evidence. */
   lastUsedYear: number | null;
   /** AI judgement: led people on this skill, taught it, or remarkable results. */
@@ -39,7 +44,9 @@ export function collectFacts(
   return {
     paidYears: paid.reduce((sum, e) => sum + experienceYears(e, currentYear), 0),
     hasPractice: linked.some((e) => e.kind !== "curs"),
-    quantified: linked.some((e) => /\d/.test(e.result)),
+    quantified: linked.some((e) => /\d/.test(e.result) || QUANTITY.test(e.description)),
+    leadershipTitle: paid.some((e) => LEADERSHIP_TITLE.test(e.role)),
+    recognition: linked.some((e) => RECOGNITION.test(`${e.role} ${e.organization} ${e.description} ${e.result}`)),
     lastUsedYear: linked.length
       ? Math.max(...linked.map((e) => e.endYear ?? currentYear))
       : null,
@@ -52,15 +59,15 @@ export function evidenceBand(f: EvidenceFacts): Band {
   if (!f.hasPractice) return [1, 2]; // only courses or theory
   if (f.paidYears === 0) return [3, 4]; // personal projects, occasional use
   if (f.paidYears < 2) return [5, 6]; // paid, under 2 years
-  if (f.ledOrTaught) return [9, 10]; // led others, taught it
+  if (f.ledOrTaught || f.leadershipTitle) return [9, 10]; // led others, taught it
   if (f.quantified) return [7, 8]; // 2+ years with measurable results
   return [5, 6]; // 2+ years but nothing measurable to show
 }
 
 /**
  * Final level: AI proposal clamped into the band, then the decided
- * adjustments (+1 for a quantified result, −1 if unused for over 3 years),
- * kept within 1–10.
+ * adjustments (+1 for a quantified result, +1 for a leadership title, +1 for
+ * a recognition, −1 if unused for over 3 years), kept within 1–10.
  */
 export function evidenceLevel(
   aiLevel: number,
@@ -70,10 +77,12 @@ export function evidenceLevel(
   const [min, max] = evidenceBand(facts);
   let level = clamp(Math.round(aiLevel), min, max);
   if (facts.quantified) level += 1;
+  if (facts.leadershipTitle) level += 1;
+  if (facts.recognition) level += 1;
   if (facts.lastUsedYear !== null && currentYear - facts.lastUsedYear > 3) level -= 1;
   // 9–10 is reserved for leading or teaching: the +1 for numbers can't reach it
   // on its own (the 7–8 band already counts those same numbers).
-  const ceiling = facts.ledOrTaught ? 10 : 8;
+  const ceiling = facts.ledOrTaught || facts.leadershipTitle ? 10 : 8;
   return clamp(level, 1, ceiling);
 }
 

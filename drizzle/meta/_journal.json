@@ -15,6 +15,13 @@
       "when": 1796834271485,
       "tag": "0001_etapa_2",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796904255790,
+      "tag": "0002_setari",
+      "breakpoints": true
     }
   ]
 }

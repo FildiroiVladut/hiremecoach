@@ -26,7 +26,19 @@ const directions: DirectionInput[] = [
   { id: 2, role: "Data Analyst", domain: "Date", keywords: ["data analyst", "SQL"], interest: null, estimatedInterest: 4, marketDemand: "mare", explore: true, confirmed: false },
 ];
 
-const limits: Limits = { location: "Chișinău sau remote", workMode: "remote", minSalary: "1500 EUR", dealBreakers: "ture de noapte" };
+const CHISINAU = { name: "Chișinău", countryCode: "MD", lat: 47.005, lng: 28.858, type: "city" } as const;
+const BUCURESTI = { name: "București", countryCode: "RO", lat: 44.432, lng: 26.106, type: "city" } as const;
+const limits: Limits = {
+  locations: [CHISINAU, { name: "Remote", countryCode: "", lat: null, lng: null, type: "remote" }],
+  relocate: false,
+  needsAccommodation: false,
+  languages: [{ code: "ro", level: "nativ" }, { code: "en", level: "B2" }],
+  workModes: ["remote"],
+  employmentTypes: [],
+  minSalary: { amount: 1500, currency: "EUR", period: "luna" },
+  availability: "acum",
+  dealBreakers: "ture de noapte",
+};
 
 const posting: PostingInput = {
   title: "Junior Sales Engineer (SaaS)",
@@ -87,6 +99,47 @@ describe("matching a posting", () => {
     expect(matchPosting({ ...posting, remote: false, location: "Iași" }, f, skills, directions, limits)).toEqual({ filtered: "Nu e remote." });
     expect(matchPosting({ ...posting, salary: "900 EUR" }, f, skills, directions, limits).filtered).toMatch(/sub minimul/);
     expect(matchPosting({ ...posting, description: posting.description + " Program în ture de noapte." }, f, skills, directions, limits).filtered).toMatch(/ture de noapte/);
+  });
+  it("filters by the structured answers of 'Despre tine'", () => {
+    const f = extractPosting(posting.title, posting.description);
+    const onSite: Limits = { ...limits, locations: [BUCURESTI], workModes: [] };
+    const at = (location: string, extra = "", l: Limits = onSite) =>
+      matchPosting({ ...posting, remote: false, location, description: posting.description + extra }, f, skills, directions, l).filtered;
+    // Same city, a nearby town, another city of the country, another country.
+    expect(at("București, România")).toBeNull();
+    expect(at("Voluntari")).toBeNull();
+    expect(at("Cluj-Napoca")).toMatch(/nu e una dintre cele alese/);
+    expect(at("Berlin, Germany")).toMatch(/nu e una dintre cele alese/);
+    // Willing to move: the rest of the country, and housing when asked for.
+    const moving: Limits = { ...onSite, relocate: true, needsAccommodation: true };
+    expect(at("Cluj-Napoca", " Oferim cazare.", moving)).toBeNull();
+    expect(at("Cluj-Napoca", "", moving)).toMatch(/cazare/);
+    expect(at("Berlin, Germany", " Accommodation provided.", moving)).toMatch(/nu e una dintre cele alese/);
+    // "Oriunde în UE" and a country.
+    expect(at("Berlin, Germany", "", { ...onSite, locations: [{ name: "Oriunde în UE", countryCode: "EU", lat: null, lng: null, type: "eu" }] })).toBeNull();
+    expect(at("Milano", "", { ...onSite, locations: [{ name: "Italia", countryCode: "IT", lat: 41.9, lng: 12.5, type: "country" }] })).toBeNull();
+  });
+  it("compares salaries across currencies and periods", () => {
+    const f = extractPosting(posting.title, posting.description);
+    const pay = (salary: string, min: Limits["minSalary"]) => matchPosting({ ...posting, salary }, f, skills, directions, { ...limits, minSalary: min }).filtered;
+    expect(pay("8.000 lei", { amount: 1500, currency: "EUR", period: "luna" })).toBeNull(); // ~1.600 €
+    expect(pay("6.000 lei", { amount: 1500, currency: "EUR", period: "luna" })).toMatch(/sub minimul/); // ~1.200 €
+    expect(pay("12 €/h", { amount: 1500, currency: "EUR", period: "luna" })).toBeNull(); // 2.016 € a month
+    expect(pay("£20k a year", { amount: 2000, currency: "EUR", period: "luna" })).toMatch(/sub minimul/); // ~1.917 €
+  });
+  it("filters on work mode, job type, availability and required languages", () => {
+    const f = extractPosting(posting.title, posting.description);
+    const m = (extra: string, l: Partial<Limits>, p: Partial<PostingInput> = {}) =>
+      matchPosting({ ...posting, ...p, description: posting.description + extra }, f, skills, directions, { ...limits, ...l }).filtered;
+    expect(m("", { workModes: ["birou"] })).toMatch(/E un job remote/);
+    expect(m(" Seasonal role for the summer season.", { workModes: ["remote"] })).toMatch(/sezonier/);
+    expect(m(" Seasonal role for the summer season.", { workModes: ["remote", "sezonier"] })).toBeNull();
+    expect(m(" Part-time, 20h a week.", { employmentTypes: ["full-time"] })).toMatch(/part-time/);
+    expect(m(" Immediate start.", { availability: "3-luni" })).toMatch(/începere imediată/);
+    expect(m(" Immediate start.", { availability: "acum" })).toBeNull();
+    expect(m(" Fluent German is required.", {})).toMatch(/germană la nivel B2/);
+    expect(m(" Fluent English is required.", {})).toBeNull(); // B2 covers "fluent"
+    expect(m(" German is a plus.", {})).toBeNull();
   });
   it("only keeps intern or junior postings for exploration roles", () => {
     const p = { ...posting, title: "Senior Data Analyst", description: "Experience with SQL dashboards and data analysis is required." };

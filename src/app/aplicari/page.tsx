@@ -44,7 +44,7 @@ async function DashboardView() {
   return (
     <>
       <section className="flex max-w-[720px] flex-col gap-3">
-        <p className="m-0 text-[13px] font-semibold text-[#4338CA]">Pasul 5 · aplicare și urmărire</p>
+        <p className="eyebrow">Pasul 5 · aplicare și urmărire</p>
         <h1 className="m-0 text-[38px] leading-[1.12]">Aplicările tale</h1>
         <p className="m-0 text-[17px] leading-relaxed text-body">
           Fiecare aplicare ține minte versiunea de profil și CV-ul trimis. Până conectăm Gmail, muți tu aplicarea când primești un răspuns.
@@ -58,7 +58,7 @@ async function DashboardView() {
       </section>
 
       <section className="grid gap-5 lg:grid-cols-2">
-        <div className="neu flex flex-col gap-3 rounded-[22px] p-6">
+        <div className="neu flex flex-col gap-3 rounded-none p-6">
           <h2 className="m-0 text-xl">De făcut azi</h2>
           <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm text-body">
             {newAlerts.slice(0, 5).map((m) => (
@@ -80,14 +80,14 @@ async function DashboardView() {
           </ul>
         </div>
 
-        <div className="neu flex flex-col gap-3 rounded-[22px] p-6">
+        <div className="neu flex flex-col gap-3 rounded-none p-6">
           <h2 className="m-0 text-xl">Pâlnia</h2>
           <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
             {d.funnel.map((f) => (
               <li key={f.stage} className="grid grid-cols-[84px_1fr_32px] items-center gap-3 text-sm">
                 <span className="text-body">{STAGE_LABEL[f.stage]}</span>
-                <span className="neu-in-sm h-3 overflow-hidden rounded-full">
-                  <span className="block h-full rounded-full bg-accent" style={{ width: `${(f.count / maxFunnel) * 100}%` }} />
+                <span className="neu-in-sm h-3 overflow-hidden">
+                  <span className="block h-full bg-accent" style={{ width: `${(f.count / maxFunnel) * 100}%` }} />
                 </span>
                 <span className="text-right font-semibold text-ink">{f.count}</span>
               </li>
@@ -99,7 +99,7 @@ async function DashboardView() {
       <section className="flex flex-col gap-4" aria-labelledby="board">
         <h2 id="board" className="m-0 text-2xl">Pe stadii</h2>
         {apps.length === 0 ? (
-          <p className="neu-in m-0 rounded-[18px] p-5 text-sm text-body">
+          <p className="neu-in m-0 rounded-none p-5 text-sm text-body">
             Nicio aplicare încă. Deschide un job din <Link href="/joburi">Joburi</Link> și apasă „Am aplicat” după ce trimiți.
           </p>
         ) : (
@@ -107,12 +107,12 @@ async function DashboardView() {
             {BOARD.map((stage) => {
               const col = apps.filter((a) => a.stage === stage);
               return (
-                <div key={stage} className="neu-in flex min-w-0 flex-col gap-3 rounded-[18px] p-3">
+                <div key={stage} className="neu-in flex min-w-0 flex-col gap-3 rounded-none p-3">
                   <h3 className="m-0 px-1 text-sm">
                     {STAGE_LABEL[stage]} <span className="font-normal text-muted">({col.length})</span>
                   </h3>
                   {col.map((a) => (
-                    <article key={a.id} className="neu-sm flex flex-col gap-2 rounded-[14px] bg-surface p-3">
+                    <article key={a.id} className="neu-sm flex flex-col gap-2 rounded-none p-3">
                       <Link href={`/joburi/${a.matchId}`} className="text-sm font-semibold text-ink no-underline hover:underline">{a.title}</Link>
                       <span className="text-xs text-muted">{a.company}{a.direction && ` · ${a.direction}`}</span>
                       <StageSelect applicationId={a.id} stage={a.stage} label={a.title} />
@@ -131,9 +131,9 @@ async function DashboardView() {
           <p className="m-0 mt-1.5 text-sm text-muted">Arată ce funcționează. O direcție fără niciun răspuns după 15 aplicări e de revizuit.</p>
         </div>
         {d.directions.length === 0 ? (
-          <p className="neu-in m-0 rounded-[18px] p-5 text-sm text-muted">Apare după primele aplicări.</p>
+          <p className="neu-in m-0 rounded-none p-5 text-sm text-muted">Apare după primele aplicări.</p>
         ) : (
-          <div className="neu overflow-x-auto rounded-[22px] p-2">
+          <div className="neu overflow-x-auto rounded-none p-2">
             <table className="w-full border-collapse text-sm">
               <thead>
                 <tr className="text-left text-muted">
@@ -165,7 +165,7 @@ async function DashboardView() {
 
 function Stat({ value, label }: { value: string | number; label: string }) {
   return (
-    <div className="neu flex flex-col gap-1 rounded-[22px] p-5">
+    <div className="neu flex flex-col gap-1 rounded-none p-5">
       <span className="font-display text-[32px] font-bold text-accent-ink">{value}</span>
       <span className="text-sm text-muted">{label}</span>
     </div>

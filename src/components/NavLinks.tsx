@@ -9,6 +9,7 @@ const LINKS = [
   { href: "/surse", label: "Surse" },
   { href: "/joburi", label: "Joburi" },
   { href: "/aplicari", label: "Aplicări" },
+  { href: "/setari", label: "Setări" },
 ];
 
 /** Rendered without the active state while the path streams in (dynamic routes). */
@@ -22,7 +23,7 @@ export function NavLinksFallback() {
 
 function Links({ pathname }: { pathname: string }) {
   return (
-    <nav aria-label="Principal" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+    <nav aria-label="Principal" className="flex flex-wrap items-center gap-1 font-mono text-[11px] uppercase tracking-[0.16em]">
       {LINKS.map((l) => {
         const active = pathname.startsWith(l.href);
         return (
@@ -30,7 +31,7 @@ function Links({ pathname }: { pathname: string }) {
             key={l.href}
             href={l.href}
             aria-current={active ? "page" : undefined}
-            className={`no-underline ${active ? "font-semibold text-ink hover:text-ink" : "text-muted hover:text-ink"}`}
+            className={`px-3 py-2 no-underline transition-colors ${active ? "bg-bone text-seam hover:text-seam" : "text-muted hover:text-ink"}`}
           >
             {l.label}
           </Link>

@@ -35,7 +35,7 @@ async function JobView({ params }: { params: Promise<{ id: string }> }) {
       <Link href="/joburi" className="text-sm">← Toate joburile</Link>
       <section className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div className="flex max-w-[720px] flex-col gap-2">
-          <p className="m-0 text-[13px] font-semibold text-[#4338CA]">
+          <p className="eyebrow">
             {match.directionRole ? `Direcția ${match.directionRole}` : "Fără direcție potrivită"} · via {posting.sourceName} · profil v{match.profileVersion}
           </p>
           <h1 className="m-0 text-[34px] leading-[1.15]">{posting.title}</h1>
@@ -44,14 +44,14 @@ async function JobView({ params }: { params: Promise<{ id: string }> }) {
             {posting.salary && ` · ${posting.salary}`}
           </p>
         </div>
-        <div className="neu flex min-w-40 flex-col items-center rounded-[22px] px-6 py-4">
+        <div className="neu flex min-w-40 flex-col items-center rounded-none px-6 py-4">
           <span className="font-display text-[40px] font-bold text-accent-ink">{match.score}</span>
           <span className="text-xs text-muted">potrivire din 100</span>
         </div>
       </section>
 
       <section className="grid gap-5 md:grid-cols-3">
-        <div className="neu flex flex-col gap-2 rounded-[22px] p-5 md:col-span-2">
+        <div className="neu flex flex-col gap-2 rounded-none p-5 md:col-span-2">
           <h2 className="m-0 text-lg">De ce se potrivește</h2>
           <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm text-body">
             {match.reasons.map((r) => (
@@ -64,7 +64,7 @@ async function JobView({ params }: { params: Promise<{ id: string }> }) {
             {match.autoApplyBlocker ? `Doar alertă: ${match.autoApplyBlocker}` : "Îndeplinește toate condițiile de aplicare automată (pleacă singur după ce conectezi Gmail)."}
           </p>
         </div>
-        <div className="neu flex flex-col gap-3 rounded-[22px] p-5">
+        <div className="neu flex flex-col gap-3 rounded-none p-5">
           <h2 className="m-0 text-lg">Aplicarea</h2>
           {application ? (
             <>
@@ -102,17 +102,17 @@ async function JobView({ params }: { params: Promise<{ id: string }> }) {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <span className="neu-in rounded-xl px-4 py-2.5 text-sm font-semibold text-accent-ink">Scor ATS estimat: {doc.atsScore ?? 0}%</span>
+              <span className="neu-in rounded-none px-4 py-2.5 text-sm font-semibold text-accent-ink">Scor ATS estimat: {doc.atsScore ?? 0}%</span>
               <Link href={`/joburi/${match.id}/cv`} className="btn no-underline" target="_blank">CV pentru print / PDF</Link>
               <RegenerateButton matchId={match.id} />
             </div>
           </div>
           <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
-            <div className="neu overflow-hidden rounded-[22px] p-2">
+            <div className="neu overflow-hidden rounded-none p-2">
               <CvSheet cv={doc.cv} />
             </div>
             <div className="flex flex-col gap-5">
-              <div className="neu flex flex-col gap-2 rounded-[22px] p-5">
+              <div className="neu flex flex-col gap-2 rounded-none p-5">
                 <h3 className="m-0 text-base">Ce s-a schimbat față de CV-ul de bază</h3>
                 <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm text-body">
                   {changes.map((c) => (
@@ -120,7 +120,7 @@ async function JobView({ params }: { params: Promise<{ id: string }> }) {
                   ))}
                 </ul>
               </div>
-              <div className="neu flex flex-col gap-2 rounded-[22px] p-5">
+              <div className="neu flex flex-col gap-2 rounded-none p-5">
                 <h3 className="m-0 text-base">Fraze șterse pentru că nu au sursă în profil</h3>
                 {doc.dropped.length ? (
                   <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm text-body">
@@ -145,14 +145,14 @@ async function JobView({ params }: { params: Promise<{ id: string }> }) {
           )}
         </section>
       ) : (
-        <section className="neu-in flex flex-col items-start gap-3 rounded-[22px] p-6">
+        <section className="neu-in flex flex-col items-start gap-3 rounded-none p-6">
           <h2 className="m-0 text-xl">CV-ul nu e generat încă</h2>
           <p className="m-0 text-sm text-body">La alerte vine gata făcut; pentru celelalte joburi îl generezi când vrei.</p>
           <RegenerateButton matchId={match.id} label="Generează CV-ul și scrisoarea" />
         </section>
       )}
 
-      <details className="neu-in rounded-[18px] p-5">
+      <details className="neu-in rounded-none p-5">
         <summary className="cursor-pointer text-sm font-semibold text-body">Textul anunțului</summary>
         <p className="m-0 mt-3 whitespace-pre-line text-sm leading-relaxed text-body">{posting.description}</p>
         {posting.url && (

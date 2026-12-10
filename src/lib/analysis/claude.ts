@@ -1,3 +1,7 @@
+import { placeLabel } from "@/lib/geo/types";
+import { AVAILABILITY_LABELS, EMPLOYMENT_LABELS, languageName, WORK_MODE_LABELS, type About } from "@/lib/quiz/about";
+import type { ResultsLanguage } from "@/lib/settings";
+import { domainName } from "@/lib/quiz/domains";
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
@@ -31,7 +35,24 @@ Direcții:
 
 Atuuri = 3–5 combinații rare (ex. „vinzi și înțelegi partea tehnică”), nu skilluri izolate.`;
 
-function describeQuiz(q: QuizAnswers): string {
+/** The "Despre tine" answers as lines for the prompt. */
+export function describeAbout(a: About): string {
+  const any = "oricare";
+  const salary = a.minSalary.amount
+    ? `${a.minSalary.amount} ${a.minSalary.currency} ${a.minSalary.period === "ora" ? "pe oră" : "pe lună"}`
+    : "—";
+  return [
+    `Locații: ${a.locations.length ? a.locations.map(placeLabel).join("; ") : a.legacyLocation || "—"}`,
+    `Se poate muta: ${a.relocate ? `da${a.needsAccommodation ? ", doar cu cazare" : ""}` : "nu"}`,
+    `Limbi: ${a.languages.length ? a.languages.map((l) => `${languageName(l.code)} ${l.level}`).join(", ") : "—"}`,
+    `Mod de lucru: ${a.workModes.length ? a.workModes.map((m) => WORK_MODE_LABELS[m]).join(", ") : any}`,
+    `Tip de angajare: ${a.employmentTypes.length ? a.employmentTypes.map((t) => EMPLOYMENT_LABELS[t]).join(", ") : any}`,
+    `Salariu minim: ${salary}`,
+    `Disponibil: ${AVAILABILITY_LABELS[a.availability]}`,
+  ].join("\n");
+}
+
+function describeQuiz(q: QuizAnswers, language: ResultsLanguage): string {
   const exps = q.experiences
     .map(
       (e) =>
@@ -43,9 +64,7 @@ function describeQuiz(q: QuizAnswers): string {
     : "(niciunul declarat)";
   const g = q.goals;
   return `## Despre
-Locație dorită: ${q.about.location}
-Limbi: ${q.about.languages || "—"}
-Mod de lucru: ${q.about.workMode}
+${describeAbout(q.about)}
 
 ## Experiențe
 ${exps}
@@ -55,9 +74,9 @@ ${skills}
 
 ## Obiective
 Obiectiv principal: ${g.mainGoal || "—"}
+Domenii alese pe roată: ${q.domains.length ? q.domains.map(domainName).join(", ") : "—"}
 Roluri sau domenii care îl atrag: ${g.interests || "—"}
 Termen: ${g.timeframe || "—"}
-Salariu minim: ${g.minSalary || "—"}
 Îi dă energie: ${g.energizers || "—"}
 Îl seacă: ${g.drainers || "—"}
 Nu acceptă: ${g.dealBreakers || "—"}
@@ -66,12 +85,12 @@ Surprinde-mă: ${g.surpriseMe ? "da" : "nu"}
 ## CV
 ${q.cv.pdfBase64 ? "Atașat ca PDF mai sus." : q.cv.text.trim() || "Nu a încărcat CV."}
 
-Scrie tot textul în ${q.about.resultsLanguage === "en" ? "engleză" : "română"}.`;
+Scrie tot textul în ${language === "en" ? "engleză" : "română"}.`;
 }
 
 export class AnalysisError extends Error {}
 
-export async function analyzeWithClaude(quiz: QuizAnswers): Promise<Analysis> {
+export async function analyzeWithClaude(quiz: QuizAnswers, language: ResultsLanguage = "ro"): Promise<Analysis> {
   const client = new Anthropic();
 
   const content: Anthropic.Beta.BetaContentBlockParam[] = [];
@@ -82,7 +101,7 @@ export async function analyzeWithClaude(quiz: QuizAnswers): Promise<Analysis> {
       title: quiz.cv.pdfName ?? "CV",
     });
   }
-  content.push({ type: "text", text: describeQuiz(quiz) });
+  content.push({ type: "text", text: describeQuiz(quiz, language) });
 
   try {
     const response = await client.beta.messages.parse({

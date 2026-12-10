@@ -1,3 +1,5 @@
+import { EU_COUNTRIES } from "@/lib/geo/types";
+import type { About } from "@/lib/quiz/about";
 /**
  * Job sites come as suggestions; each user accepts or rejects them one by one.
  * Every source says what the app may do there, by the site's own terms:
@@ -30,15 +32,20 @@ export const SOURCE_CATALOG: SourceDef[] = [
 
 const RO = /rom[aâ]nia|bucure[sș]ti|cluj|ia[sș]i|timi[sș]oara|bra[sș]ov|constan[tț]a|craiova|sibiu|oradea/i;
 const MD = /moldova|chi[sș]in[aă]u|b[aă]l[tț]i/i;
-const EU = /europ|german|berlin|munich|m[uü]nchen|austria|netherlands|olanda|spain|spania|ital|fran/i;
+const EU_TEXT = /europ|german|berlin|munich|m[uü]nchen|austria|netherlands|olanda|spain|spania|ital|fran/i;
 
-/** The catalog sites that suit the user's location. */
-export function suggestSources(location: string): SourceDef[] {
+/** The catalog sites that suit the places picked in the quiz (or an older answer's free text). */
+export function suggestSources(about: Pick<About, "locations" | "legacyLocation">): SourceDef[] {
+  const codes = new Set(about.locations.map((p) => p.countryCode));
+  const legacy = about.legacyLocation ?? "";
+  const ro = codes.has("RO") || RO.test(legacy);
+  const md = codes.has("MD") || MD.test(legacy);
+  const eu = ro || codes.has("EU") || [...codes].some((c) => EU_COUNTRIES.has(c)) || EU_TEXT.test(legacy);
   return SOURCE_CATALOG.filter(
     (s) =>
       s.countries.includes("global") ||
-      (s.countries.includes("ro") && RO.test(location)) ||
-      (s.countries.includes("md") && MD.test(location)) ||
-      (s.countries.includes("eu") && (EU.test(location) || RO.test(location))),
+      (s.countries.includes("ro") && ro) ||
+      (s.countries.includes("md") && md) ||
+      (s.countries.includes("eu") && eu),
   );
 }

@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { AboutShape, migrateAbout } from "./about";
+import { DOMAIN_IDS } from "./domains";
 
 /** Experience types from quiz step 2. Paid work is what lifts a skill above the 3–4 band. */
 export const EXPERIENCE_KINDS = [
@@ -12,8 +14,6 @@ export const EXPERIENCE_KINDS = [
 export type ExperienceKind = (typeof EXPERIENCE_KINDS)[number];
 
 export const PAID_KINDS: readonly ExperienceKind[] = ["job", "freelance"];
-
-export const WORK_MODES = ["remote", "hibrid", "birou", "oricare"] as const;
 
 const rating = z.number().int().min(1).max(5);
 const year = z.number().int().min(1950).max(2100);
@@ -39,20 +39,24 @@ export const DeclaredSkillSchema = z.object({
 });
 export type DeclaredSkill = z.infer<typeof DeclaredSkillSchema>;
 
-export const QuizAnswersSchema = z.object({
-  about: z.object({
-    location: z.string().trim().min(1, "Scrie unde vrei să lucrezi"),
-    languages: z.string().trim().default(""),
-    workMode: z.enum(WORK_MODES),
-    resultsLanguage: z.enum(["ro", "en"]),
-  }),
+/** Answers sent before "Despre tine" was structured: the old about, and the salary that lived in goals. */
+function migrateQuiz(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object") return raw;
+  const q = raw as Record<string, unknown>;
+  return { ...q, about: migrateAbout(q.about, q.goals as { minSalary?: unknown }) };
+}
+
+export const QuizAnswersSchema = z.preprocess(migrateQuiz, z.object({
+  /** Work domains picked on the dial. Older answers have none. */
+  domains: z.array(z.enum(DOMAIN_IDS)).default([]),
+  /** Step "Despre tine": picked answers only, used as job filters (see about.ts). */
+  about: AboutShape.refine((a) => a.locations.length > 0, { message: "Alege din listă cel puțin un loc unde vrei să lucrezi." }),
   experiences: z.array(ExperienceSchema).min(1, "Adaugă cel puțin o experiență"),
   skills: z.array(DeclaredSkillSchema),
   goals: z.object({
     mainGoal: z.string().trim().default(""),
     interests: z.string().trim().default(""),
     timeframe: z.string().trim().default(""),
-    minSalary: z.string().trim().default(""),
     energizers: z.string().trim().default(""),
     drainers: z.string().trim().default(""),
     dealBreakers: z.string().trim().default(""),
@@ -64,5 +68,5 @@ export const QuizAnswersSchema = z.object({
     pdfBase64: z.string().nullable().default(null),
     pdfName: z.string().nullable().default(null),
   }),
-});
+}));
 export type QuizAnswers = z.infer<typeof QuizAnswersSchema>;

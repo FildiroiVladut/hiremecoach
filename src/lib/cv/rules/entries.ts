@@ -1,0 +1,458 @@
+import COMPANIES from "./dictionaries/companies.json";
+import PHRASES from "./dictionaries/phrases.json";
+import PLACES from "./dictionaries/places.json";
+import ROLES from "./dictionaries/roles.json";
+import type { ExperienceKind } from "@/lib/quiz/schema";
+import { roleConfidence } from "./confidence";
+import { findPeriod, findSinglePoint, stripDuration, type PeriodHit } from "./dates";
+import type { TaggedLine } from "./sections";
+import { BULLET, countMatcher, fold, trimPunct, wordsMatcher } from "./text";
+import { field, type CvDocument, type Field, type ParsedEntry, type Section } from "./types";
+
+/**
+ * Entries: every valid period anchors one. The short lines around it are its
+ * header; the header splits into fragments, and each fragment is scored as a
+ * company, a position or a location. The best assignment wins, and how clearly
+ * it won is the field's confidence.
+ */
+
+export type Role = "company" | "title" | "location";
+const ROLES_LIST: Role[] = ["company", "title", "location"];
+
+/** What the rules know beyond the dictionaries: this person's corrections, and an occupations list (ESCO). */
+export interface Knowledge {
+  learned?: Map<string, Role>;
+  isOccupation?: (folded: string) => boolean;
+}
+
+export const ENTRY_SECTIONS = new Set<Section>(["experience", "education", "projects", "volunteering", "certifications"]);
+const SCHOOL_SECTIONS = new Set<Section>(["education", "certifications"]);
+
+// ---------- dictionaries as matchers ----------
+
+/** Suffixes that are also ordinary words ("sa", "ii", "ab") only count in capitals: SA, II, AB. */
+const AMBIGUOUS = new Set(["sa", "ii", "ag", "ab", "nv", "sc", "oy", "bv", "spa"]);
+const bare = (s: string) => s.replace(/\./g, "").toLowerCase();
+const shortSuffixes = COMPANIES.suffixes.filter((s) => AMBIGUOUS.has(bare(s)));
+const longSuffixes = COMPANIES.suffixes.filter((s) => !AMBIGUOUS.has(bare(s)));
+const SHORT_SUFFIX = new RegExp(
+  `(?<![\\p{L}])(?:${shortSuffixes.map((s) => s.toUpperCase().replace(/\./g, "\\.?")).join("|")})\\.?(?![\\p{L}])`,
+  "u",
+);
+const hasSuffix = (s: string) => SHORT_SUFFIX.test(s) || wordsMatcher(longSuffixes.map((x) => x.replace(/\.$/, "")))(s.replace(/\./g, ""));
+const isKnownEmployer = wordsMatcher(COMPANIES.known);
+const hasCompanyWord = wordsMatcher(COMPANIES.keywords);
+const isInstitution = wordsMatcher(COMPANIES.institutions);
+const hasRoleWord = wordsMatcher(ROLES.keywords);
+const hasSeniority = wordsMatcher(ROLES.seniority);
+const isDegree = wordsMatcher(ROLES.degrees);
+const hasProjectWord = wordsMatcher(ROLES.projectWords);
+const PLACE_WORDS = [...PLACES.cities, ...PLACES.countries, ...PLACES.remote];
+const placeSet = new Set(PLACE_WORDS.map(fold));
+const SELF = /^(freelance|freelancer|self[- ]employed|independent|pfa|contractor|colaborator|proiect personal|personal project)$/i;
+
+/** Only places: "Bucharest", "Cluj-Napoca, Romania", "Remote". */
+const isOnlyPlace = (s: string) => {
+  const parts = fold(s)
+    .split(/\s*[,/]\s*|\s+-\s+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return parts.length > 0 && parts.every((p) => placeSet.has(p));
+};
+
+export const fragmentKey = (s: string) => fold(trimPunct(s)).replace(/\s+/g, " ");
+
+interface Fragment {
+  text: string;
+  /** Came right after "at", "@", "la", "în cadrul". */
+  afterConnector: boolean;
+  firstOfBlock: boolean;
+  bold: boolean;
+  order: number;
+}
+
+type Scores = Record<Role, number>;
+
+function scoreFragment(f: Fragment, section: Section, know: Knowledge): Scores {
+  const s: Scores = { company: 0, title: 0, location: 0 };
+  const t = f.text;
+  const school = SCHOOL_SECTIONS.has(section);
+  if (hasSuffix(t)) s.company += 4;
+  if (isKnownEmployer(t)) s.company += 3;
+  if (f.afterConnector) s.company += 2;
+  if (hasCompanyWord(t)) s.company += 1;
+  if (SELF.test(t.trim())) s.company += 2;
+  if (school && isInstitution(t) && !isDegree(t)) s.company += 4;
+  if (school) {
+    if (isDegree(t)) s.title += 4;
+  } else {
+    if (know.isOccupation?.(fold(t))) s.title += 4;
+    else if (hasRoleWord(t)) s.title += 3;
+    if (hasSeniority(t)) s.title += 1;
+  }
+  if (section === "projects" && hasProjectWord(t)) s.title += 2;
+  // Only a fragment that is all places is a location: "Orange România" is a company.
+  if (isOnlyPlace(t)) s.location += 4;
+  if (f.bold && f.firstOfBlock) {
+    s.company += 1;
+    s.title += 1;
+  }
+  // A weak prior for the most common order, "Position — Company".
+  if (f.order === 0) s.title += 0.5;
+  if (f.order === 1) s.company += 0.5;
+  const learned = know.learned?.get(fragmentKey(t));
+  if (learned) s[learned] += 5;
+  return s;
+}
+
+const CONNECTOR = /\s+(?:at|@|la|în cadrul|in cadrul)\s+/i;
+const STRONG_SEP = /\s+[—–\-/]\s+|\s*[|·]\s*/;
+
+/** A header segment → fragments. Commas split only around a place or a company ("Grano, Bucharest"). */
+function splitSegment(segment: string, base: Omit<Fragment, "text" | "afterConnector" | "order">): Omit<Fragment, "order">[] {
+  const out: Omit<Fragment, "order">[] = [];
+  const connected = segment.split(CONNECTOR);
+  connected.forEach((part, ci) => {
+    for (const piece of part.split(STRONG_SEP)) {
+      const p = trimPunct(piece);
+      if (!p) continue;
+      const commaParts = p.split(/\s*,\s+/).map(trimPunct).filter(Boolean);
+      const splitsOnComma =
+        commaParts.length > 1 && commaParts.slice(1).some((c) => isOnlyPlace(c) || hasSuffix(c) || isKnownEmployer(c));
+      const parts = splitsOnComma ? commaParts : [p];
+      parts.forEach((text, k) =>
+        out.push({ ...base, text, afterConnector: ci > 0 && k === 0 && out.filter((o) => o.afterConnector).length === 0 }),
+      );
+    }
+  });
+  return out;
+}
+
+interface Assignment {
+  company: number | null;
+  title: number | null;
+  location: number | null;
+  total: number;
+}
+
+/** Tries every mapping of fragments to {company, position, location, none} (there are at most ~6). */
+function bestAssignment(scores: Scores[]): Assignment {
+  const n = Math.min(scores.length, 6);
+  let best: Assignment = { company: null, title: null, location: null, total: -1 };
+  const choice: (Role | null)[] = new Array(n).fill(null);
+  const walk = (i: number) => {
+    if (i === n) {
+      let total = 0;
+      const a: Assignment = { company: null, title: null, location: null, total: 0 };
+      choice.forEach((r, k) => {
+        if (!r) return;
+        a[r] = k;
+        total += scores[k][r];
+      });
+      a.total = total;
+      if (total > best.total) best = a;
+      return;
+    }
+    for (const r of [null, ...ROLES_LIST]) {
+      if (r && choice.slice(0, i).includes(r)) continue;
+      choice[i] = r;
+      walk(i + 1);
+    }
+    choice[i] = null;
+  };
+  walk(0);
+  return best;
+}
+
+export interface HeaderFields {
+  organization: Field;
+  title: Field;
+  location: Field;
+}
+
+const topTwo = (s: Scores) => Object.values(s).sort((a, b) => b - a);
+
+/** Header lines → organization, position and location, each with a confidence and alternatives. */
+export function classifyHeader(
+  lines: { text: string; bold: boolean }[],
+  section: Section,
+  know: Knowledge = {},
+): HeaderFields {
+  const school = SCHOOL_SECTIONS.has(section);
+  // Education: the degree often wraps over lines above the institution, so those lines form one segment.
+  let segments = lines.map((l) => ({ text: l.text, bold: l.bold }));
+  if (school && segments.length >= 2) {
+    const inst = segments.findIndex((s) => isInstitution(s.text) || hasSuffix(s.text));
+    if (inst >= 0) {
+      // Lines after the institution that are neither a place nor a degree are its wrapped end ("… Economic / Studies").
+      let end = inst + 1;
+      while (end < segments.length && !isOnlyPlace(segments[end].text) && !isDegree(segments[end].text)) end++;
+      const institution = { text: segments.slice(inst, end).map((s) => s.text).join(" "), bold: segments[inst].bold };
+      const degree = inst > 1 ? [{ text: segments.slice(0, inst).map((s) => s.text).join(" "), bold: segments[0].bold }] : segments.slice(0, inst);
+      segments = [...degree, institution, ...segments.slice(end)];
+    }
+  }
+  const frags: Fragment[] = segments
+    .flatMap((seg, i) => splitSegment(seg.text, { firstOfBlock: i === 0, bold: seg.bold }))
+    .map((f, order) => ({ ...f, order }));
+  const empty = { organization: field("", 0), title: field("", 0), location: field("", 0) };
+  if (!frags.length) return empty;
+
+  const scores = frags.map((f) => scoreFragment(f, section, know));
+  const a = bestAssignment(scores);
+  const conf: Record<Role, number> = { company: 0, title: 0, location: 0 };
+  for (const r of ROLES_LIST) {
+    const k = a[r];
+    if (k === null) continue;
+    const [b1, b2] = topTwo(scores[k]);
+    conf[r] = scores[k][r] === b1 ? roleConfidence(b1, b2) : roleConfidence(scores[k][r], b1);
+  }
+
+  const used = () => new Set([a.company, a.title, a.location].filter((x): x is number => x !== null));
+  // Every entry has a position: a lone fragment that isn't a company or a place is the position.
+  if (frags.length === 1 && scores[0].company < 4 && scores[0].location < 4) {
+    a.title = 0;
+    a.company = null;
+    a.location = null;
+    conf.title = Math.max(conf.title, section === "projects" ? 0.85 : 0.7);
+  }
+  if (a.title === null) {
+    const free = frags.map((_, k) => k).filter((k) => !used().has(k));
+    if (free.length) {
+      const k = free.sort((x, y) => scores[y].title - scores[x].title)[0];
+      if (a.company === k) a.company = null;
+      a.title = k;
+      conf.title = roleConfidence(scores[k].title, 0);
+    }
+  }
+  // By elimination: a fairly sure position next to one unexplained fragment makes that fragment the company.
+  const unexplained = frags.map((_, k) => k).filter((k) => k !== a.title && k !== a.location && (a.company !== k || conf.company < 0.5));
+  if (conf.company < 0.5 && unexplained.length === 1 && conf.title >= 0.5) {
+    a.company = unexplained[0];
+    conf.company = 0.6;
+  } else if (a.company === null && unexplained.length) {
+    a.company = unexplained.sort((x, y) => scores[y].company - scores[x].company)[0];
+    conf.company = roleConfidence(scores[a.company].company, 0);
+  }
+  if (a.title !== null && conf.company >= 0.8 && conf.title < 0.6 && frags.length === 2) conf.title = 0.6;
+
+  const make = (r: Role): Field => {
+    const k = a[r];
+    const others = frags
+      .map((f, i) => ({ f, i }))
+      .filter(({ i }) => i !== k)
+      .sort((x, y) => scores[y.i][r] - scores[x.i][r])
+      .map(({ f }) => f.text)
+      .slice(0, 4);
+    return field(k === null ? "" : frags[k].text, k === null ? 0 : Math.round(conf[r] * 100) / 100, others);
+  };
+  return { organization: make("company"), title: make("title"), location: make("location") };
+}
+
+// ---------- summary and result ----------
+
+/**
+ * PDFs break paragraphs into lines. A line continues the one above when that
+ * one doesn't end a sentence and is long (a wrapped line) or this one starts
+ * in lower case. Bullets always start a new paragraph.
+ */
+export function paragraphs(lines: string[]): string[] {
+  const out: string[] = [];
+  let prevWasLong = false;
+  for (const raw of lines) {
+    const bullet = BULLET.test(raw);
+    const line = raw.replace(BULLET, "").trim();
+    if (!line) continue;
+    const last = out[out.length - 1];
+    const continues = !bullet && last !== undefined && !/[.!?:]$/.test(last) && (prevWasLong || /^[\p{Ll}\d(&]/u.test(line));
+    if (continues) out[out.length - 1] = last.endsWith("-") ? last + line : `${last} ${line}`;
+    else out.push(line);
+    prevWasLong = raw.length >= 60;
+  }
+  return out;
+}
+
+/** Sentences, and the clauses after a ";", so a result is one fact rather than a whole paragraph. */
+const sentencesOf = (p: string) =>
+  p
+    .split(/(?<=[.!?])\s+(?=[\p{Lu}\d])|(?<=;)\s+/u)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+const RESULT_HINT =
+  /%|\+|\b\d+\s?x\b|clien[țt]i|v[âa]nz[ăa]ri|sales|revenue|venit|cifr[ăa] de afaceri|lei|ron|€|\$|eur|usd|utilizatori|users|comenzi|orders|covers|guests|invita[țt]i|porții|staff|team|echip|led|condus|coordon|economi|saved|reduc|cre[șs]t|grew|increase|rating/i;
+const ACTION_START = new RegExp(
+  `^(?:${[...PHRASES.actionVerbs].map(fold).sort((x, y) => y.length - x.length).join("|")})(?![\\p{L}])`,
+  "u",
+);
+const genericCount = countMatcher(PHRASES.generic);
+const SKILL_HINT = /excel|sql|python|javascript|react|figma|crm|sap|autocad|photoshop|negoci|haccp|pos\b|b2b|seo|google ads|power bi|tableau/i;
+
+/** The best result with numbers (not years), as written. */
+function pickResult(sentences: string[]): string {
+  const counted = (s: string) => /\d/.test(s.replace(/\b(19|20)\d{2}\b/g, ""));
+  return (sentences.find((s) => counted(s) && RESULT_HINT.test(s)) ?? sentences.find(counted) ?? "").replace(/[.;]$/, "");
+}
+
+/** The 2–3 sentences that best say what was done there, in their order, up to 420 characters. */
+function pickSummary(sentences: string[]): string {
+  const scored = sentences.map((s, i) => {
+    const f = fold(s);
+    let score = 0;
+    if (ACTION_START.test(f.replace(/^[^\p{L}]+/u, ""))) score += 2;
+    if (/\d|%|lei|ron|€|\$/i.test(s.replace(/\b(19|20)\d{2}\b/g, ""))) score += 2;
+    if (SKILL_HINT.test(s)) score += 1;
+    score -= 2 * genericCount(s);
+    return { s, i, score };
+  });
+  const chosen: typeof scored = [];
+  let length = 0;
+  for (const c of [...scored].sort((a, b) => b.score - a.score || a.i - b.i)) {
+    if (chosen.length >= 3) break;
+    if (c.score < -1 && chosen.length) continue;
+    if (length + c.s.length > 420 && chosen.length) continue;
+    chosen.push(c);
+    length += c.s.length + 1;
+  }
+  const text = chosen
+    .sort((a, b) => a.i - b.i)
+    .map((c) => c.s)
+    .join(" ");
+  return text.length <= 420 ? text : `${text.slice(0, text.lastIndexOf(" ", 418))}…`;
+}
+
+// ---------- kinds ----------
+
+export function kindFor(section: Section, header: string): Field<ExperienceKind> {
+  if (/volunt/i.test(header)) return field("voluntariat", 0.85);
+  if (/freelanc|self[- ]employed|independent|\bpfa\b|contractor|colaborator/i.test(header)) return field("freelance", 0.85);
+  if (section === "projects") return field("proiect", 0.9);
+  if (section === "education" || section === "certifications") return field("curs", 0.9);
+  if (section === "volunteering") return field("voluntariat", 0.9);
+  return field("job", 0.8);
+}
+
+// ---------- entries ----------
+
+interface Anchor {
+  at: number;
+  hit: PeriodHit;
+  section: Section;
+  rest: string;
+  above: number[];
+  below: number[];
+}
+
+const isShortLine = (t: string) => t.length < 90 && !/[.;]$/.test(t);
+
+/** Builds entries from tagged lines. */
+export function readEntries(doc: CvDocument, tagged: TaggedLine[], know: Knowledge = {}, now = new Date()): ParsedEntry[] {
+  const isEntryLine = (t: TaggedLine) => !t.heading && t.section !== "header" && ENTRY_SECTIONS.has(t.section);
+  const anchors: Anchor[] = [];
+  // Some CVs put the period above the title; each section decides for itself, on its first entry.
+  const dateFirstIn = new Map<Section, boolean>();
+
+  for (const t of tagged) {
+    if (!isEntryLine(t)) continue;
+    const section = t.section as Section;
+    const text = t.line.text;
+    let hit = findPeriod(text, now);
+    if (!hit && text.length <= 110 && !/[.;]$/.test(text)) {
+      const single = findSinglePoint(text, now);
+      const before = single ? stripDuration(text).slice(0, single.index).trim() : "";
+      // In education a year alone or "…, 2018" is an entry; elsewhere the title must look like one ("Role · Place").
+      const titleSized = doc.layout && t.line.fontSize > doc.bodySize + 0.5;
+      if (single && (SCHOOL_SECTIONS.has(section) || titleSized || (before && /\s?·\s|\s[—–|]\s/.test(before)))) hit = single;
+    }
+    if (!hit) continue;
+    const rest = trimPunct(stripDuration(text.slice(0, hit.index) + " " + text.slice(hit.index + hit.text.length)).replace(/[()]\s*$/, ""));
+    anchors.push({ at: t.index, hit, section, rest, above: [], below: [] });
+  }
+
+  const usedLines = new Set<number>(anchors.map((a) => a.at));
+  // Same section, and on the same page the same column: a description never runs into the sidebar.
+  const sameBlock = (i: number, a: Anchor) => {
+    const l = tagged[i].line;
+    const at = tagged[a.at].line;
+    return isEntryLine(tagged[i]) && tagged[i].section === a.section && (l.page !== at.page || l.column === at.column);
+  };
+
+  anchors.forEach((a, n) => {
+    const prevEnd = n > 0 ? Math.max(anchors[n - 1].at, ...anchors[n - 1].below) : -1;
+    const school = SCHOOL_SECTIONS.has(a.section);
+    if (!dateFirstIn.has(a.section)) {
+      const prev = tagged[a.at - 1];
+      dateFirstIn.set(a.section, !a.rest && (!prev || !sameBlock(a.at - 1, a) || prev.heading));
+    }
+    if (!dateFirstIn.get(a.section) || a.rest) {
+      const max = school ? 4 : a.rest ? 1 : 2;
+      for (let i = a.at - 1; i > prevEnd && a.above.length < max; i--) {
+        if (!sameBlock(i, a) || usedLines.has(i)) break;
+        const l = tagged[i].line;
+        if (l.bullet || !isShortLine(l.text)) break;
+        // Space between this line and the header below it: it belongs to something else.
+        if (doc.layout && a.above.length && tagged[a.above[0]].line.gapAbove > 2.2 * doc.lineHeight) break;
+        const strong = doc.layout && (l.bold || l.fontSize > doc.bodySize + 0.5 || l.allCaps);
+        const orgLike = hasSuffix(l.text) || isKnownEmployer(l.text) || hasCompanyWord(l.text) || isInstitution(l.text);
+        if (!(school || !a.rest || strong || orgLike)) break;
+        a.above.unshift(i);
+      }
+    }
+    const headerCount = a.above.length + (a.rest ? 1 : 0);
+    const maxBelow = headerCount === 0 ? 2 : headerCount === 1 && doc.layout ? 1 : 0;
+    for (let i = a.at + 1; a.below.length < maxBelow && i < tagged.length; i++) {
+      if (!sameBlock(i, a) || anchors.some((x) => x.at === i)) break;
+      const l = tagged[i].line;
+      if (l.bullet || !isShortLine(l.text)) break;
+      if (headerCount > 0 && !(l.bold || l.fontSize > doc.bodySize + 0.5)) break;
+      a.below.push(i);
+    }
+    a.above.forEach((i) => usedLines.add(i));
+    a.below.forEach((i) => usedLines.add(i));
+  });
+
+  const entries: ParsedEntry[] = [];
+  anchors.forEach((a, n) => {
+    const next = anchors[n + 1];
+    const from = Math.max(a.at, ...a.below) + 1;
+    const to = next ? Math.min(next.at, ...next.above) : tagged.length;
+    const descLines: string[] = [];
+    for (let i = from; i < to; i++) {
+      if (!sameBlock(i, a)) break;
+      descLines.push(tagged[i].line.text);
+    }
+    // Plain text of a two-column page runs the next column into education; it is not a description.
+    const desc = SCHOOL_SECTIONS.has(a.section) && !doc.layout ? [] : descLines;
+
+    const headerLines = [
+      ...a.above.map((i) => tagged[i].line),
+      ...(a.rest ? [{ ...tagged[a.at].line, text: a.rest }] : []),
+      ...a.below.map((i) => tagged[i].line),
+    ];
+    // A title set larger than the body text counts as emphasised, like bold.
+    const emphasised = headerLines.map((l) => ({ text: l.text, bold: l.bold || (doc.layout && l.fontSize > doc.bodySize + 0.5) }));
+    const header = classifyHeader(emphasised, a.section, know);
+    if (!header.title.value && !header.organization.value) return;
+    const paras = paragraphs(desc);
+    const sentences = paras.flatMap(sentencesOf);
+    const result = pickResult(sentences);
+    const rest = sentences.filter((s) => s.replace(/[.;]$/, "") !== result);
+    const summary = pickSummary(rest.length ? rest : sentences);
+    const kind = kindFor(a.section, `${headerLines.map((l) => l.text).join(" ")} ${desc.join(" ")}`);
+    entries.push({
+      kind,
+      organization: header.organization,
+      title: header.title,
+      location: header.location,
+      period: field(a.hit.text.trim(), a.hit.confidence),
+      start: a.hit.start,
+      end: a.hit.ongoing ? null : a.hit.end,
+      ongoing: a.hit.ongoing,
+      summary: field(summary, summary ? 0.9 : 0),
+      result: result.length <= 200 ? result : `${result.slice(0, result.lastIndexOf(" ", 198))}…`,
+      descriptionLength: desc.join(" ").length,
+      section: a.section,
+    });
+  });
+  return entries.slice(0, 15);
+}

@@ -1,5 +1,7 @@
 import type { ExperienceKind, QuizAnswers } from "@/lib/quiz/schema";
-import type { CvImport } from "@/lib/cv/parse";
+import type { CvImport, Field } from "@/lib/cv/rules";
+import { NO_SALARY, parseLanguages, type About } from "@/lib/quiz/about";
+import { DOMAINS, type DomainId } from "@/lib/quiz/domains";
 
 /**
  * The form's working copy. Numbers stay strings while typing (an empty year
@@ -19,7 +21,22 @@ export interface DraftExperience {
   enjoyment: number;
   /** Filled in from the CV and not yet checked by the person. */
   fromCv?: boolean;
+  /** How sure the CV reading was, per field; a field leaves this once the person edits it. */
+  check?: ExperienceCheck;
 }
+
+export interface ExperienceCheck {
+  role?: Field;
+  organization?: Field;
+  period?: Field;
+  description?: Field;
+}
+
+/** Questions about the history as a whole, from the CV reading. They point at experiences by id. */
+export type DraftIssue =
+  | { type: "gap"; from: string; to: string }
+  | { type: "overlap"; a: string; b: string }
+  | { type: "no-summary"; id: string };
 
 export interface DraftSkill {
   name: string;
@@ -28,14 +45,30 @@ export interface DraftSkill {
 }
 
 export interface Draft {
-  about: QuizAnswers["about"];
+  domains: string[];
+  about: About;
   experiences: DraftExperience[];
   skills: DraftSkill[];
   goals: QuizAnswers["goals"];
   cv: { text: string; pdfName: string | null; pdfBase64: string | null };
+  /** Open questions about the history read from the CV. */
+  cvIssues: DraftIssue[];
+  /** How the CV was read: "europass", "linkedin" or "generic". */
+  cvSource: string | null;
 }
 
 export const STORAGE_KEY = "hiremecoach.quiz.v1";
+
+/** The quiz's steps, in order. Steps are named so checks don't depend on their position. */
+export const STEPS = [
+  { key: "domenii", label: "Domenii" },
+  { key: "despre", label: "Despre tine" },
+  { key: "cv", label: "CV" },
+  { key: "experiente", label: "Experiențe" },
+  { key: "skilluri", label: "Skilluri" },
+  { key: "obiective", label: "Obiective" },
+] as const;
+export type StepKey = (typeof STEPS)[number]["key"];
 
 export const emptyExperience = (id: string): DraftExperience => ({
   id,
@@ -51,29 +84,52 @@ export const emptyExperience = (id: string): DraftExperience => ({
 });
 
 export const emptyDraft = (): Draft => ({
-  about: { location: "", languages: "", workMode: "oricare", resultsLanguage: "ro" },
+  domains: [],
+  about: {
+    locations: [],
+    relocate: false,
+    needsAccommodation: false,
+    languages: [],
+    workModes: [],
+    employmentTypes: [],
+    minSalary: NO_SALARY,
+    availability: "acum",
+  },
   experiences: [emptyExperience("e1")],
   skills: [],
   goals: {
     mainGoal: "",
     interests: "",
     timeframe: "",
-    minSalary: "",
     energizers: "",
     drainers: "",
     dealBreakers: "",
     surpriseMe: true,
   },
   cv: { text: "", pdfName: null, pdfBase64: null },
+  cvIssues: [],
+  cvSource: null,
 });
 
 /** Example profile (the one from the mockup), so a visitor can try the app in one click. */
 export const exampleDraft = (): Draft => ({
+  domains: ["sales", "software", "design"],
   about: {
-    location: "Chișinău sau remote",
-    languages: "Română (nativ), engleză (B2), rusă (B1)",
-    workMode: "remote",
-    resultsLanguage: "ro",
+    locations: [
+      { name: "Chișinău", countryCode: "MD", lat: 47.005, lng: 28.858, type: "city" },
+      { name: "Remote", countryCode: "", lat: null, lng: null, type: "remote" },
+    ],
+    relocate: false,
+    needsAccommodation: false,
+    languages: [
+      { code: "ro", level: "nativ" },
+      { code: "en", level: "B2" },
+      { code: "ru", level: "B1" },
+    ],
+    workModes: ["remote", "hibrid"],
+    employmentTypes: ["full-time"],
+    minSalary: { amount: 1800, currency: "EUR", period: "luna" },
+    availability: "1-luna",
   },
   experiences: [
     {
@@ -124,22 +180,24 @@ export const exampleDraft = (): Draft => ({
     mainGoal: "Un rol care combină vânzările cu partea tehnică",
     interests: "Sales Engineer, automatizări, product",
     timeframe: "În 3 luni",
-    minSalary: "1.800 € net",
     energizers: "Să rezolv probleme reale pentru clienți, demo-urile",
     drainers: "Cold calling toată ziua",
     dealBreakers: "Program fix la birou, 9–18",
     surpriseMe: true,
   },
   cv: { text: "", pdfName: null, pdfBase64: null },
+  cvIssues: [],
+  cvSource: null,
 });
 
 const toYear = (s: string) => (s.trim() === "" ? NaN : Number(s));
 
 /** Problems that block moving past a step, in the user's words. */
-export function stepError(step: number, d: Draft): string | null {
+export function stepError(step: StepKey, d: Draft): string | null {
   const now = new Date().getFullYear();
-  if (step === 0 && !d.about.location.trim()) return "Scrie unde vrei să lucrezi.";
-  if (step === 1) {
+  if (step === "domenii" && d.domains.length === 0) return "Alege cel puțin un domeniu pe roată.";
+  if (step === "despre" && d.about.locations.length === 0) return "Alege din listă cel puțin un loc unde vrei să lucrezi.";
+  if (step === "experiente") {
     if (d.experiences.length === 0) return "Adaugă cel puțin o experiență.";
     for (const [i, e] of d.experiences.entries()) {
       const label = e.role.trim() || `Experiența ${i + 1}`;
@@ -152,7 +210,7 @@ export function stepError(step: number, d: Draft): string | null {
       }
     }
   }
-  if (step === 2) {
+  if (step === "skilluri") {
     const bad = d.skills.find((s) => s.name.trim() && !(Number(s.years) >= 0));
     if (bad) return `${bad.name}: scrie câți ani.`;
   }
@@ -161,6 +219,7 @@ export function stepError(step: number, d: Draft): string | null {
 
 export function toAnswers(d: Draft): QuizAnswers {
   return {
+    domains: d.domains.filter((x): x is DomainId => DOMAINS.some((dom) => dom.id === x)),
     about: d.about,
     experiences: d.experiences.map((e) => ({
       id: e.id,
@@ -196,23 +255,33 @@ export function applyCvImport(
 ): Draft {
   const kept = mode === "add" ? d.experiences.filter((e) => !isBlank(e)) : [];
   let n = Math.max(0, ...d.experiences.map((e) => Number(e.id.slice(1)) || 0));
-  const imported: DraftExperience[] = data.experiences.map((e) => ({
+  const imported: DraftExperience[] = data.experiences.map(({ check, ...e }) => ({
     ...emptyExperience(`e${++n}`),
     ...e,
     fromCv: true,
+    check,
   }));
+  const idOf = (i: number) => imported[i]?.id;
+  const cvIssues: DraftIssue[] = data.issues.flatMap((issue): DraftIssue[] => {
+    if (issue.type === "gap") return [issue];
+    if (issue.type === "overlap") return idOf(issue.a) && idOf(issue.b) ? [{ type: "overlap", a: idOf(issue.a)!, b: idOf(issue.b)! }] : [];
+    return idOf(issue.entry) ? [{ type: "no-summary", id: idOf(issue.entry)! }] : [];
+  });
   const have = new Set(d.skills.map((s) => s.name.trim().toLowerCase()));
   const newSkills = data.skills
     .filter((s) => !have.has(s.name.trim().toLowerCase()))
     .map((s) => ({ name: s.name, years: s.years, selfRating: 3 }));
   return {
     ...d,
-    about: { ...d.about, languages: d.about.languages.trim() || data.languages },
+    // Languages from the CV only fill an empty list: what the person picked stays.
+    about: { ...d.about, languages: d.about.languages.length ? d.about.languages : parseLanguages(data.languages) },
     experiences: imported.length ? [...kept, ...imported] : d.experiences,
     skills: [...d.skills, ...newSkills],
     cv: pdf
       ? { ...d.cv, pdfName: pdf.name, pdfBase64: pdf.base64 }
       : { ...d.cv, text: d.cv.text.trim() || data.text },
+    cvIssues: imported.length ? (mode === "add" ? [...d.cvIssues, ...cvIssues] : cvIssues) : d.cvIssues,
+    cvSource: data.source,
   };
 }
 
