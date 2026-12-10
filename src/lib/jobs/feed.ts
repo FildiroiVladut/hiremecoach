@@ -90,3 +90,38 @@ export function searchedSources(ran: readonly string[], names: ReadonlyMap<strin
   if (ran.includes("ats") && atsBoards) parts.push(`${atsBoards} ${atsBoards === 1 ? "site de firmă" : "site-uri de firme"}`);
   return [...new Set(parts)].join(", ");
 }
+
+/** The sources a board asks, before asking: in scope, with their keys, company boards only for office fields. */
+export function askedSources<S extends { id: string; scope: "ro" | "remote" | "abroad"; needsKey?: string[] }>(
+  sources: readonly S[],
+  scope: { remote: boolean; abroad: boolean },
+  env: Record<string, string | undefined>,
+  ats: boolean,
+): S[] {
+  return sources.filter((s) => (s.scope === "ro" || (s.scope === "remote" ? scope.remote : scope.abroad)) && !s.needsKey?.some((k) => !env[k]) && (s.id !== "ats" || ats));
+}
+
+export type SourceState = "wait" | "ok" | "error";
+
+/** "Jooble ✓ · Site-uri de firme …": one line while the feed fills. */
+export function statusLine(states: readonly { name: string; state: SourceState }[]): string {
+  return states.map((s) => `${s.name} ${s.state === "ok" ? "✓" : s.state === "wait" ? "…" : "nu răspunde"}`).join(" · ");
+}
+
+/** Cards from a source join the board: each job once (the newer card wins), best score first. */
+export function mergeCards<C extends { jobId: number; match: { score: number } }>(had: readonly C[], incoming: readonly C[]): C[] {
+  const by = new Map(had.map((c) => [c.jobId, c]));
+  for (const c of incoming) by.set(c.jobId, c);
+  return [...by.values()].sort((a, b) => b.match.score - a.match.score);
+}
+
+/**
+ * "Remote · 26 țări" for a remote job's long country list; `full` keeps every
+ * name for the title attribute. An office address ("Str. X, nr. 5, Sector 1,
+ * București") is not a country list and stays as it is.
+ */
+export function placeLine(location: string, remote: boolean): { text: string; full?: string } {
+  const parts = location.split(/\s*[,;|]\s*/).filter(Boolean);
+  if (parts.length <= 3 || !(remote || /remote/i.test(location))) return { text: location };
+  return { text: `Remote · ${parts.filter((p) => !/^remote$/i.test(p)).length} țări`, full: location };
+}

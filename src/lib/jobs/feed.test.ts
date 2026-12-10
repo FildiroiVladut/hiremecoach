@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PACKS } from "@/data/packs";
 import { loadEsco } from "./esco";
-import { atsAllowed, fieldGate, isTooFar, searchedSources, searchRoles, splitDeck, type RoleLite } from "./feed";
+import { askedSources, atsAllowed, fieldGate, isTooFar, mergeCards, placeLine, searchedSources, searchRoles, splitDeck, statusLine, type RoleLite } from "./feed";
 import { matchJob, resolveProfile, type JobProfile } from "./jobMatch";
 import { pickPacks } from "./pack";
 import { parseJob } from "./parse";
@@ -54,7 +54,7 @@ describe("A3: the feed searches your roles and keeps what's near", () => {
     expect(all.find((c) => c.id === "it-en-2")!.tooFar).toBe(false);
     expect(ids(splitDeck(all, 15).main)).toContain("chef-ro-1");
   });
-  it("a short kitchen ad (skills only inferred) is listed in the drawer, not counted as 'nothing you have'", () => {
+  it("B8: a short kitchen ad (skills only inferred) reaches the deck on the person's kitchen roles", () => {
     const text = "Restaurant in Bucuresti cauta Executive Sous Chef cu experienta, program flexibil.";
     const parsed = parseJob({ title: "Executive Sous Chef", text }, PACKS, esco);
     const gate = fieldGate(["hospitality"], ROLES, searchRoles(ROLES), PACKS, esco);
@@ -62,8 +62,9 @@ describe("A3: the feed searches your roles and keeps what's near", () => {
     const card = { ...c, tooFar: isTooFar(c, gate) };
     expect(card.tooFar).toBe(false);
     expect(card.stated).toBe(0);
-    const { far, low } = splitDeck([card], 15);
-    expect([far.length, low.length]).toEqual([1, 0]);
+    expect(card.match.score).toBeGreaterThanOrEqual(50);
+    const { main, far, low } = splitDeck([card], 15);
+    expect([main.length, far.length, low.length]).toEqual([1, 0, 0]);
   });
   it("a pasted job is always in the deck", () => {
     const pasted = { ...cards(["hospitality"]).find((c) => c.id === "driver-ro-1")!, source: "paste" };
@@ -73,5 +74,29 @@ describe("A3: the feed searches your roles and keeps what's near", () => {
   it("an empty deck is possible and says what was searched", () => {
     expect(splitDeck(cards(["hospitality"]).filter((c) => c.id !== "chef-ro-1"), 15).main).toEqual([]);
     expect(searchedSources(["jooble", "ats", "jooble"], new Map([["jooble", "Jooble"]]), 5)).toBe("Jooble, 5 site-uri de firme");
+  });
+});
+
+describe("B8: feed helpers", () => {
+  it("a remote job's long country list reads 'Remote · n țări'; an address stays", () => {
+    const list = "Austria, Belgium, Bulgaria, Croatia, Cyprus, Czechia";
+    expect(placeLine(list, true)).toEqual({ text: "Remote · 6 țări", full: list });
+    expect(placeLine("Str. Lipscani, nr. 5, Sector 3, București", false)).toEqual({ text: "Str. Lipscani, nr. 5, Sector 3, București" });
+    expect(placeLine("Romania, Germany", true)).toEqual({ text: "Romania, Germany" });
+  });
+  it("cards from each source join once, best first", () => {
+    const c = (jobId: number, score: number) => ({ jobId, match: { score } });
+    expect(mergeCards([c(1, 40), c(2, 70)], [c(3, 90), c(1, 55)]).map((x) => [x.jobId, x.match.score])).toEqual([[3, 90], [2, 70], [1, 55]]);
+  });
+  it("the status line and the sources asked", () => {
+    expect(statusLine([{ name: "Jooble", state: "ok" }, { name: "Site-uri de firme", state: "wait" }, { name: "Remotive", state: "error" }])).toBe("Jooble ✓ · Site-uri de firme … · Remotive nu răspunde");
+    const src = [
+      { id: "jooble", scope: "ro" as const, needsKey: ["JOOBLE_KEY_RO"] },
+      { id: "careerjet", scope: "ro" as const, needsKey: ["CAREERJET_KEY"] },
+      { id: "ats", scope: "ro" as const },
+      { id: "remotive", scope: "remote" as const },
+    ];
+    expect(askedSources(src, { remote: false, abroad: false }, { JOOBLE_KEY_RO: "k" }, false).map((s) => s.id)).toEqual(["jooble"]);
+    expect(askedSources(src, { remote: true, abroad: false }, { JOOBLE_KEY_RO: "k" }, true).map((s) => s.id)).toEqual(["jooble", "ats", "remotive"]);
   });
 });

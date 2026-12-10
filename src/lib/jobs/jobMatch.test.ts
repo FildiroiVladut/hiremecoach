@@ -3,7 +3,7 @@ import { PACKS } from "@/data/packs";
 import { computeFitParts, skillCoverage } from "@/lib/scoring/fit";
 import { loadEsco } from "./esco";
 import { parseJob } from "./parse";
-import { confirmSkill, matchJob, resolveProfile, verdictOf, type JobProfile } from "./jobMatch";
+import { confirmSkill, dedupeNear, matchJob, nearSame, resolveProfile, scoreOf, verdictOf, type JobProfile } from "./jobMatch";
 import JOBS from "./__fixtures__/jobs.json";
 import PROFILE from "./__fixtures__/profile-chef-pm.json";
 
@@ -92,5 +92,46 @@ describe("J3: compound skill names", () => {
     const m = score("chef-ro-1", p);
     expect(m.missing.map((x) => x.label)).toEqual([]);
     expect(m.score).toBeGreaterThanOrEqual(80);
+  });
+});
+
+describe("B8: honest score breakdown", () => {
+  it("parts the ad doesn't ask about are null ('—') and left out of the score", () => {
+    const base = job("chef-ro-1").parsed;
+    const parsed = { ...base, minYears: null, seniority: null, languages: [], place: { remote: null } };
+    const m = matchJob(profile, { id: "quiet", parsed }, PACKS);
+    expect(m.parts).toMatchObject({ years: null, level: null, lang: null, place: null });
+    // Only skills are left: the score is the skill part, not lifted by four free 100s.
+    expect(m.score).toBe(m.parts.skills);
+    expect(scoreOf({ skills: 27, years: null, level: null, lang: null, place: null })).toBe(27);
+    expect(scoreOf({ skills: 27, years: 100, level: 100, lang: 100, place: 100 })).toBe(56);
+  });
+  it("an office ad that asks nothing else no longer scores like a fit for a chef", () => {
+    const text = "Purchasing Project Manager. You will drive project management, project management principles and supplier negotiation across plants.";
+    const m = matchJob(profile, { id: "pm", parsed: parseJob({ title: "Purchasing Project Manager", text }, PACKS, esco), text }, PACKS);
+    expect(m.score).toBeLessThan(50);
+  });
+  it("a short ad for a role the person has done is scored from the role, a far one is not", () => {
+    const sous = "Căutăm sous chef pentru restaurant cu 60 de locuri.";
+    const m = matchJob(profile, { id: "s", parsed: parseJob({ title: "Sous chef", text: sous, location: "București" }, PACKS, esco), text: sous }, PACKS);
+    expect(m.score).toBeGreaterThanOrEqual(50);
+    expect(m.why[0]).toMatch(/^Ai lucrat ca /);
+    const drive = "Angajăm șofer camion internațional, categoria CE.";
+    expect(matchJob(profile, { id: "d", parsed: parseJob({ title: "Șofer camion internațional", text: drive }, PACKS, esco), text: drive }, PACKS).score).toBeLessThan(30);
+  });
+});
+
+describe("B8: 'De ce tu' without near-duplicates", () => {
+  it("same root words ≥ 2/3 are one idea; the highest level stays", () => {
+    expect(nearSame("project management", "project management principles")).toBe(true);
+    expect(nearSame("project management", "project management methodology")).toBe(true);
+    expect(nearSame("project management", "stock control")).toBe(false);
+    const items = [
+      { label: "project management principles", level: 5 },
+      { label: "project management", level: 8 },
+      { label: "project management methodology", level: 6 },
+      { label: "stock control", level: 7 },
+    ];
+    expect(dedupeNear(items, (x) => x.label, (x) => x.level)).toEqual([{ label: "project management", level: 8 }, { label: "stock control", level: 7 }]);
   });
 });

@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
-import { loadBoard } from "@/lib/jobs/board";
+import { boardShell } from "@/lib/jobs/board";
 import { getUserId } from "@/lib/session";
-import { JobBoard } from "./Board";
+import { JobBoard, Skeletons } from "./Board";
 
 export const metadata: Metadata = { title: "Joburi" };
 
@@ -12,7 +11,7 @@ export default function JobsPage() {
   return (
     <main className="mx-auto max-w-[1200px] px-4 pt-4 pb-24 sm:px-10">
       <h1 className="sr-only">Joburi</h1>
-      <Suspense fallback={<p className="label">Caut joburi…</p>}>
+      <Suspense fallback={<Skeletons />}>
         <BoardView />
       </Suspense>
     </main>
@@ -21,8 +20,8 @@ export default function JobsPage() {
 
 async function BoardView() {
   const userId = await getUserId();
-  const h = await headers();
-  const board = userId ? await loadBoard(userId, undefined, { ip: h.get("x-forwarded-for")?.split(",")[0]?.trim(), ua: h.get("user-agent") ?? undefined }) : null;
+  // The shell only: the page asks each source itself and shows its cards as they come.
+  const board = userId ? await boardShell(userId) : null;
   if (!board) {
     return (
       <section className="flex max-w-xl flex-col items-start gap-4 bg-[#1a1918] p-8">
