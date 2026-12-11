@@ -46,7 +46,7 @@ export function LockIn({ draft, before, id, onAnother, onBack, now = new Date() 
             </p>
           </div>
           <div className="bg-bone p-5 text-[#0a0a0a]" aria-live="polite">
-            <p className="label m-0 !text-[10px] !text-[#0a0a0a]">Putere profil</p>
+            <p className="label m-0 !text-[10px] !text-[#0a0a0a]" title="Cât de complet e profilul: rol, tip, firmă, perioadă, ce ai făcut, cât ți-a plăcut">Profil complet</p>
             <p className="display m-0 text-[clamp(3rem,6vw,5rem)] leading-none tabular-nums !text-[#0a0a0a]">{Math.round(shown)}%</p>
             <p className="m-0 font-mono text-[12px]">{to > from ? `+${to - from} față de ${from}%` : `${to}%`}</p>
           </div>

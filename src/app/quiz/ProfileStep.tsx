@@ -340,7 +340,7 @@ export function ProfileStep({
           <StatTile value={stats.domains} label="domenii" />
           {/* Duplicates joined from several sources; nothing to say when there were none (C3). */}
           {stats.merged > 0 && <StatTile value={stats.merged} label="dubluri unite" />}
-          <StatTile value={strength} label="% putere" title="Cât de complet e profilul: perioade, cifre, confirmări" />
+          <StatTile value={strength} label="% profil complet" title="Cât de complet e profilul: rol, tip, firmă, perioadă, ce ai făcut, cât ți-a plăcut" />
         </div>
       </header>
 

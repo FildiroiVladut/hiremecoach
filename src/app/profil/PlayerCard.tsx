@@ -50,7 +50,7 @@ export function PlayerCard({ r, previousStrength }: { r: Results; previousStreng
         {r.strength !== null && (
           <div className="mt-6 flex items-end justify-between border-t border-[#0a0a0a]/20 pt-4">
             <div>
-              <p className="label m-0 !text-[9px] !text-[#0a0a0a]">Puterea profilului</p>
+              <p className="label m-0 !text-[9px] !text-[#0a0a0a]" title="Cât de complet e profilul: rol, tip, firmă, perioadă, ce ai făcut, cât ți-a plăcut">Profil complet</p>
               <p className="display m-0 text-6xl !text-[#0a0a0a]">
                 <StrengthCount to={r.strength} from={previousStrength} />%
               </p>

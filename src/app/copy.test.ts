@@ -15,4 +15,7 @@ describe("UI copy", () => {
   it("E2: experiences are saved, never 'blocked' (no Bloc… word, no blochează / blocat)", () => {
     expect(hits(/Bloc(?!k)|\b[bB]loc(?:hea|hez|at)/)).toEqual([]);
   });
+  it("E3: the profile metric is 'profil complet', never 'putere'", () => {
+    expect(hits(/[pP]utere|PUTERE/)).toEqual([]);
+  });
 });

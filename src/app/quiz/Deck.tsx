@@ -260,7 +260,7 @@ export function Deck({
                 <label className="flex flex-col gap-1">
                   <span className="flex justify-between">
                     <span className="label !text-[10px]">Un număr</span>
-                    {gain.metric ? <span className="label !text-[10px] !text-bone">+{gain.metric}% putere</span> : null}
+                    {gain.metric ? <span className="label !text-[10px] !text-bone">+{gain.metric}% profil complet</span> : null}
                   </span>
                   <input className="field" value={exp.result} placeholder="ex. ~400 de oferte pe lună" onChange={(e) => patch({ result: e.target.value })} />
                 </label>
