@@ -16,8 +16,8 @@ type Edit = (f: (cv: CvDraft) => CvDraft) => void;
 type Drag = { kind: "exp"; from: number } | { kind: "bullet"; expId: string; from: number } | { kind: "skill"; from: number } | { kind: "pool"; item: PoolItem } | { kind: "hidden"; expId: string };
 
 const L = {
-  ro: { experience: "Experiență", skills: "Competențe", languages: "Limbi", certificates: "Certificări", recognitions: "Recunoașteri", education: "Educație", summary: "Profil" },
-  en: { experience: "Experience", skills: "Skills", languages: "Languages", certificates: "Certificates", recognitions: "Recognitions", education: "Education", summary: "Profile" },
+  ro: { experience: "Experiență", skills: "Competențe", languages: "Limbi", certificates: "Certificări", recognitions: "Bucătării recunoscute", education: "Educație", summary: "Profil" },
+  en: { experience: "Experience", skills: "Skills", languages: "Languages", certificates: "Certificates", recognitions: "Recognised kitchens", education: "Education", summary: "Profile" },
 };
 const MODES: { mode: ExpMode; label: string; title: string }[] = [
   { mode: "full", label: "Complet", title: "Cu rândurile lui" },
@@ -253,10 +253,11 @@ export function CvEditor({
             <p className="m-0">{cv.certificates.join(" · ")}</p>
           </>
         )}
-        {cv.recognitions.length > 0 && (
+        {/* The places' awards, by place: never the person's own (B9). */}
+        {(cv.kitchens?.length ?? 0) > 0 && (
           <>
             <h3 className={section}>{t.recognitions}</h3>
-            <p className="m-0">{cv.recognitions.join(" · ")}</p>
+            <p className="m-0">{cv.kitchens!.map((k) => `${k.org} (${k.awards.join(", ")})`).join(" · ")}</p>
           </>
         )}
       </div>

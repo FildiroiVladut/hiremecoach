@@ -200,3 +200,15 @@ describe("B1: roles grouped under a lead on /profil", () => {
     expect(grouped.experiences.length).toBe(base.experiences.length);
   });
 });
+
+describe("B9: a restaurant's awards stay the restaurant's", () => {
+  it("listed by place, never as the person's own, never under 'Freelance'", () => {
+    const { cv } = draft("chef-ro-1");
+    expect(cv.recognitions).toEqual([]);
+    const awarded = master.experiences.filter((e) => e.recognitions?.length && !/^freelance/i.test(e.organization));
+    expect(awarded.length).toBeGreaterThan(0);
+    expect(cv.kitchens!.length).toBeGreaterThan(0);
+    expect(cv.kitchens!.every((k) => k.org && !/freelance/i.test(k.org) && k.awards.length)).toBe(true);
+    for (const k of cv.kitchens!) expect(awarded.some((e) => e.organization.startsWith(k.org) && k.awards.every((a) => e.recognitions!.includes(a)))).toBe(true);
+  });
+});

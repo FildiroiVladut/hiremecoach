@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { CvDraft } from "@/lib/tailor/cv";
+import { coverageOf, coverCount, type CoverCount } from "@/lib/tailor/coverage";
 import type { Letter, LetterParagraph } from "@/lib/tailor/letter";
 import { STUDENT_LABELS, STUDENT_STATUS, type StudentStatus } from "@/lib/quiz/about";
 import type { TailorView } from "@/lib/tailor/store";
@@ -104,19 +105,9 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // ---- coverage: a must-have counts once a confirmed bullet on the page covers it (or the skills list does) ----
-  const coverage = useMemo(
-    () =>
-      cv.coverage.map((c) => {
-        const bullets = cv.experiences.flatMap((e) => (e.mode === "full" ? e.bullets : e.mode === "line" && e.lineBullet ? [e.lineBullet] : []).map((b) => ({ e, b })));
-        const hit = bullets.find((x) => x.b.reqIds.includes(c.reqId) && x.b.state === "confirmed") ?? bullets.find((x) => x.b.reqIds.includes(c.reqId));
-        const state: "done" | "proposed" | "skills" | "open" = hit ? (hit.b.state === "confirmed" ? "done" : "proposed") : c.coveredBy === "skills" ? "skills" : "open";
-        return { ...c, state, expId: hit?.e.expId ?? null };
-      }),
-    [cv],
-  );
-  const done = coverage.filter((c) => c.state === "done" || c.state === "skills").length;
-  const pct = coverage.length ? Math.round((100 * done) / coverage.length) : 100;
+  // ---- coverage: covered once the page has evidence, proposed or confirmed, so it agrees with the score (B9) ----
+  const coverage = useMemo(() => coverageOf(cv), [cv]);
+  const count = coverCount(coverage);
 
   const setPara = (i: number, f: (p: LetterParagraph) => LetterParagraph) => {
     const paragraphs = letter.paragraphs.map((p, k) => (k === i ? f(p) : p));
@@ -334,11 +325,9 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
             <div className="flex items-end justify-between gap-3">
               <div>
                 <p className="label m-0">Ce cer</p>
-                <p className="m-0 font-mono text-sm text-body">
-                  {done} din {coverage.length} acoperite
-                </p>
+                <p className="m-0 font-mono text-sm text-body">{count.line}</p>
               </div>
-              <Bars pct={pct} />
+              <Bars count={count} />
             </div>
             <ul className="m-0 flex list-none flex-col gap-1 p-0">
               {coverage.map((c) => (
@@ -398,12 +387,16 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
   );
 }
 
-function Bars({ pct }: { pct: number }) {
-  const on = Math.round(pct / 10);
+/** Ten bars: bone for confirmed, grey for proposed, dark for open. */
+function Bars({ count }: { count: CoverCount }) {
+  const of = (n: number) => (count.total ? Math.round((10 * n) / count.total) : 10);
+  const sure = of(count.confirmed);
+  const on = of(count.covered);
+  const pct = count.total ? Math.round((100 * count.covered) / count.total) : 100;
   return (
-    <div className="flex h-8 items-end gap-1" role="meter" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Acoperire">
+    <div className="flex h-8 items-end gap-1" role="meter" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Acoperire" aria-valuetext={count.line}>
       {Array.from({ length: 10 }, (_, i) => (
-        <span key={i} className={`w-2 transition-colors duration-300 ${i < on ? "bg-bone" : "bg-[#3a3835]"}`} style={{ height: `${40 + i * 6}%` }} />
+        <span key={i} className={`w-2 transition-colors duration-300 ${i < sure ? "bg-bone" : i < on ? "bg-[#8a8780]" : "bg-[#3a3835]"}`} style={{ height: `${40 + i * 6}%` }} />
       ))}
     </div>
   );

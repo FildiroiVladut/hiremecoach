@@ -49,7 +49,10 @@ export interface CvDraft {
   skillPool: string[];
   languages: string[];
   certificates: string[];
+  /** Never filled any more (B9): a restaurant's awards are not the person's. Kept so older saved drafts still parse. */
   recognitions: string[];
+  /** "La Ripa (Michelin Guide, Gambero Rosso)": the awarded places the person worked in, by role. */
+  kitchens?: { org: string; awards: string[] }[];
   coverage: { reqId: string; label: string; coveredBy: string | null }[];
   /** For a must-have no bullet covers: the person's own line that proves it, from an experience, to propose on click. */
   proposals: { reqId: string; expId: string; text: string; reqIds: string[]; hasFact: boolean }[];
@@ -344,7 +347,16 @@ export function tailorCv(master: MasterProfile, resolved: ResolvedProfile, job: 
   // ---- languages, certificates, recognitions, education ----
   const languages = master.languages.map((l) => languageLine(l.code, l.level, lang));
   const certificates = job.parsed.certificates.filter((c) => master.skills.some((s) => fold(s.name).includes(fold(c).replace(/^permis /, ""))));
-  const recognitions = [...new Set(paid.filter((e) => scored.find((x) => x.e === e)?.onField).flatMap((e) => e.recognitions ?? []))];
+  const kitchens = paid
+    // A freelance role is not a place: its awards (if any) are not a kitchen's.
+    .filter((e) => scored.find((x) => x.e === e)?.onField && e.recognitions?.length && e.organization.trim() && !/^(freelance|self-employed|independent|pfa)\b/i.test(e.organization.trim()))
+    .reduce<{ org: string; awards: string[] }[]>((out, e) => {
+      const org = e.organization.split(/\s*,\s*/)[0].trim();
+      const at = out.find((k) => k.org.toLowerCase() === org.toLowerCase());
+      if (at) at.awards = [...new Set([...at.awards, ...e.recognitions!])];
+      else out.push({ org, awards: [...new Set(e.recognitions!)] });
+      return out;
+    }, []);
   const education = master.experiences
     .filter((e) => e.kind === "curs" && /degree|licen|master|facult|universit|bachelor|diplom/i.test(`${e.role} ${e.organization}`))
     .map((e) => ({ title: e.role.split(/\s*,\s*/)[0], org: e.organization, period: periodOf(e, lang) }));
@@ -396,7 +408,8 @@ export function tailorCv(master: MasterProfile, resolved: ResolvedProfile, job: 
     skillPool,
     languages,
     certificates,
-    recognitions,
+    recognitions: [],
+    kitchens,
     coverage,
     proposals,
     pool,
