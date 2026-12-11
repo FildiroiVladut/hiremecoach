@@ -239,6 +239,11 @@ export function JobBoard({ initial }: { initial: Board }) {
           {!visible.length && loading ? "Caut joburi" : `${visible.length} ${visible.length === 1 ? "job" : "joburi"}`}
           {board.roles.length > 0 ? ` pentru ${board.roles.join(", ")}` : ""}
           {board.narrowed && <span className="mt-1 block !text-[9px]">Căutare restrânsă azi: limită Jooble</span>}
+          {board.salary && (
+            <span className="mt-1 block !text-[9px]" data-salary title="Din anunțurile cu salariu din ultimele 90 de zile. Brutul e trecut în net (× 0,585); unde anunțul nu spune, îl luăm ca net.">
+              {board.salary}
+            </span>
+          )}
           {board.sources.length > 0 && (
             <span className="mt-1 block !text-[9px]" aria-live="polite" data-feed-status>
               {statusLine(board.sources.map((s) => ({ name: s.name, state: states[s.id] ?? "wait" })))}

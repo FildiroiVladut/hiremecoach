@@ -18,6 +18,7 @@ import { fetchPage, fromText } from "./sources/paste";
 import { DEFAULT_SCOPE } from "./sources/types";
 import { moveEntry } from "./pipeline";
 import { isExpired, isStale } from "./freshness";
+import { benchmarkLines, currencyOf, salaryAds } from "./benchmarkDb";
 import { fmtDate } from "@/lib/dates";
 import { reqRo } from "@/lib/labels";
 
@@ -58,6 +59,8 @@ export interface Board {
   roles: string[];
   /** Few Jooble calls left today: only the top queries run ("Căutare restrânsă azi"). */
   narrowed: boolean;
+  /** D3: what the top direction pays here ("Head Chef · București · median …"), or null. */
+  salary: string | null;
   /** "Jooble, 5 site-uri de firme": what was asked. */
   searched: string;
   searchLinks: { label: string; url: string; scope: "ro" | "abroad" }[];
@@ -137,7 +140,9 @@ export async function boardShell(userId: string, scopeIn?: JobScope, focus?: num
   const ats = atsAllowed(p.packs);
   const asked = askedSources(SOURCES, scope, process.env, ats);
   const boards = ats ? p.packs.flatMap((pk) => pk.sources.atsBoards ?? []).length : 0;
-  const left = asked.some((s) => s.id.startsWith("jooble")) ? await joobleLeft() : JOOBLE_DAILY_MAX;
+  const [left, ads] = await Promise.all([asked.some((s) => s.id.startsWith("jooble")) ? joobleLeft() : JOOBLE_DAILY_MAX, salaryAds()]);
+  const lead = firstRole(p.searched, p.data.directions.find((d) => d.id === focus)?.role)[0] ?? null;
+  const salary = lead ? (benchmarkLines(ads, [lead], city, currencyOf(p.data.profile.quizAnswers.about.minSalary)).get(lead) ?? null) : null;
   const seen = new Set<string>();
   const links = p.packs.flatMap((pk) => pk.searchLinks).filter((l) => (l.scope === "ro" || scope.abroad) && !seen.has(l.label) && !!seen.add(l.label));
   return {
@@ -146,6 +151,7 @@ export async function boardShell(userId: string, scopeIn?: JobScope, focus?: num
     topRole: p.topRole,
     roles: firstRole(p.searched, p.data.directions.find((d) => d.id === focus)?.role),
     narrowed: narrowed(left),
+    salary,
     searched: searchedSources(asked.map((s) => s.id), NAMES, boards),
     searchLinks: links.map((l) => ({ ...l, url: fill(l.url, p.topRole ?? "", city ?? "") })),
     sources: asked.map((s) => ({ id: s.id, name: s.id === "ats" ? "Site-uri de firme" : s.name })),

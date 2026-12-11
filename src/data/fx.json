@@ -1,0 +1,5 @@
+{
+  "_note": "Value of one unit in EUR, set by hand. Used to compare and convert salaries, never to show live rates. Update when a rate moves by more than ~5%.",
+  "updated": "2026-12",
+  "eurPer": { "EUR": 1, "RON": 0.2, "USD": 0.86, "GBP": 1.15 }
+}

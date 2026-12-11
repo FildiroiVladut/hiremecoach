@@ -57,8 +57,15 @@ export const PackSchema = z
         }),
       )
       .optional(),
+    /**
+     * D3: a starting salary range per role, lei net per month, before the jobs table has 5 ads
+     * with a salary. `mare` = the big cities (CITY_TIER in benchmark.ts), `mic` = the rest.
+     * Set by hand; always shown as "sursă: estimare inițială".
+     */
+    salarySeed: z.record(z.string(), z.object({ mare: z.tuple([z.number().positive(), z.number().positive()]), mic: z.tuple([z.number().positive(), z.number().positive()]) })).optional(),
   })
   .strict()
+  .refine((p) => Object.keys(p.salarySeed ?? {}).every((id) => id in (p.roles ?? {})), { message: "salary seeds must be for roles of the same pack" })
   .refine((p) => Object.values(p.roles ?? {}).every((r) => r.neighbours.every((n) => n in (p.roles ?? {}))), { message: "role neighbours must be roles of the same pack" })
   // Alias keys are matched on folded text: lower case, no diacritics.
   .refine((p) => [...Object.keys(p.skillAliases), ...Object.keys(p.titleAliases)].every((k) => k === k.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")), {

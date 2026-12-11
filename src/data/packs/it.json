@@ -886,5 +886,177 @@
         "web-developer"
       ]
     }
+  },
+  "salarySeed": {
+    "software-developer": {
+      "mare": [
+        8000,
+        14000
+      ],
+      "mic": [
+        6500,
+        11000
+      ]
+    },
+    "web-developer": {
+      "mare": [
+        6000,
+        11000
+      ],
+      "mic": [
+        5000,
+        9000
+      ]
+    },
+    "user-interface-developer": {
+      "mare": [
+        7000,
+        12000
+      ],
+      "mic": [
+        6000,
+        10000
+      ]
+    },
+    "mobile-application-developer": {
+      "mare": [
+        7500,
+        13000
+      ],
+      "mic": [
+        6000,
+        10500
+      ]
+    },
+    "software-tester": {
+      "mare": [
+        5500,
+        9000
+      ],
+      "mic": [
+        4500,
+        7500
+      ]
+    },
+    "data-analyst": {
+      "mare": [
+        6000,
+        10000
+      ],
+      "mic": [
+        5000,
+        8500
+      ]
+    },
+    "business-analyst": {
+      "mare": [
+        7000,
+        11000
+      ],
+      "mic": [
+        6000,
+        9000
+      ]
+    },
+    "data-engineer": {
+      "mare": [
+        9000,
+        15000
+      ],
+      "mic": [
+        7500,
+        12000
+      ]
+    },
+    "devops-engineer": {
+      "mare": [
+        10000,
+        16000
+      ],
+      "mic": [
+        8000,
+        13000
+      ]
+    },
+    "ict-system-administrator": {
+      "mare": [
+        5500,
+        9000
+      ],
+      "mic": [
+        4500,
+        7500
+      ]
+    },
+    "ict-help-desk-agent": {
+      "mare": [
+        3800,
+        5500
+      ],
+      "mic": [
+        3300,
+        4800
+      ]
+    },
+    "project-manager": {
+      "mare": [
+        8000,
+        13000
+      ],
+      "mic": [
+        6500,
+        10500
+      ]
+    },
+    "ict-project-manager": {
+      "mare": [
+        8000,
+        13000
+      ],
+      "mic": [
+        6500,
+        10500
+      ]
+    },
+    "product-manager": {
+      "mare": [
+        9000,
+        15000
+      ],
+      "mic": [
+        7000,
+        12000
+      ]
+    },
+    "scrum-master": {
+      "mare": [
+        8000,
+        12000
+      ],
+      "mic": [
+        6500,
+        10000
+      ]
+    },
+    "user-interface-designer": {
+      "mare": [
+        5500,
+        9000
+      ],
+      "mic": [
+        4500,
+        7500
+      ]
+    },
+    "user-experience-designer": {
+      "mare": [
+        6000,
+        10000
+      ],
+      "mic": [
+        5000,
+        8000
+      ]
+    }
   }
 }

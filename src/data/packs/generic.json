@@ -257,5 +257,117 @@
         "warehouse-worker"
       ]
     }
+  },
+  "salarySeed": {
+    "lorry-driver": {
+      "mare": [
+        5000,
+        7500
+      ],
+      "mic": [
+        4500,
+        6500
+      ]
+    },
+    "car-and-van-delivery-driver": {
+      "mare": [
+        3500,
+        5000
+      ],
+      "mic": [
+        3000,
+        4300
+      ]
+    },
+    "forklift-operator": {
+      "mare": [
+        3500,
+        4800
+      ],
+      "mic": [
+        3100,
+        4200
+      ]
+    },
+    "warehouse-worker": {
+      "mare": [
+        3000,
+        4000
+      ],
+      "mic": [
+        2700,
+        3600
+      ]
+    },
+    "shop-assistant": {
+      "mare": [
+        2800,
+        3600
+      ],
+      "mic": [
+        2600,
+        3200
+      ]
+    },
+    "cashier": {
+      "mare": [
+        2800,
+        3500
+      ],
+      "mic": [
+        2600,
+        3100
+      ]
+    },
+    "security-guard": {
+      "mare": [
+        2800,
+        3800
+      ],
+      "mic": [
+        2600,
+        3300
+      ]
+    },
+    "electrician": {
+      "mare": [
+        4000,
+        6500
+      ],
+      "mic": [
+        3500,
+        5500
+      ]
+    },
+    "welder": {
+      "mare": [
+        4000,
+        6500
+      ],
+      "mic": [
+        3500,
+        5500
+      ]
+    },
+    "plumber": {
+      "mare": [
+        4000,
+        6000
+      ],
+      "mic": [
+        3500,
+        5200
+      ]
+    },
+    "motor-vehicle-technician": {
+      "mare": [
+        4000,
+        6500
+      ],
+      "mic": [
+        3500,
+        5500
+      ]
+    }
   }
 }

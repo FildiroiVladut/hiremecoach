@@ -588,5 +588,117 @@
         "marketing-manager"
       ]
     }
+  },
+  "salarySeed": {
+    "sales-representative": {
+      "mare": [
+        3500,
+        6000
+      ],
+      "mic": [
+        3000,
+        5000
+      ]
+    },
+    "commercial-sales-representative": {
+      "mare": [
+        3500,
+        6000
+      ],
+      "mic": [
+        3000,
+        5000
+      ]
+    },
+    "sales-consultant": {
+      "mare": [
+        3500,
+        6000
+      ],
+      "mic": [
+        3000,
+        5000
+      ]
+    },
+    "sales-account-manager": {
+      "mare": [
+        6000,
+        10000
+      ],
+      "mic": [
+        5000,
+        8000
+      ]
+    },
+    "sales-manager": {
+      "mare": [
+        8000,
+        13000
+      ],
+      "mic": [
+        6500,
+        10000
+      ]
+    },
+    "business-development-manager": {
+      "mare": [
+        8000,
+        14000
+      ],
+      "mic": [
+        6500,
+        11000
+      ]
+    },
+    "ict-account-manager": {
+      "mare": [
+        6500,
+        10000
+      ],
+      "mic": [
+        5500,
+        8500
+      ]
+    },
+    "project-manager": {
+      "mare": [
+        7000,
+        12000
+      ],
+      "mic": [
+        5500,
+        9500
+      ]
+    },
+    "project-coordinator": {
+      "mare": [
+        5000,
+        7500
+      ],
+      "mic": [
+        4200,
+        6500
+      ]
+    },
+    "marketing-specialist": {
+      "mare": [
+        4500,
+        7000
+      ],
+      "mic": [
+        3800,
+        6000
+      ]
+    },
+    "marketing-manager": {
+      "mare": [
+        7500,
+        12000
+      ],
+      "mic": [
+        6000,
+        9500
+      ]
+    }
   }
 }

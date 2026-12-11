@@ -51,7 +51,7 @@ export interface MapJob {
   pull: number | null;
 }
 
-export function Chances({ roles: initial, jobs = [] }: { roles: Role[]; jobs?: MapJob[] }) {
+export function Chances({ roles: initial, jobs = [], salaries = {} }: { roles: Role[]; jobs?: MapJob[]; salaries?: Record<string, string> }) {
   const [roles, setRoles] = useState(initial);
   const [selected, setSelected] = useState(initial[0]?.id ?? 0);
   const [hover, setHover] = useState<number | null>(null);
@@ -360,6 +360,7 @@ export function Chances({ roles: initial, jobs = [] }: { roles: Role[]; jobs?: M
 
       <div className="hidden md:block">
         <Standings
+          salaries={salaries}
           ranked={ranked}
           current={current.id}
           hover={hover}
@@ -426,7 +427,9 @@ function Standings({
   onSelect,
   onPull,
   onSearch,
+  salaries,
 }: {
+  salaries: Record<string, string>;
   ranked: Role[];
   current: number;
   hover: number | null;
@@ -497,6 +500,11 @@ function Standings({
                 <p className={`m-0 mt-1 truncate text-xs ${top ? "text-[#0a0a0a]/70" : "text-muted"}`}>
                   {r.area} · {LEVEL[r.level] ?? r.level} — {r.why}
                 </p>
+                {salaries[r.role] && (
+                  <p data-salary className={`m-0 mt-1 truncate font-mono text-[9px] tracking-wider ${top ? "text-[#0a0a0a]/60" : "text-muted"}`} title={salaries[r.role]}>
+                    {salaries[r.role].slice(r.role.length + 3).replace("sursă: ", "")}
+                  </p>
+                )}
                 {r.pullWhy.length > 0 && (
                   <p className={`m-0 mt-1 truncate font-mono text-[9px] uppercase tracking-wider ${top ? "text-[#0a0a0a]/60" : "text-muted"}`} title={r.pullWhy.join(" · ")}>
                     Atracție: {r.pullWhy.join(" · ")}

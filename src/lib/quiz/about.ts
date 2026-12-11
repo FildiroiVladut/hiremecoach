@@ -1,4 +1,5 @@
 import { z } from "zod";
+import FX from "@/data/fx.json";
 import { PlaceSchema, type Place } from "@/lib/geo/types";
 
 /**
@@ -48,10 +49,10 @@ export const SALARY_PERIODS = ["luna", "ora"] as const;
 export type SalaryPeriod = (typeof SALARY_PERIODS)[number];
 
 /**
- * Approximate value of one unit in EUR, set by hand (December 2026). Only
- * used to compare a posting's salary with the minimum, never shown as money.
+ * Approximate value of one unit in EUR, set by hand in src/data/fx.json. Used
+ * to compare and convert salaries, never shown as a rate.
  */
-export const EUR_PER: Record<Currency, number> = { EUR: 1, RON: 0.2, USD: 0.86, GBP: 1.15 };
+export const EUR_PER: Record<Currency, number> = FX.eurPer;
 export const HOURS_PER_MONTH = 168;
 
 /** Slider bounds per currency and period: max and step. */
