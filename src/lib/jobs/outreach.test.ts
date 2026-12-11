@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Fact } from "@/lib/cv/facts";
+import TABLE from "@/data/packs/employers/hospitality.json";
 import { employersFor, forCompany, outreachMessage, type OutreachInput } from "./outreach";
 
 const facts: Fact[] = [
@@ -41,11 +42,13 @@ describe("D6: the outreach message", () => {
 });
 
 describe("D6: employers", () => {
-  it("HoReCa has the curated list (placeholders until Vladimir fills it); other packs none", () => {
+  it("HoReCa has the curated list, all real and checked, typed with the table's own types; other packs none", () => {
     const list = employersFor(["hospitality"]);
-    expect(list.length).toBeGreaterThanOrEqual(3);
-    expect(list.every((e) => e.typeLabel && e.why && e.city)).toBe(true);
-    expect(list.filter((e) => !e.placeholder).every((e) => /^https:\/\//.test(e.url) && e.checkedAt)).toBe(true);
+    expect(list.length).toBeGreaterThanOrEqual(20);
+    expect(list.some((e) => e.placeholder)).toBe(false);
+    expect(new Set(list.map((e) => e.name)).size).toBe(list.length);
+    expect(list.every((e) => e.why && e.city && Object.keys(TABLE.types).includes(e.type) && e.typeLabel !== e.type)).toBe(true);
+    expect(list.every((e) => /^https:\/\//.test(e.url) && /^\d{4}-\d{2}-\d{2}$/.test(e.checkedAt ?? ""))).toBe(true);
     expect(employersFor(["it"])).toEqual([]);
   });
 });
