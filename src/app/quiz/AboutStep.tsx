@@ -25,17 +25,21 @@ import {
   type Salary,
 } from "@/lib/quiz/about";
 import { fmtNumber } from "@/lib/dates";
+import { ScopeChips } from "@/components/ScopeChips";
+import type { JobScope } from "@/lib/jobs/sources/types";
 
 /**
  * Quiz step "Despre tine". Nothing here is typed free: places come from the
  * GeoNames list, the rest from fixed options, so every answer can filter jobs.
  */
-export function AboutStep({ about, onChange }: { about: About; onChange: (a: About) => void }) {
+export function AboutStep({ about, onChange, scope, onScope }: { about: About; onChange: (a: About) => void; scope: JobScope; onScope: (s: JobScope) => void }) {
   const set = (patch: Partial<About>) => onChange({ ...about, ...patch });
   return (
     <section className="neu flex flex-col gap-7 rounded-none p-6">
       <Group label="Unde vrei să lucrezi" hint="Alege din listă orașe, regiuni sau țări. Poți alege mai multe.">
         <PlacePicker value={about.locations} onChange={(locations) => set({ locations })} />
+        {/* Where to search, next to the places: asked once, here (C2; it used to repeat on Obiective). */}
+        <ScopeChips scope={scope} onChange={onScope} />
         <div className="flex flex-col gap-2 pt-1">
           <Check
             checked={about.relocate}
@@ -271,6 +275,7 @@ const LEVEL_LABEL = (l: CefrLevel) => (l === "nativ" ? "Nativ" : l);
 function LanguagePicker({ value, onChange }: { value: About["languages"]; onChange: (v: About["languages"]) => void }) {
   const [code, setCode] = useState("");
   const [level, setLevel] = useState<CefrLevel>("B2");
+  const levelRef = useRef<HTMLSelectElement>(null);
   const free = LANGUAGES.filter(([c]) => !value.some((l) => l.code === c));
   return (
     <div className="flex flex-col gap-3">
@@ -302,13 +307,22 @@ function LanguagePicker({ value, onChange }: { value: About["languages"]; onChan
         </ul>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <select className="field w-auto min-w-48" aria-label="Limbă" value={code} onChange={(e) => setCode(e.target.value)}>
-          <option value="">Alege o limbă…</option>
+        <select
+          className="field w-auto min-w-48"
+          aria-label="Limbă"
+          value={code}
+          onChange={(e) => {
+            setCode(e.target.value);
+            // The language is picked: the level comes next (C2).
+            if (e.target.value) levelRef.current?.focus();
+          }}
+        >
+          <option value="">Alege întâi limba…</option>
           {free.map(([c, name]) => (
             <option key={c} value={c}>{name}</option>
           ))}
         </select>
-        <select className="field w-auto" aria-label="Nivel" value={level} onChange={(e) => setLevel(e.target.value as CefrLevel)}>
+        <select ref={levelRef} className="field w-auto" aria-label="Nivel" value={level} onChange={(e) => setLevel(e.target.value as CefrLevel)}>
           {CEFR_LEVELS.map((c) => (
             <option key={c} value={c}>{LEVEL_LABEL(c)}</option>
           ))}
@@ -317,6 +331,7 @@ function LanguagePicker({ value, onChange }: { value: About["languages"]; onChan
           type="button"
           className="btn"
           disabled={!code}
+          title={code ? undefined : "Alege întâi limba"}
           onClick={() => {
             onChange([...value, { code, level }]);
             setCode("");

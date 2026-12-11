@@ -13,7 +13,6 @@ import { AskCards, FollowUp, OverlapCard } from "./AskCards";
 import { ExperienceRow, HistoryIssues } from "./ExperienceRow";
 import { SpecSheet } from "./SpecSheet";
 import { Deck } from "./Deck";
-import { ScopeChips } from "@/components/ScopeChips";
 import { DEFAULT_SCOPE } from "@/lib/jobs/sources/types";
 import { langOf } from "@/lib/cv/activities";
 import { DomainDial } from "@/components/DomainDial";
@@ -44,7 +43,11 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
     const e = (initial?.experiences ?? []).find((x) => x.id === q.get("edit"));
     return { exp: e ?? null, profil: q.get("pas") === "profil" };
   });
-  const [step, setStep] = useState(() => STEPS.findIndex((x) => x.key === (link.exp ? "experiente" : link.profil ? "profil" : STEPS[0].key)));
+  // A link names its step; otherwise the step the person left off on (C1).
+  const [step, setStep] = useState(() => {
+    const key = link.exp ? "experiente" : link.profil ? "profil" : (initial?.step ?? STEPS[0].key);
+    return Math.max(0, STEPS.findIndex((x) => x.key === key));
+  });
   const [openExp, setOpenExp] = useState(() => link.exp?.id ?? (initial ?? emptyDraft()).experiences[0]?.id ?? "");
   const [openDone, setOpenDone] = useState<string | null>(() => (link.exp && link.exp.state !== "new" && link.exp.state !== "check" && link.exp.startYear && link.exp.role.trim() ? link.exp.id : null));
   const [error, setError] = useState<string | null>(null);
@@ -55,10 +58,10 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
     if (link.exp) requestAnimationFrame(() => document.getElementById(`bloc-${link.exp!.id}`)?.scrollIntoView({ block: "start" }));
   }, [link]);
 
-  // Autosave every change.
+  // Autosave every change, and the step the person is on.
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...draft, cv: { ...draft.cv, pdfBase64: null, pdfName: null } }));
-  }, [draft]);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...draft, step: STEPS[step].key, cv: { ...draft.cv, pdfBase64: null, pdfName: null } }));
+  }, [draft, step]);
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }));
   // On a block read from a source, what the person changes becomes theirs and wins over every source.
@@ -135,12 +138,13 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
   const current = queue.find((e) => e.id === openExp) ?? queue[0];
 
   return (
-    <div className={`mx-auto flex flex-wrap items-start gap-10 px-6 py-10 ${wide ? "max-w-[1480px] max-sm:px-4" : "max-w-[1120px]"}`}>
-      <nav aria-label="Pașii quizului" className={`flex flex-col gap-1 ${wide ? "w-full flex-[1_1_100%] lg:flex-row lg:flex-wrap lg:items-center lg:gap-2" : "max-w-[260px] flex-[1_1_220px]"}`}>
-        <p className={`caption m-0 mb-3 ${wide ? "lg:mb-0 lg:mr-4" : ""}`}>
+    // One layout for every step (C1): the steps as a bar on top, the content under it.
+    <div className="mx-auto flex max-w-[1480px] flex-wrap items-start gap-10 px-6 py-10 max-sm:px-4">
+      <nav aria-label="Pașii quizului" className="flex w-full flex-[1_1_100%] flex-col gap-1 lg:flex-row lg:flex-wrap lg:items-center lg:gap-2">
+        <p className="caption m-0 mb-3 lg:mb-0 lg:mr-4">
           Pasul {step + 1} din {STEPS.length} · {STEPS[step].label}
         </p>
-        <div className={`neu-in mb-4 h-1.5 ${wide ? "lg:hidden" : ""}`} aria-hidden="true">
+        <div className="neu-in mb-4 h-1.5 lg:hidden" aria-hidden="true">
           <div className="h-1.5 bg-accent transition-[width]" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
         </div>
         {STEPS.map(({ label }, i) => (
@@ -163,16 +167,13 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
             {label}
           </button>
         ))}
-        <p className={`m-0 mt-5 text-[13px] leading-normal text-muted max-md:hidden ${wide ? "hidden" : ""}`}>
-          Fii sincer. Analiza compară ce declari cu ce ai făcut efectiv. Răspunsurile se salvează
-          automat în acest browser.
-        </p>
-        <button type="button" onClick={() => { setDraft(exampleDraft()); setOpenExp("e1"); setError(null); }} className={`btn mt-4 self-start ${wide ? "lg:ml-auto lg:mt-0" : ""}`}>
+        <button type="button" onClick={() => { setDraft(exampleDraft()); setOpenExp("e1"); setError(null); }} className="btn mt-4 self-start lg:ml-auto lg:mt-0">
           Completează cu un exemplu
         </button>
       </nav>
 
-      <main className="flex min-w-0 flex-[999_1_560px] flex-col gap-5">
+      {/* The wide steps use the whole width; the others keep a reading column. */}
+      <main className={`flex min-w-0 flex-[999_1_560px] flex-col gap-5 ${wide ? "" : "max-w-[820px]"}`}>
         {step === 0 && (
           <>
             <StepTitle title="Unde te vezi lucrând" lead="Alege pe roată unul sau mai multe domenii. Le folosim ca să ordonăm direcțiile și joburile." />
@@ -193,7 +194,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
         {step === 1 && (
           <>
             <StepTitle title="Despre tine" lead="Unde, cum și de când vrei să lucrezi. Fiecare răspuns devine un filtru pentru joburi și alerte." />
-            <AboutStep about={draft.about} onChange={(about) => set("about", about)} />
+            <AboutStep about={draft.about} onChange={(about) => set("about", about)} scope={draft.goals.jobScope ?? DEFAULT_SCOPE} onScope={(jobScope) => set("goals", { ...draft.goals, jobScope })} />
           </>
         )}
 
@@ -387,9 +388,6 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
                 <GoalField draft={draft} set={set} k="drainers" label="Ce te seacă" />
               </div>
               <GoalField draft={draft} set={set} k="dealBreakers" label="Ce nu accepți" placeholder="ex. ture de noapte, program fix la birou" />
-              <Group label="Unde vrei să lucrezi?">
-                <ScopeChips scope={draft.goals.jobScope ?? DEFAULT_SCOPE} onChange={(jobScope) => set("goals", { ...draft.goals, jobScope })} />
-              </Group>
               <label className="flex min-h-11 items-center gap-3 text-sm">
                 <input type="checkbox" className="size-5 accent-accent" checked={draft.goals.surpriseMe} onChange={(e) => set("goals", { ...draft.goals, surpriseMe: e.target.checked })} />
                 <span>
@@ -447,15 +445,6 @@ function StepTitle({ title, lead }: { title: string; lead: string }) {
     <div>
       <h1 className="m-0 mb-2 text-[34px] leading-tight">{title}</h1>
       <p className="m-0 text-base leading-normal text-body">{lead}</p>
-    </div>
-  );
-}
-
-function Group({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2">
-      <span className="text-[13px] font-medium text-body">{label}</span>
-      {children}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { durationText, handleLabel } from "./periodText";
+import { durationText, handleLabel, offersStillThere } from "./periodText";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { activityHits, suggestActivities, summaryFrom } from "@/lib/cv/activities";
 import type { Lang } from "@/lib/cv/freetext";
@@ -265,11 +265,14 @@ export function RangeTrack({ exp, from, onChange, name, now = new Date() }: { ex
           </span>
         ))}
       </div>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className="chip" aria-pressed={exp.ongoing} onClick={() => onChange(exp.ongoing ? periodPatch(startText(), ym(hi), false) : periodPatch(startText(), null, true))}>
-          {exp.ongoing ? "✓ Încă acolo" : "Încă acolo"}
-        </button>
-      </div>
+      {/* Not for a role that already ended, nor a seasonal one (C3). */}
+      {offersStillThere(exp, now) && (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="chip" aria-pressed={exp.ongoing} onClick={() => onChange(exp.ongoing ? periodPatch(startText(), ym(hi), false) : periodPatch(startText(), null, true))}>
+            {exp.ongoing ? "✓ Încă acolo" : "Încă acolo"}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

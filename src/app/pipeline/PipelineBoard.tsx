@@ -97,7 +97,9 @@ export function PipelineBoard({ initial, now: nowIso }: { initial: AppCard[]; no
         </section>
       )}
 
-      <div className="flex snap-x gap-3 overflow-x-auto pb-4 lg:grid lg:grid-cols-7 lg:overflow-visible">
+      {/* Phones: one column at a time (85vw, snapping), the next one peeking under a fade (C4). */}
+      <div className="relative">
+      <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-4 lg:grid lg:grid-cols-7 lg:overflow-visible">
         {COLUMNS.map((col, ci) => {
           const mine = cards.filter((c) => c.status === col.id);
           return (
@@ -110,7 +112,7 @@ export function PipelineBoard({ initial, now: nowIso }: { initial: AppCard[]; no
               }}
               onDragLeave={() => setOver((o) => (o === col.id ? null : o))}
               onDrop={drop(col.id)}
-              className={`flex min-h-64 w-72 shrink-0 snap-start flex-col gap-2 p-2 lg:w-auto ${over === col.id ? "bg-[#2a2926]" : "bg-[#121211]"}`}
+              className={`flex min-h-64 w-[85vw] shrink-0 snap-start flex-col gap-2 p-2 sm:w-72 lg:w-auto ${over === col.id ? "bg-[#2a2926]" : "bg-[#121211]"}`}
             >
               <h2 className="m-0 flex items-baseline justify-between px-1 py-2 text-base font-normal">
                 <span className="label">{col.label}</span>
@@ -177,6 +179,8 @@ export function PipelineBoard({ initial, now: nowIso }: { initial: AppCard[]; no
           );
         })}
       </div>
+        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-[#0a0a0a] to-transparent lg:hidden" />
+      </div>
 
       {interview && <InterviewDialog card={byId(interview.id)} state={interview} setState={setInterview} onSave={saveInterview} />}
       {follow !== null && (
@@ -204,14 +208,14 @@ function Header({ stats }: { stats: ReturnType<typeof statsOf> }) {
     { n: stats.medianDaysToReply === null ? "–" : String(stats.medianDaysToReply).replace(".", ","), label: "Zile până la răspuns (mediană)" },
   ];
   return (
-    <section aria-label="Statistici" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.6fr)]">
+    <section aria-label="Statistici" className="grid grid-cols-2 gap-4 lg:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.6fr)]">
       {items.map((s) => (
         <div key={s.label} className="flex flex-col gap-1">
-          <span className="display text-5xl tabular-nums">{s.n}</span>
+          <span className="display text-4xl tabular-nums sm:text-5xl">{s.n}</span>
           <span className="label">{s.label}</span>
         </div>
       ))}
-      <div className="flex flex-col gap-2" role="img" aria-label={`Pâlnie: ${stats.funnel.map((f) => `${STAGE_LABEL[f.stage]} ${f.count}`).join(", ")}`}>
+      <div className="col-span-2 flex flex-col gap-2 lg:col-span-1" role="img" aria-label={`Pâlnie: ${stats.funnel.map((f) => `${STAGE_LABEL[f.stage]} ${f.count}`).join(", ")}`}>
         <div className="flex h-16 items-end gap-1.5">
           {stats.funnel.map((f) => (
             <div key={f.stage} className="flex flex-1 flex-col items-center justify-end gap-1">

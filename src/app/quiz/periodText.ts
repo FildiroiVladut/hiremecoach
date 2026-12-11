@@ -33,3 +33,23 @@ export function durationText(exp: When, now = new Date()): string {
   const m = n % 12;
   return [y ? `${y} ${y === 1 ? "an" : "ani"}` : "", m ? `${m} ${m === 1 ? "lună" : "luni"}` : ""].filter(Boolean).join(" ");
 }
+
+/** A role the person's own words call seasonal: a season has an end, so it isn't "still there". */
+const SEASONAL = /sezon|season|stagion|sommer|summer|vara\b|vară|iarn[aă]|winter|ski\b/i;
+
+/**
+ * Whether "Încă acolo" makes sense for a role (C3): not when it already ends
+ * in a past month, nor for a seasonal one. A role marked ongoing keeps the
+ * button, so it can be undone.
+ */
+export function offersStillThere(exp: When & Pick<DraftExperience, "role" | "description">, now = new Date()): boolean {
+  if (exp.ongoing) return true;
+  if (SEASONAL.test(`${exp.role} ${exp.description}`)) return false;
+  // An end year before this one, or an end month before this one.
+  if (exp.endYear && Number(exp.endYear) < now.getFullYear()) return false;
+  if (exp.endYear && exp.endMonth) {
+    const end = Number(exp.endYear) * 12 + (exp.endMonth - 1);
+    if (end < now.getFullYear() * 12 + now.getMonth()) return false;
+  }
+  return true;
+}

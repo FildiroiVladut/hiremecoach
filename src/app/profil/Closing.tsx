@@ -38,10 +38,17 @@ export function PlayAndClose({ r }: { r: Results }) {
         <H n="03" title="Punctele tale forte" line="Ce te scoate în față. Pune-le sus în CV și în interviu." />
         {r.strengths.length ? <Items items={r.strengths} filled /> : <p className="m-0 text-sm text-muted">Adaugă experiențe ca să apară.</p>}
       </div>
-      <div className="border-2 border-dashed border-line p-6">
-        <H n="04" title="Ce poți repara în 5 minute" line="Lipsuri mici care te costă puncte. Fiecare se rezolvă cu un rând." />
-        {r.gaps.length ? <Items items={r.gaps} filled={false} /> : <p className="m-0 text-sm text-muted">Nimic esențial pentru rolurile de mai sus.</p>}
-      </div>
+      {/* Sized to what it holds, not stretched to the strengths next to it; one line when empty (C6). */}
+      {r.gaps.length ? (
+        <div className="self-start border-2 border-dashed border-line p-6">
+          <H n="04" title="Ce poți repara în 5 minute" line="Lipsuri mici care te costă puncte. Fiecare se rezolvă cu un rând." />
+          <Items items={r.gaps} filled={false} />
+        </div>
+      ) : (
+        <p className="m-0 self-start border-2 border-dashed border-line px-6 py-4 text-body">
+          <span className="label mr-3">04</span>Nimic de reparat acum.
+        </p>
+      )}
     </section>
   );
 }
