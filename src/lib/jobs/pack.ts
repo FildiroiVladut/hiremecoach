@@ -26,6 +26,8 @@ export const PackSchema = z
     certificates: z.array(z.string()).optional(),
     /** Skills that matter more in this field, ×1.5 at most. */
     weightBoost: z.record(z.string(), z.number().min(1).max(1.5)).optional(),
+    /** The pack's skill names in Romanian, for the UI (B4): canonical English name → Romanian. */
+    skillRo: z.record(z.string(), z.string()).optional(),
     /** "You may have this": suggestions only, never added on their own. */
     adjacent: z.record(z.string(), z.array(z.string())).optional(),
     sources: z.object({

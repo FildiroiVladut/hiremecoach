@@ -60,7 +60,8 @@ export interface JobMatch {
   pull: number;
   verdict: string;
   why: string[];
-  missing: { label: string; skillId: string; maybe?: string; must: boolean }[];
+  /** `label` is the requirement's own name (used to confirm it); `shown` is how the UI writes it (B4). */
+  missing: { label: string; shown?: string; skillId: string; maybe?: string; must: boolean }[];
   hidden?: string;
   /** The ad names too few skills to be sure: the skill part counts in proportion. */
   thin?: boolean;
@@ -194,7 +195,7 @@ function roleEvidence(job: ParsedJob, p: ResolvedProfile, packs: readonly Pack[]
   return { level: Math.max(Math.min(FULL_LEVEL, level(months)), Math.min(NEAR_MAX, level(near))), exp };
 }
 
-export function matchJob(profile: ResolvedProfile, job: { id: string; parsed: ParsedJob; text?: string }, packs: readonly Pack[]): JobMatch {
+export function matchJob(profile: ResolvedProfile, job: { id: string; parsed: ParsedJob; text?: string }, packs: readonly Pack[], shownAs: (r: ParsedJob["reqs"][number]) => string = (r) => r.label): JobMatch {
   const { parsed } = job;
   const text = fold(`${job.text ?? ""}`);
 
@@ -250,7 +251,7 @@ export function matchJob(profile: ResolvedProfile, job: { id: string; parsed: Pa
   let resultLine: string | undefined;
   for (const { r, have } of dedupeNear(matched, (x) => x.r.label, (x) => x.have.level).slice(0, 3)) {
     const e = proof(have);
-    why.push(e ? `${r.label} · ${e.title} · ${e.org}` : `${r.label} · nivel ${have.level}/10`);
+    why.push(e ? `${shownAs(r)} · ${e.title} · ${e.org}` : `${shownAs(r)} · nivel ${have.level}/10`);
     resultLine ??= e?.result;
   }
   // A short ad: the reason is the role itself.
@@ -265,7 +266,8 @@ export function matchJob(profile: ResolvedProfile, job: { id: string; parsed: Pa
     .slice(0, 4)
     .map(({ r }) => {
       const near = packs.flatMap((p) => p.adjacent?.[r.label] ?? []).map((n) => profile.skills.find((s) => norm(s.name) === norm(n))).find(Boolean);
-      return { label: r.label, skillId: r.skillId, must: r.kind === "must", ...(near ? { maybe: near.name } : {}) };
+      const shown = shownAs(r);
+      return { label: r.label, skillId: r.skillId, must: r.kind === "must", ...(shown !== r.label ? { shown } : {}), ...(near ? { maybe: near.name } : {}) };
     });
 
   return {

@@ -47,7 +47,8 @@ describe("P1: measured facts survive the merge", () => {
   it("proposes '15 persoane' as the metric, half weight until confirmed", () => {
     const d = merged();
     const e = d.experiences[0];
-    expect([e.result, e.metricProposed]).toEqual(["15 persoane", true]);
+    // B4: the number phrase from the facts, in Romanian, never the sentence it came from.
+    expect([e.result, e.metricProposed]).toEqual(["o brigadă de 15 oameni · 100+ de porții pe zi", true]);
     const confirmed = { ...d, experiences: [{ ...e, metricProposed: false }] };
     expect(profileStrength(confirmed, NOW).metrics).toBe(1);
     expect(profileStrength(d, NOW).metrics).toBe(0.5);
@@ -59,5 +60,16 @@ describe("P1: measured facts survive the merge", () => {
     expect(quiz.experiences[0].facts).toHaveLength(4);
     const gaps = gapsOf({ profile: { version: 1, createdAt: NOW, analyzedBy: "demo", quizAnswers: { ...quiz, cv: { text: "" } } }, skills: [], directions: [] });
     expect(gaps.filter((g) => /Fără cifre/.test(g.title))).toEqual([]);
+  });
+});
+
+describe("B4: 'Un număr' never holds a whole CV bullet", () => {
+  it("an English result sentence stays in the description; the field gets the facts", () => {
+    const bullet = "Led a 15-person multicultural brigade serving 100+ covers per day.";
+    const d = addSource(emptyDraft(), src("cvx", job("cvx", { description: "Ran the pass.", result: bullet })), NOW).draft;
+    const e = d.experiences[0];
+    expect(e.result).not.toMatch(/Led|brigade|covers/);
+    expect(e.result).toMatch(/15/);
+    expect(e.description).toContain(bullet);
   });
 });

@@ -5,6 +5,7 @@ import { laneFor, laneName } from "@/lib/cv/lanes";
 import { extractFacts } from "@/lib/cv/facts";
 import { factPhrases } from "@/lib/tailor/factPhrase";
 import { quotable } from "@/lib/tailor/lang";
+import { skillRo } from "@/lib/labels";
 import { fold } from "@/lib/cv/rules/text";
 import { CEFR_LEVELS } from "@/lib/quiz/about";
 import type { Experience, QuizAnswers } from "@/lib/quiz/schema";
@@ -79,7 +80,8 @@ export interface Results {
     /** Everything but the pull, so the fit can follow a new pull the way the server computes it. */
     fitParts: FitParts;
   }[];
-  skills: { name: string; level: number; selfRating: number | null; evidence: string; tag: "Subevaluat" | "Supraevaluat" | null }[];
+  /** `shown`: the name as the Romanian UI writes it (B4); `name` stays the source's. */
+  skills: { name: string; shown: string; level: number; selfRating: number | null; evidence: string; tag: "Subevaluat" | "Supraevaluat" | null }[];
   strengths: { title: string; detail: string }[];
   gaps: { title: string; detail: string }[];
   /** `target`: the experience to open in the Spec sheet; null opens the master profile. */
@@ -256,7 +258,7 @@ export function gapsOf(input: ResultsInput): Results["gaps"] {
   const [key] = [...missing].sort((a, b) => b[1] - a[1]);
   if (key) {
     const asks = input.directions.slice(0, 5).filter((d) => d.requiredSkills.some((r) => r.name === key[0])).length;
-    out.push({ title: `${key[0]}: dovadă subțire`, detail: `${asks === 1 ? "Îl cere unul" : `Îl cer ${asks}`} din primele 5 roluri. Spune-l acolo unde l-ai făcut, cu un exemplu.` });
+    out.push({ title: `${skillRo(key[0], PACKS)}: dovadă subțire`, detail: `${asks === 1 ? "Îl cere unul" : `Îl cer ${asks}`} din primele 5 roluri. Spune-l acolo unde l-ai făcut, cu un exemplu.` });
   }
   for (const place of q.about.locations) {
     const need = COUNTRY_LANGUAGE[place.countryCode];
@@ -411,6 +413,7 @@ export function buildResults(input: ResultsInput, now = new Date()): Results {
     })),
     skills: skills.map((s) => ({
       name: s.name,
+      shown: skillRo(s.name, PACKS),
       ...studiesOnly(s, exps),
       selfRating: s.selfRating,
       tag: s.calibration === "subevaluat" ? "Subevaluat" : s.calibration === "supraevaluat" ? "Supraevaluat" : null,

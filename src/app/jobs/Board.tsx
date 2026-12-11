@@ -524,7 +524,7 @@ function JobCard({ c, pasted, position, onSave, onSkip, onConfirm }: { c: Card; 
                 x.maybe && !declined.includes(x.label) ? (
                   <li key={x.skillId} className="flex flex-wrap items-center gap-2 border border-dashed border-bone px-3 py-1.5 text-sm">
                     <span>
-                      Poate îl ai: ai lucrat cu {x.maybe}. Confirmi {x.label}?
+                      Poate îl ai: ai lucrat cu {x.maybe}. Confirmi {x.shown ?? x.label}?
                     </span>
                     <button type="button" className="bg-bone px-2 py-0.5 font-mono text-[10px] uppercase text-[#0a0a0a]" onClick={() => onConfirm(x.label, x.maybe!)}>
                       Da
@@ -535,7 +535,7 @@ function JobCard({ c, pasted, position, onSave, onSkip, onConfirm }: { c: Card; 
                   </li>
                 ) : (
                   <li key={x.skillId} className={`px-3 py-1.5 text-sm ${x.must ? "border border-line text-body" : "text-muted"}`}>
-                    Nicio dovadă: {x.label}
+                    Nicio dovadă: {x.shown ?? x.label}
                   </li>
                 ),
               )}

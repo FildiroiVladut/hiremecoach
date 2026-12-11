@@ -69,7 +69,9 @@ export function withActivities(exp: DraftExperience, activities: string[], lang:
   return own ? { activities } : { activities, description: summaryFrom(activities, lang), descriptionAuto: true };
 }
 
-export function ActivityChips({ exp, lang, onChange }: { exp: DraftExperience; lang: Lang; onChange: (p: Partial<DraftExperience>) => void }) {
+export function ActivityChips({ exp, onChange }: { exp: DraftExperience; lang?: Lang; onChange: (p: Partial<DraftExperience>) => void }) {
+  // The chips speak the UI's language (Romanian), whatever the CV's (B4).
+  const lang: Lang = "ro";
   const picked = exp.activities ?? [];
   const sector = (exp as { sector?: string }).sector;
   const offered = suggestActivities({ ...exp, sector }, lang, picked, 6);

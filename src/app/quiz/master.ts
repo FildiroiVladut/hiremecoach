@@ -1,6 +1,7 @@
 import { halfYears, yearsIn } from "@/lib/cv/years";
 import { cleanSkills } from "@/lib/skills/valid";
-import { metricOf, strongestFact } from "@/lib/cv/facts";
+import { metricOf, strongestFact, type Fact } from "@/lib/cv/facts";
+import { factPhrases } from "@/lib/tailor/factPhrase";
 import { handoversOf, monthSpans, onlySharedYear, sharedShare, type Period } from "@/lib/dates/handover";
 import { bestMatch, combine, monthsOf, normOrg, orgScore, overlap, titleScore } from "@/lib/cv/merge";
 import { GROUP_TITLE, groupedRoles } from "@/lib/cv/rules/group";
@@ -117,12 +118,28 @@ function asksFor(c: ReturnType<typeof combine>, edited: EditedField[]): Ask[] {
  * ✓ or edits it. An accepted proposal stays accepted when the block rebuilds.
  */
 function metricFor(c: ReturnType<typeof combine>, prev: DraftExperience, kept: boolean): Pick<DraftExperience, "result" | "metricProposed"> {
-  if (kept || c.result) return { result: kept ? prev.result : c.result, metricProposed: kept ? prev.metricProposed : undefined };
-  const best = strongestFact(c.facts ?? []);
-  if (!best) return { result: "", metricProposed: undefined };
-  const result = metricOf(best);
+  if (kept) return { result: prev.result, metricProposed: prev.metricProposed };
+  // A short result is the person's number ("~400 de oferte pe lună"). A CV sentence is not: it stays in the description (see blockFrom).
+  if (c.result && !isSentence(c.result)) return { result: c.result, metricProposed: undefined };
+  const result = numberPhrase(c.facts ?? []);
+  if (!result) return { result: "", metricProposed: undefined };
   return { result, metricProposed: !(prev.result === result && prev.metricProposed === false) };
 }
+
+/** A whole CV bullet, not a number: six words or more. */
+const isSentence = (s: string) => s.trim().split(/\s+/).length >= 6;
+
+/** "o brigadă de 15 oameni · 100+ porții pe zi": the facts in Romanian, never the sentence they came from (B4). */
+export function numberPhrase(facts: readonly Fact[]): string {
+  const ro = factPhrases(facts, "ro", 2);
+  if (ro.length) return ro.join(" · ");
+  const best = strongestFact([...facts]);
+  return best && best.kind !== "people" && best.kind !== "count" && best.kind !== "volume" ? metricOf(best) : "";
+}
+
+/** The description, with a CV result sentence kept in it (once) when the "Un număr" field takes only its number. */
+const withResult = (description: string, result: string) =>
+  !result || !isSentence(result) || fold(description).includes(fold(result).slice(0, 40)) ? description : [description.trim(), result.trim()].filter(Boolean).join("\n");
 
 /** One block from its entries; `prev` keeps the id, the person's edits and answers. */
 export function blockFrom(entries: SourceEntry[], prev: DraftExperience): DraftExperience {
@@ -150,7 +167,7 @@ export function blockFrom(entries: SourceEntry[], prev: DraftExperience): DraftE
     location: keep("location") ? prev.location : c.location,
     sector: c.sector || prev.sector,
     ...(keep("period") ? {} : period),
-    description: keep("description") ? prev.description : c.description,
+    description: keep("description") ? prev.description : withResult(c.description, c.result),
     ...metricFor(c, prev, keep("description")),
     facts: c.facts,
     recognitions: c.recognitions,

@@ -61,7 +61,7 @@ describe("T1: tailored CV", () => {
   it("a missing must-req shows coveredBy: null; a had one points at a bullet or the skills", () => {
     const it = draft("it-en-1").cv.coverage;
     expect(it.find((c) => c.label === "Kubernetes")?.coveredBy).toBeNull();
-    expect(it.find((c) => c.label === "REST APIs")?.coveredBy).toBeNull();
+    expect(it.find((c) => c.label === "API-uri REST")?.coveredBy).toBeNull();
     const chef = draft("chef-ro-1").cv.coverage;
     expect(chef.every((c) => c.coveredBy !== null)).toBe(true);
     expect(chef.filter((c) => /^e\d+:\d+$/.test(c.coveredBy!)).length).toBeGreaterThanOrEqual(4);

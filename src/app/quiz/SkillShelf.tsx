@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PACKS } from "@/data/packs";
 import { pickPacks } from "@/lib/jobs/pack";
+import { skillRo } from "@/lib/labels";
 import type { Draft, DraftSkill } from "./draft";
 import { LikedBars } from "./editor";
 import { applyProposals, farFromEvidence, skillEvidence } from "./skills";
@@ -139,7 +140,9 @@ export function SkillShelf({ draft, onChange }: { draft: Draft; onChange: (d: Dr
               <span className="label !text-[9px] tabular-nums">
                 {i + 1} / {skills.length}
               </span>
-              <p className="display m-0 text-[clamp(2rem,5vw,3.4rem)] leading-[0.95] break-words">{s.name}</p>
+              <p className="display m-0 text-[clamp(2rem,5vw,3.4rem)] leading-[0.95] break-words" title={skillRo(s.name, PACKS) !== s.name ? s.name : undefined}>
+                {skillRo(s.name, PACKS)}
+              </p>
               <p className="m-0 font-mono text-xs text-muted">{ev.line ? `din ${ev.line}` : "Nicio experiență nu-l arată încă."}</p>
               {ev.proposed !== null && <p className="label m-0 !text-[9px]">Dovezile spun: {ev.proposed}</p>}
               {held !== null && (
@@ -159,7 +162,7 @@ export function SkillShelf({ draft, onChange }: { draft: Draft; onChange: (d: Dr
                         advance();
                       }
                     }}
-                    aria-label={`Un exemplu pentru ${s.name} (opțional)`}
+                    aria-label={`Un exemplu pentru ${skillRo(s.name, PACKS)} (opțional)`}
                   />
                   <button type="button" className="btn self-start" onClick={() => advance()}>
                     Mai departe →
@@ -169,10 +172,10 @@ export function SkillShelf({ draft, onChange }: { draft: Draft; onChange: (d: Dr
             </div>
             <div className="flex flex-col gap-3">
               <div className="hidden sm:block">
-                <LikedBars value={s.proposed ? null : s.selfRating} onChange={answer} label={`Cât îți dai la ${s.name}`} names={SELF} ghost={ev.proposed} hint="1–5 pe tastatură" box={144} />
+                <LikedBars value={s.proposed ? null : s.selfRating} onChange={answer} label={`Cât îți dai la ${skillRo(s.name, PACKS)}`} names={SELF} ghost={ev.proposed} hint="1–5 pe tastatură" box={144} />
               </div>
               <div className="sm:hidden">
-                <LikedBars value={s.proposed ? null : s.selfRating} onChange={answer} label={`Cât îți dai la ${s.name}`} names={SELF} ghost={ev.proposed} hint="atinge o bară" box={48} step={0.2} base={0.2} />
+                <LikedBars value={s.proposed ? null : s.selfRating} onChange={answer} label={`Cât îți dai la ${skillRo(s.name, PACKS)}`} names={SELF} ghost={ev.proposed} hint="atinge o bară" box={48} step={0.2} base={0.2} />
               </div>
               <div className="flex flex-wrap gap-2">
                 <button type="button" className="btn min-h-11 flex-1" onClick={notMine} title="Tasta Del">
@@ -232,11 +235,11 @@ export function SkillShelf({ draft, onChange }: { draft: Draft; onChange: (d: Dr
                 setAt(j);
                 setHeld(null);
               }}
-              aria-label={`${x.name}: ${x.selfRating === null ? "fără răspuns" : `${x.selfRating} din 5${x.proposed ? ", propus" : ""}`}`}
+              aria-label={`${skillRo(x.name, PACKS)}: ${x.selfRating === null ? "fără răspuns" : `${x.selfRating} din 5${x.proposed ? ", propus" : ""}`}`}
               className={`flex h-24 cursor-pointer flex-col justify-between gap-2 border-0 bg-[#121211] p-2 text-left ${j === i ? "outline-1 outline-bone" : ""}`}
             >
               <span className="line-clamp-2 font-mono text-[10px] leading-tight text-body">
-                {x.name}
+                {skillRo(x.name, PACKS)}
                 {x.proposed ? " · propus" : ""}
               </span>
               <span aria-hidden="true" className="relative block h-8 w-full bg-[#1f1e1c]">

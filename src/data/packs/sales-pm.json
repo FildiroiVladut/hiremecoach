@@ -246,5 +246,39 @@
    "url": "https://europa.eu/eures/portal/jv-se/search?keywordsEverywhere={q}",
    "scope": "abroad"
   }
- ]
+ ],
+ "skillRo": {
+  "B2B sales": "vânzări B2B",
+  "B2C sales": "vânzări B2C",
+  "HoReCa market knowledge": "cunoașterea pieței HoReCa",
+  "account management": "managementul conturilor",
+  "budget management": "gestionarea bugetului",
+  "client relations": "relația cu clienții",
+  "closing deals": "închiderea vânzărilor",
+  "cold calling": "apeluri la rece",
+  "communication": "comunicare",
+  "cross-selling": "cross-selling",
+  "customer onboarding": "integrarea clienților noi",
+  "customer retention": "retenția clienților",
+  "customer success": "customer success",
+  "email marketing": "email marketing",
+  "key account management": "key account management",
+  "lead generation": "generare de lead-uri",
+  "negotiation": "negociere",
+  "presales": "presales",
+  "product demonstrations": "demonstrații de produs",
+  "project management": "managementul proiectelor",
+  "project planning": "planificarea proiectelor",
+  "prospecting": "prospectare",
+  "reporting": "raportare",
+  "risk management": "managementul riscurilor",
+  "sales forecasting": "prognoza vânzărilor",
+  "sales pipeline management": "gestionarea pipeline-ului de vânzări",
+  "sales targets": "ținte de vânzări",
+  "social media marketing": "marketing pe social media",
+  "stakeholder management": "relația cu stakeholderii",
+  "tender management": "gestionarea licitațiilor",
+  "upselling": "upselling",
+  "waterfall project management": "management de proiect waterfall"
+ }
 }

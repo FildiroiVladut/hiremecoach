@@ -16,6 +16,7 @@ import { askedSources, atsAllowed, firstRole, fieldGate, isTooFar, searchedSourc
 import { fetchPage, fromText } from "./sources/paste";
 import { DEFAULT_SCOPE } from "./sources/types";
 import { moveEntry } from "./pipeline";
+import { reqRo } from "@/lib/labels";
 
 /** A job on the board: what the card shows. */
 export interface Card {
@@ -100,15 +101,18 @@ export function cardOf(row: JobRow, profile: ResolvedProfile, gate: Gate): Card 
     credit: row.source === "paste" ? null : (ATTRIBUTION.get(row.source) ?? row.source),
     postedAt: row.postedAt?.toISOString() ?? null,
     salary: row.raw.salaryText ?? (parsed.salary ? `${parsed.salary.min ?? ""}${parsed.salary.max ? `–${parsed.salary.max}` : ""} ${parsed.salary.currency}/${parsed.salary.period === "month" ? "lună" : parsed.salary.period === "year" ? "an" : "oră"}` : null),
-    occupation: parsed.occupation?.label ?? null,
+    occupation: (parsed.occupation && loadEsco().occupations.get(parsed.occupation.escoId)?.ro) ?? parsed.occupation?.label ?? null,
     group,
     seniority: parsed.seniority,
     remote: row.remote || parsed.place.remote === "yes",
     tooFar: isTooFar({ source: row.source, packId: parsed.packId, group }, gate),
     stated: parsed.reqs.filter((r) => r.kind !== "inferred").length,
-    match: matchJob(profile, { id: String(row.id), parsed, text: row.raw.text }, PACKS),
+    match: matchJob(profile, { id: String(row.id), parsed, text: row.raw.text }, PACKS, shownRo),
   };
 }
+
+/** Requirements in Romanian on the card (B4): ESCO's label, else the pack's. */
+const shownRo = (r: { skillId: string; label: string }) => reqRo(r, PACKS, (id) => loadEsco().skills.get(id)?.ro);
 
 const fill = (url: string, q: string, city: string) => url.replaceAll("{q}", encodeURIComponent(q)).replaceAll("{city}", encodeURIComponent(city));
 

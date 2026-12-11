@@ -7,6 +7,8 @@ import { readCareer } from "./career";
 import type { Analysis, AnalysisDirection, AnalysisSkill } from "./schema";
 import { ledOn, proofFor, provenBy, textOf } from "./proof";
 import { CONCEPTS, conceptsFor, type Concept } from "./synonyms";
+import { skillRo } from "@/lib/labels";
+import { PACKS } from "@/data/packs";
 
 /**
  * Demo analysis, used when no Anthropic credentials are configured (for
@@ -210,9 +212,9 @@ export function demoAnalysis(quiz: QuizAnswers, now = new Date().getFullYear()):
       why:
         r.why ??
         (have.length
-          ? `Folosești deja ${have.slice(0, 2).join(" și ")}, exact ce cere rolul.`
+          ? `Folosești deja ${have.slice(0, 2).map((n) => skillRo(n, PACKS)).join(" și ")}, exact ce cere rolul.`
           : "Rolul te atrage, dar încă nu ai skillurile cerute."),
-      missing: lacking.length ? lacking.join(", ") : "nimic esențial",
+      missing: lacking.length ? lacking.map((n) => skillRo(n, PACKS)).join(", ") : "nimic esențial",
       keywords: r.keywords,
       requiredSkills: required,
       marketDemand: r.demand,

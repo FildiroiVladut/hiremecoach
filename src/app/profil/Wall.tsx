@@ -22,7 +22,7 @@ export function Wall({ skills }: { skills: Results["skills"] }) {
           <li
             key={s.name}
             tabIndex={0}
-            aria-label={`${s.name}: ${s.level} din 10. ${s.evidence}${s.selfRating ? `. Tu ai zis ${s.selfRating}/5` : ""}${s.tag ? `. ${s.tag}` : ""}`}
+            aria-label={`${s.shown}: ${s.level} din 10. ${s.evidence}${s.selfRating ? `. Tu ai zis ${s.selfRating}/5` : ""}${s.tag ? `. ${s.tag}` : ""}`}
             className="group relative h-44 overflow-hidden bg-[#1a1918] outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-bone"
           >
             <div className="wall-fill absolute inset-x-0 bottom-0 bg-[#2b2a27]" style={{ height: `${s.level * 10}%`, animationDelay: `${i * 40}ms` }}>
@@ -33,13 +33,13 @@ export function Wall({ skills }: { skills: Results["skills"] }) {
               <span className="display text-5xl tabular-nums">{s.level}</span>
               <div className="min-w-0">
                 {s.tag === "Supraevaluat" && <p className="label m-0 mb-1 !text-[9px] !text-bone">Supraevaluat</p>}
-                <p className="display m-0 text-xl leading-none [overflow-wrap:anywhere]">{s.name}</p>
+                <p className="display m-0 text-xl leading-none [overflow-wrap:anywhere]" title={s.shown !== s.name ? s.name : undefined}>{s.shown}</p>
                 <p className="m-0 mt-1 truncate font-mono text-[9px] text-muted group-hover:hidden group-focus-visible:hidden">{s.evidence}</p>
               </div>
             </div>
             {/* The whole proof, and what the person said, on hover or focus. */}
             <div className="absolute inset-0 hidden flex-col justify-end gap-2 bg-[#121211] p-4 group-hover:flex group-focus-visible:flex" aria-hidden="true">
-              <p className="display m-0 text-lg leading-none">{s.name}</p>
+              <p className="display m-0 text-lg leading-none" title={s.shown !== s.name ? s.name : undefined}>{s.shown}</p>
               <p className="m-0 font-mono text-[10px] leading-relaxed text-body">{s.evidence}</p>
               <p className="label m-0 !text-[9px]">
                 {s.selfRating ? `Tu ai zis ${s.selfRating}/5` : "Nu te-ai notat"}

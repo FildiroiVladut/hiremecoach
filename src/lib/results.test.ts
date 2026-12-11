@@ -104,7 +104,7 @@ describe("buildResults", () => {
     expect(ai.roles[0].pull).toBe(r.roles[0].pull);
     const set = buildResults({ ...input(), directions: input().directions.map((d) => ({ ...d, interest: 2, fit: 70 })) }, NOW);
     expect(set.roles[0]).toMatchObject({ pull: 2, pullEstimated: false, fit: 70, pullWhy: ["Setat de tine"] });
-    expect(r.gaps.map((g) => g.title)).toEqual(["Fără cifre la bucătăriile tale", "Food cost: dovadă subțire", "Italiană A2"]);
+    expect(r.gaps.map((g) => g.title)).toEqual(["Fără cifre la bucătăriile tale", "Controlul food cost-ului: dovadă subțire", "Italiană A2"]);
     // An English sentence is not quoted inside the Romanian page (A4): its facts, else the role alone.
     expect(r.strengths[1].title).toBe("Construit de la zero");
     expect(r.strengths[1].detail).not.toMatch(/Opened|the kitchen/);

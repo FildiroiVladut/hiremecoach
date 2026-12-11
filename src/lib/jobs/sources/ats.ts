@@ -65,7 +65,7 @@ export const ats: Source = {
   name: "Company boards",
   scope: "ro",
   minIntervalMin: 360,
-  attribution: "the company's own careers page",
+  attribution: "site-ul de cariere al firmei",
   // A board that fails is dropped; the others still count.
   run: async (q, ctx) => (await Promise.allSettled(q.atsBoards.map((b) => fetchBoard(b.kind, b.slug, ctx)))).flatMap((r) => (r.status === "fulfilled" ? r.value : [])),
 };
