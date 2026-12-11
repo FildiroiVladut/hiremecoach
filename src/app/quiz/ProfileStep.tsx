@@ -70,13 +70,14 @@ const shortFile = (name: string) => {
   return base.length > 22 ? `${base.slice(0, 21)}…` : base;
 };
 
-function StatTile({ value, label, decimals = 0, first }: { value: number; label: string; decimals?: number; first?: boolean }) {
+function StatTile({ value, label, decimals = 0, first, title }: { value: number; label: string; decimals?: number; first?: boolean; title?: string }) {
   const shown = useCountUp(value);
   const [initial] = useState(value);
   // Keyed by the value: a change remounts the tile, which replays its flash.
   return (
     <div
       key={value}
+      title={title}
       className={`w-[7.5rem] p-4 max-sm:w-auto max-sm:flex-1 max-sm:p-3 ${first ? "bg-bone" : "bg-[#1a1918]"} ${value !== initial ? "tl-flash" : ""}`}
     >
       <p className={`display m-0 text-5xl tabular-nums max-sm:text-4xl ${first ? "!text-[#0a0a0a]" : ""}`}>{shown.toFixed(decimals).replace(".", ",")}</p>
@@ -337,8 +338,9 @@ export function ProfileStep({
           <StatTile first value={stats.experiences} label="experiențe" />
           <StatTile value={stats.years} decimals={stats.years % 1 ? 1 : 0} label="ani de muncă" />
           <StatTile value={stats.domains} label="domenii" />
-          <StatTile value={stats.merged} label="unite" />
-          <StatTile value={strength} label="% putere" />
+          {/* Duplicates joined from several sources; nothing to say when there were none (C3). */}
+          {stats.merged > 0 && <StatTile value={stats.merged} label="dubluri unite" />}
+          <StatTile value={strength} label="% putere" title="Cât de complet e profilul: perioade, cifre, confirmări" />
         </div>
       </header>
 
