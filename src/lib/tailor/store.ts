@@ -1,4 +1,5 @@
 import { jobLang, type Lang } from "./lang";
+import { detectApplyEmail } from "@/lib/jobs/extract";
 import "server-only";
 import { and, desc, eq } from "drizzle-orm";
 import { PACKS } from "@/data/packs";
@@ -16,7 +17,8 @@ import { parseStyle, type CvStyle } from "./style";
 
 /** What the tailor page needs: the job, the match, a fresh draft and the newest locked version, if any. */
 export interface TailorView {
-  job: { id: number; title: string; company: string; location: string; url: string };
+  /** applyEmail: the address the ad asks for, when it names one (F5 prefills "Către"). */
+  job: { id: number; title: string; company: string; location: string; url: string; applyEmail: string | null };
   /** The profile's city: the paper's first contact line until the person types another. */
   city: string | null;
   match: JobMatch;
@@ -66,7 +68,7 @@ export async function loadTailor(userId: string, jobId: number, lang?: Lang): Pr
   });
   const l = lockedRow[0];
   return {
-    job: { id: row.id, title: row.title, company: row.company, location: row.location, url: row.url },
+    job: { id: row.id, title: row.title, company: row.company, location: row.location, url: row.url, applyEmail: detectApplyEmail(row.raw.text) },
     city: master.city ?? null,
     match,
     adLang: jobLang(`${row.title}\n${row.raw.text}`),

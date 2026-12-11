@@ -18,5 +18,9 @@ export interface VersionDoc {
 /** A deep copy: nothing the page holds is shared with the saved version. */
 export const snapshotOf = (doc: VersionDoc): VersionDoc => structuredClone(doc);
 
-/** Whether the page still shows exactly what was last saved (the button then reads "✓ Versiune salvată"). */
-export const sameVersion = (a: VersionDoc | null, b: VersionDoc | null): boolean => !!a && !!b && JSON.stringify(a) === JSON.stringify(b);
+/** JSON with object keys sorted and undefined dropped: Postgres jsonb hands keys back in its own order. */
+const canonical = (v: unknown): string =>
+  JSON.stringify(v, (_k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x));
+
+/** Whether the page still shows exactly what was last saved (the button then reads "✓ Versiune salvată"), key order aside. */
+export const sameVersion = (a: VersionDoc | null, b: VersionDoc | null): boolean => !!a && !!b && canonical(a) === canonical(b);

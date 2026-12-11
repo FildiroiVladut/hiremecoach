@@ -94,3 +94,13 @@ describe("F3 paper toolbar", () => {
     expect(toggleEmphasis(b, "a", 0, "bold").experiences[0].bullets[0].bold).toBe(false);
   });
 });
+
+describe("F5: saved state survives a reload", () => {
+  it("the same version with its keys in another order (jsonb) still counts as saved", async () => {
+    const { sameVersion } = await import("./version");
+    const a = { cv: { lang: "ro", headline: "x", experiences: [] }, letter: { name: "A", salutation: "B" }, style: { font: "clasic", profile: "navy" }, photo: null };
+    const b = { photo: null, style: { profile: "navy", font: "clasic" }, letter: { salutation: "B", name: "A" }, cv: { experiences: [], headline: "x", lang: "ro" } };
+    expect(sameVersion(a as never, b as never)).toBe(true);
+    expect(sameVersion(a as never, { ...b, photo: "data:x" } as never)).toBe(false);
+  });
+});

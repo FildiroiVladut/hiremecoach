@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { CvDraft } from "@/lib/tailor/cv";
 import { coverageOf, coverCount, liveScore, type CoverCount } from "@/lib/tailor/coverage";
 import type { Letter, LetterParagraph } from "@/lib/tailor/letter";
@@ -11,6 +11,7 @@ import { colorsOf, DEFAULT_STYLE, FONTS, LAYOUTS, parseStyle, PHOTO_SHAPES, PROF
 import { sameVersion, type VersionDoc } from "@/lib/tailor/version";
 import type { ReqSuggestions, SuggestionItem, Tone } from "@/lib/tailor/suggest";
 import { sameLine } from "@/lib/tailor/lineKey";
+import { adPage, bodyOf, channelOf, mailtoOf, pdfName, subjectOf, validEmail } from "@/lib/tailor/apply";
 import { CvPaper } from "@/components/CvSheet";
 import { appliedAction, lockAction, saveLineAction, studentAction } from "./actions";
 import { CvEditor, EditBox, ProfileDrawer, type Contact } from "./CvEditor";
@@ -38,7 +39,6 @@ const noop = () => () => {};
 const countWords = (l: Letter) =>
   [l.salutation, ...l.paragraphs.map((p) => p.text), l.signoff, l.name].join(" ").split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
 const letterText = (l: Letter) => [l.salutation, "", ...l.paragraphs.flatMap((p) => [p.text, ""]), l.signoff, l.name].join("\n").trim();
-const safe = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w]+/g, "_").replace(/^_|_$/g, "");
 const read = <T,>(key: string, fallback: T): T => {
   try {
     const raw = localStorage.getItem(key);
@@ -93,6 +93,7 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [applying, setApplying] = useState(false);
+  const [applied, setApplied] = useState(!!view.status && SENT.has(view.status));
   const [flash, setFlash] = useState<string | null>(null);
   const [gate, setGate] = useState<StudentStatus | "skip" | null>(view.student?.status ?? null);
 
@@ -102,7 +103,7 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
     [cv, letter, name, contact, style, photo],
   );
   const [saved, setSaved] = useState<{ version: number; at: string; doc: VersionDoc | null } | null>(() =>
-    view.locked ? { version: view.locked.version, at: view.locked.lockedAt, doc: init.restored ? null : { cv: { ...view.locked.cv, contact: init.contact }, letter: { ...view.locked.letter, name, words: countWords({ ...view.locked.letter, name }) }, style: view.locked.style, photo: init.photo } } : null,
+    view.locked ? { version: view.locked.version, at: view.locked.lockedAt, doc: { cv: { ...view.locked.cv, contact: init.contact }, letter: { ...view.locked.letter, name, words: countWords({ ...view.locked.letter, name }) }, style: view.locked.style, photo: init.photo } } : null,
   );
   const isSaved = sameVersion(saved?.doc ?? null, current);
 
@@ -232,13 +233,18 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
   const apply = async () => {
     if (!isSaved && !(await lock())) return;
     setApplying(true);
-    window.setTimeout(() => document.getElementById("trimite")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
   };
-  const print = () => {
+  const closeApply = useCallback(() => setApplying(false), []);
+  const print = (kind: "CV" | "Scrisoare" = tab === "cv" ? "CV" : "Scrisoare") => {
     const before = document.title;
-    document.title = `${tab === "cv" ? "CV" : "Scrisoare"}_${safe(name || "Nume")}_${safe(view.job.title)}`;
+    document.title = pdfName(kind, name, view.job.title);
     window.addEventListener("afterprint", () => (document.title = before), { once: true });
     window.print();
+  };
+  // From the Aplică sheet: always the CV, whatever tab is open (the sheet itself never prints).
+  const printCv = () => {
+    if (tab !== "cv") setTab("cv");
+    window.setTimeout(() => print("CV"), tab === "cv" ? 0 : 150);
   };
   const [copied, setCopied] = useState(false);
   const copy = async () => {
@@ -357,11 +363,15 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
           {cv.notes.join(" ")}
         </p>
       )}
-      {(applying || (!!view.status && SENT.has(view.status))) && saved && (
-        <div id="trimite">
-          <SendPanel jobId={view.job.id} status={view.status} subject={`${cv.lang === "ro" ? "Aplicare" : "Application"}: ${view.job.title}`} body={letterText({ ...letter, name })} lang={cv.lang} onPrint={print} version={saved.version} />
-        </div>
+      {applied && !applying && (
+        <p className="no-print m-0 text-sm text-body" role="status">
+          Aplicat ✓{" "}
+          <Link href="/pipeline" className="text-body">
+            Urmărește-o în aplicări
+          </Link>
+        </p>
       )}
+      {applying && saved && <ApplySheet view={view} version={saved.version} lang={cv.lang} name={name} letter={letterText({ ...letter, name })} onPrint={printCv} onClose={closeApply} onApplied={() => setApplied(true)} />}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_400px] print:block">
         <section className="flex min-w-0 flex-col gap-3 print:block">
@@ -408,7 +418,7 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
             )}
           </div>
           <div className="no-print flex flex-wrap gap-2">
-            <button type="button" className="btn" onClick={print}>
+            <button type="button" className="btn" onClick={() => print()}>
               Descarcă PDF
             </button>
             {tab === "letter" && (
@@ -869,71 +879,165 @@ function LetterView({ letter, name, setName, setPara }: { letter: Letter; name: 
 
 const SENT = new Set(["applied", "replied", "interview", "offer", "closed"]);
 
-/** The no-Gmail send flow: open the email app with the letter, or say it went out another way. */
-/** The no-Gmail send flow for the newest saved version (F5 replaces it with the "Aplică" sheet). */
-function SendPanel({ jobId, status, subject, body, lang, onPrint, version }: { jobId: number; status: string | null; subject: string; body: string; lang: "ro" | "en"; onPrint: () => void; version: number }) {
-  const [done, setDone] = useState(!!status && SENT.has(status));
-  const [form, setForm] = useState(false);
-  const [channel, setChannel] = useState<"email-manual" | "other">("email-manual");
-  const [email, setEmail] = useState("");
+/**
+ * "Aplică" (F5): one sheet, three steps, one confirmation. 1 · the PDF of the
+ * saved version; 2 · the email (To from the ad, Subject, the letter), opened in
+ * the person's own email app or copied, or the ad's page when it has no address;
+ * 3 · "Am aplicat" moves the card to Aplicat with this version and schedules the
+ * follow-up. Nothing is sent from here: Gmail sending arrives with chapter G.
+ */
+function ApplySheet({
+  view,
+  version,
+  lang,
+  name,
+  letter,
+  onPrint,
+  onClose,
+  onApplied,
+}: {
+  view: TailorView;
+  version: number;
+  lang: "ro" | "en";
+  name: string;
+  letter: string;
+  onPrint: () => void;
+  onClose: () => void;
+  onApplied: () => void;
+}) {
+  const [to, setTo] = useState(view.job.applyEmail ?? "");
+  const [subject, setSubject] = useState(subjectOf(lang, view.job.title, name));
+  const [body, setBody] = useState(bodyOf(lang, letter));
+  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const attach = lang === "ro" ? "\n\n(Am atașat CV-ul în PDF.)" : "\n\n(My CV is attached as a PDF.)";
-  const mailto = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body + attach)}`;
-  const send = async (ch: "email-manual" | "site" | "other") => {
+  const page = adPage(view.job.url);
+  const badTo = !!to.trim() && !validEmail(to);
+  const first = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    first.current?.focus();
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [onClose]);
+  const confirm = async () => {
     setErr(null);
-    if (await appliedAction(jobId, ch, ch === "site" ? "" : email.trim())) setDone(true);
-    else setErr("Emailul de contact nu pare valid.");
+    setBusy(true);
+    const ok = await appliedAction(view.job.id, channelOf(to, view.job.url), validEmail(to) ? to.trim() : "").catch(() => false);
+    setBusy(false);
+    if (!ok) return setErr("Nu am putut muta jobul la Aplicat. Încearcă din nou.");
+    setDone(true);
+    onApplied();
   };
-  if (done)
-    return (
-      <p className="no-print m-0 text-sm text-body">
-        Aplicat ✓{" "}
-        <Link href="/pipeline" className="text-body">
-          Urmărește-o în aplicări
-        </Link>
-      </p>
-    );
+  const step = (n: string, label: string) => (
+    <p className="caption m-0 flex items-center gap-2 !text-[10px]">
+      <span className="font-mono text-muted">{n}</span>
+      {label}
+    </p>
+  );
   return (
-    <section aria-label="Trimite" className="no-print flex flex-col gap-3 bg-[#1a1918] p-4">
-      <p className="caption m-0 !text-[10px]">Aplici cu versiunea {version}</p>
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn" onClick={onPrint}>
-          Descarcă PDF
-        </button>
-        <a href={mailto} className="btn no-underline">
-          Deschide în aplicația de email
-        </a>
-        <button type="button" className="btn-primary" onClick={() => setForm((f) => !f)}>
-          L-am trimis
-        </button>
-        <button type="button" className="btn" onClick={() => send("site")}>
-          Am aplicat pe site
-        </button>
-      </div>
-      <p className="m-0 font-mono text-[11px] text-muted">Linkul de email nu poate atașa fișiere: atașează PDF-ul descărcat.</p>
-      {form && (
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="label">
-            Pe unde
-            <select value={channel} onChange={(e) => setChannel(e.target.value as typeof channel)} className="border border-line bg-[#121211] p-2 font-mono text-xs text-ink normal-case">
-              <option value="email-manual">Email</option>
-              <option value="other">Altfel</option>
-            </select>
-          </label>
-          <label className="label">
-            Email de contact (opțional)
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="hr@firma.ro" className="border border-line bg-transparent p-2 font-mono text-xs text-ink normal-case" />
-          </label>
-          <button type="button" className="btn-primary" onClick={() => send(channel)}>
-            Mută la Aplicat
+    <div className="no-print fixed inset-0 z-50 flex items-end justify-center bg-black/70 lg:items-stretch lg:justify-end" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <section role="dialog" aria-modal="true" aria-labelledby="aplica-title" data-apply-sheet className="flex max-h-[92vh] w-full flex-col gap-5 overflow-y-auto border-t border-line bg-[#141414] p-5 sm:p-6 lg:max-h-none lg:w-[520px] lg:border-l lg:border-t-0">
+        <header className="flex items-start justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <p className="caption m-0 !text-[10px]">Aplică · versiunea {version}</p>
+            <h2 id="aplica-title" className="display m-0 text-[22px] leading-tight text-ink">
+              {view.job.title}
+              {view.job.company ? <span className="text-muted"> · {view.job.company}</span> : null}
+            </h2>
+          </div>
+          <button type="button" className="btn !min-h-9 !px-3" aria-label="Închide" onClick={onClose}>
+            ✕
           </button>
-        </div>
-      )}
-      {err && (
-        <p role="alert" data-send-error className="m-0 text-sm text-body">
-          {err}
-        </p>
-      )}
-    </section>
+        </header>
+
+        {done ? (
+          <div className="flex flex-col gap-3" role="status">
+            <p className="display m-0 text-[22px] text-ink">Aplicat ✓</p>
+            <p className="m-0 text-sm text-body">
+              Jobul e în Aplicat, cu versiunea {version} a CV-ului. Peste 7 zile îți amintim să revii cu un mesaj, dacă nu răspund.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/pipeline" className="btn-primary no-underline">
+                Vezi în aplicări →
+              </Link>
+              <button type="button" className="btn" onClick={onClose}>
+                Înapoi la CV
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-col gap-2">
+              {step("01", "CV-ul în PDF")}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="min-w-0 max-w-full break-all border border-line px-3 py-2 font-mono text-[11px] text-ink">
+                  <span className="text-muted">PDF · </span>
+                  {pdfName("CV", name, view.job.title)}.pdf
+                </span>
+                <button type="button" className="btn !min-h-9 !text-[10px]" onClick={onPrint}>
+                  Descarcă PDF
+                </button>
+              </div>
+              <p className="m-0 font-mono text-[11px] text-muted">În fereastra de tipărire alege „Salvează ca PDF”.</p>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              {step("02", "Emailul")}
+              <label className="label">
+                Către
+                <input ref={first} type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder={page ? "Anunțul nu dă o adresă: aplici pe pagina lui" : "Anunțul nu dă o adresă: scrie-o dacă o știi"} className="field !text-[14px] normal-case" aria-invalid={badTo} />
+              </label>
+              {badTo && <p className="m-0 text-[12px] text-body">Adresa nu pare validă.</p>}
+              <label className="label">
+                Subiect
+                <input value={subject} onChange={(e) => setSubject(e.target.value)} className="field !text-[14px] normal-case" />
+              </label>
+              <label className="label">
+                Mesajul (scrisoarea)
+                <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={9} className="field !text-[14px] normal-case leading-relaxed" />
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {!validEmail(to) && page ? (
+                  <a href={page} target="_blank" rel="noreferrer" className="btn no-underline">
+                    Deschide pagina anunțului ↗
+                  </a>
+                ) : (
+                  <a href={mailtoOf(to, subject, body)} className="btn no-underline">
+                    Deschide emailul
+                  </a>
+                )}
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(`${subject}\n\n${body}`).catch(() => undefined);
+                    setCopied(true);
+                    window.setTimeout(() => setCopied(false), 1500);
+                  }}
+                >
+                  {copied ? "Copiat ✓" : "Copiază textul"}
+                </button>
+              </div>
+              <p className="m-0 border-l border-line pl-3 text-[12px] text-muted">Emailul se deschide fără atașament: adaugă tu PDF-ul descărcat la pasul 01.</p>
+            </div>
+
+            <div className="flex flex-col gap-2 border-t border-line pt-4">
+              {step("03", "Confirmă")}
+              <button type="button" className="btn-primary self-start" disabled={busy} onClick={confirm}>
+                {busy ? "Se mută…" : "Am aplicat"}
+              </button>
+              <p className="m-0 font-mono text-[11px] text-muted">Apasă după ce l-ai trimis. Mutăm jobul în Aplicat și îți amintim de follow-up.</p>
+              {err && (
+                <p role="alert" className="m-0 text-sm text-body">
+                  {err}
+                </p>
+              )}
+            </div>
+          </>
+        )}
+      </section>
+    </div>
   );
 }

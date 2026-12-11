@@ -24,6 +24,9 @@ export interface AppCard extends Tracked {
   fact: string;
   name: string;
   tailored: boolean;
+  /** The CV version it was sent with (F5): the `tailored` row and its version number. */
+  tailoredId: number | null;
+  sentVersion: number | null;
 }
 
 const iso = (d: Date | null) => d?.toISOString() ?? null;
@@ -37,7 +40,7 @@ export async function listApplications(userId: string): Promise<AppCard[]> {
       .innerJoin(schema.jobs, eq(schema.jobs.id, schema.pipeline.jobId))
       .where(eq(schema.pipeline.userId, userId))
       .orderBy(desc(schema.pipeline.updatedAt)),
-    db.select({ jobId: schema.tailored.jobId, cv: schema.tailored.cv, letter: schema.tailored.letter }).from(schema.tailored).where(eq(schema.tailored.userId, userId)).orderBy(desc(schema.tailored.version)),
+    db.select({ id: schema.tailored.id, version: schema.tailored.version, jobId: schema.tailored.jobId, cv: schema.tailored.cv, letter: schema.tailored.letter }).from(schema.tailored).where(eq(schema.tailored.userId, userId)).orderBy(desc(schema.tailored.version)),
   ]);
   const latest = new Map<number, (typeof locked)[number]>();
   for (const t of locked) if (!latest.has(t.jobId)) latest.set(t.jobId, t);
@@ -70,6 +73,8 @@ export async function listApplications(userId: string): Promise<AppCard[]> {
         fact,
         name: t?.letter.name ?? "",
         tailored: !!t,
+        tailoredId: p.tailoredId,
+        sentVersion: p.tailoredId ? (locked.find((x) => x.id === p.tailoredId)?.version ?? null) : null,
       };
     });
 }
