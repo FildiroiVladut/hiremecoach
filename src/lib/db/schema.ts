@@ -1,5 +1,6 @@
 import type { CvDraft } from "@/lib/tailor/cv";
 import type { Letter } from "@/lib/tailor/letter";
+import type { CvStyle } from "@/lib/tailor/style";
 import {
   boolean,
   index,
@@ -336,6 +337,10 @@ export const tailored = pgTable(
     version: integer("version").notNull(),
     cv: jsonb("cv").$type<CvDraft>().notNull(),
     letter: jsonb("letter").$type<Letter>().notNull(),
+    /** How the paper looked (r4 F3 Aspect + Secțiuni); null on versions saved before it. */
+    style: jsonb("style").$type<CvStyle>(),
+    /** The photo as it was at save time (square JPEG data URL), or null. */
+    photo: text("photo"),
     lockedAt: timestamp("locked_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("tailored_user_job_version_idx").on(t.userId, t.jobId, t.version), index("tailored_user_locked_idx").on(t.userId, t.lockedAt)],

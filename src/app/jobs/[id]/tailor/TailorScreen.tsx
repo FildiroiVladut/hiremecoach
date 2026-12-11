@@ -3,32 +3,48 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { CvDraft } from "@/lib/tailor/cv";
-import { coverageOf, coverCount, type CoverCount } from "@/lib/tailor/coverage";
+import { coverageOf, coverCount, liveScore, type CoverCount } from "@/lib/tailor/coverage";
 import type { Letter, LetterParagraph } from "@/lib/tailor/letter";
 import { STUDENT_LABELS, STUDENT_STATUS, type StudentStatus } from "@/lib/quiz/about";
 import type { TailorView } from "@/lib/tailor/store";
+import { colorsOf, DEFAULT_STYLE, FONTS, LAYOUTS, parseStyle, PHOTO_SHAPES, PROFILES, SECTIONS, moveSection, toggleSection, type CvStyle, type SectionId } from "@/lib/tailor/style";
+import { sameVersion, type VersionDoc } from "@/lib/tailor/version";
+import { CvPaper } from "@/components/CvSheet";
 import { appliedAction, lockAction, saveLineAction, studentAction } from "./actions";
-import { CvEditor, EditBox } from "./CvEditor";
-import { fmtDate } from "@/lib/dates";
+import { CvEditor, EditBox, ProfileDrawer, type Contact } from "./CvEditor";
+import { PhotoCrop } from "./PhotoCrop";
 
 /**
- * The tailor screen: a first CV and letter for one job. Everything is the
- * person's to fix by hand (see CvEditor); edits stay in this browser, per
- * job, until "Salvează versiunea" saves a version. Ctrl+Z undoes.
+ * The CV Atelier (r4 F3): the CV on a real A4 paper on the left, edited in
+ * place; on the right "Ce cer ei", "Aspect" (colour profile, font, layout,
+ * photo, density, size) and "Secțiuni". Edits stay in this browser, per job;
+ * "Salvează versiunea" stores an unchangeable copy (V1, V2…), and "Aplică"
+ * always sends the newest one. Ctrl+Z undoes.
  */
 
 type Tab = "cv" | "letter";
+type Panel = "cer" | "aspect" | "sectiuni";
 type Doc = { cv: CvDraft; letter: Letter };
 const NAME_KEY = "hmc:name";
-const noop = () => () => {};
+const CONTACT_KEY = "hmc:contact";
+const PHOTO_KEY = "hmc:photo";
 const draftKey = (jobId: number) => `hmc.tailor.${jobId}`;
 /** Which suggestion the stored edits were made on: a new profile or ad starts fresh. */
 const sigOf = (cv: CvDraft) => [cv.lang, cv.headlines.join("|"), cv.experiences.map((e) => e.expId).join(","), cv.skills.join(",")].join("#");
+const noop = () => () => {};
 
 const countWords = (l: Letter) =>
   [l.salutation, ...l.paragraphs.map((p) => p.text), l.signoff, l.name].join(" ").split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
 const letterText = (l: Letter) => [l.salutation, "", ...l.paragraphs.flatMap((p) => [p.text, ""]), l.signoff, l.name].join("\n").trim();
 const safe = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w]+/g, "_").replace(/^_|_$/g, "");
+const read = <T,>(key: string, fallback: T): T => {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+};
 
 /** Rendered after hydration: the stored edits live in localStorage, which the server can't see. */
 export function TailorScreen(props: { view: TailorView; ai: boolean }) {
@@ -36,50 +52,66 @@ export function TailorScreen(props: { view: TailorView; ai: boolean }) {
   return mounted ? <Screen {...props} /> : <p className="label">Pregătesc CV-ul…</p>;
 }
 
-function restore(view: TailorView): { doc: Doc; restored: boolean } {
-  if (view.locked) return { doc: { cv: view.locked.cv, letter: view.locked.letter }, restored: false };
+/** Where the page starts: this browser's edits made on the newest version (or on the suggestion), else that version, else the suggestion. */
+function restore(view: TailorView) {
+  const base = view.locked?.version ?? null;
+  const saved = read<{ sig: string; base?: number | null; doc: Doc; style?: unknown } | null>(draftKey(view.job.id), null);
+  const contact: Contact = read<Contact | null>(CONTACT_KEY, null) ?? view.locked?.cv.contact ?? { city: view.city ?? "", phone: "", email: "" };
+  let photo: string | null = null;
   try {
-    const raw = localStorage.getItem(draftKey(view.job.id));
-    const saved = raw ? (JSON.parse(raw) as { sig: string; doc: Doc }) : null;
-    if (saved && saved.sig === sigOf(view.draft.cv)) return { doc: saved.doc, restored: true };
+    photo = localStorage.getItem(PHOTO_KEY) ?? view.locked?.photo ?? null;
   } catch {
-    // A broken entry is dropped below.
+    photo = view.locked?.photo ?? null;
   }
-  return { doc: view.draft, restored: false };
+  if (saved && saved.sig === sigOf(view.draft.cv) && (saved.base ?? null) === base) {
+    return { doc: saved.doc, style: parseStyle(saved.style), contact, photo, restored: true };
+  }
+  if (view.locked) return { doc: { cv: view.locked.cv, letter: view.locked.letter }, style: view.locked.style, contact, photo, restored: false };
+  return { doc: view.draft, style: DEFAULT_STYLE, contact, photo, restored: false };
 }
 
 function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
   const [init] = useState(() => restore(view));
   const [doc, setDoc] = useState<Doc>(init.doc);
   const { cv, letter } = doc;
+  const [style, setStyleState] = useState<CvStyle>(init.style);
+  const [contact, setContactState] = useState<Contact>(init.contact);
+  const [photo, setPhotoState] = useState<string | null>(init.photo);
+  const [name, setNameState] = useState(() => init.doc.letter.name || (localStorage.getItem(NAME_KEY) ?? ""));
   const past = useRef<Doc[]>([]);
   const [canUndo, setCanUndo] = useState(false);
-  const [locked, setLocked] = useState(view.locked ? { version: view.locked.version, at: view.locked.lockedAt } : null);
-  const [editingVersion, setEditingVersion] = useState(!view.locked);
   const [tab, setTab] = useState<Tab>("cv");
-  const stored = useSyncExternalStore(noop, () => localStorage.getItem(NAME_KEY) ?? "", () => "");
-  const [typed, setTyped] = useState<string | null>(null);
-  const name = typed ?? (init.doc.letter.name || stored);
-  const setName = (v: string) => {
-    setTyped(v);
-    localStorage.setItem(NAME_KEY, v);
-  };
+  const [panel, setPanel] = useState<Panel>("cer");
+  const [pages, setPages] = useState(1);
+  const [cropping, setCropping] = useState<File | null>(null);
   const [ask, setAsk] = useState<{ expId: string; text: string } | null>(null);
   const [note, setNote] = useState<string | null>(init.restored ? "Am reluat editările tale de data trecută pentru acest job." : null);
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState(false);
+  const [applying, setApplying] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
   const [gate, setGate] = useState<StudentStatus | "skip" | null>(view.student?.status ?? null);
-  const readOnly = !editingVersion;
 
-  // ---- one change = one undo step; the doc is kept per job in this browser ----
+  // ---- what a version would hold now, and the last one saved ----
+  const current: VersionDoc = useMemo(
+    () => ({ cv: { ...cv, contact }, letter: { ...letter, name, words: countWords({ ...letter, name }) }, style, photo }),
+    [cv, letter, name, contact, style, photo],
+  );
+  const [saved, setSaved] = useState<{ version: number; at: string; doc: VersionDoc | null } | null>(() =>
+    view.locked ? { version: view.locked.version, at: view.locked.lockedAt, doc: init.restored ? null : { cv: { ...view.locked.cv, contact: init.contact }, letter: { ...view.locked.letter, name, words: countWords({ ...view.locked.letter, name }) }, style: view.locked.style, photo: init.photo } } : null,
+  );
+  const isSaved = sameVersion(saved?.doc ?? null, current);
+
+  // ---- one change = one undo step; doc and look are kept per job in this browser ----
+  useEffect(() => {
+    localStorage.setItem(draftKey(view.job.id), JSON.stringify({ sig: sigOf(view.draft.cv), base: saved?.version ?? null, doc, style }));
+  }, [doc, style, saved?.version, view.job.id, view.draft.cv]);
   const commit = (next: Doc) => {
     if (next.cv === doc.cv && next.letter === doc.letter) return;
     past.current.push(doc);
     if (past.current.length > 100) past.current.shift();
     setCanUndo(true);
     setDoc(next);
-    localStorage.setItem(draftKey(view.job.id), JSON.stringify({ sig: sigOf(view.draft.cv), doc: next }));
   };
   const editCv = (f: (c: CvDraft) => CvDraft) => commit({ cv: f(doc.cv), letter: doc.letter });
   const undo = () => {
@@ -87,7 +119,24 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
     if (!prev) return;
     setDoc(prev);
     setCanUndo(past.current.length > 0);
-    localStorage.setItem(draftKey(view.job.id), JSON.stringify({ sig: sigOf(view.draft.cv), doc: prev }));
+  };
+  const setStyle = (s: CvStyle) => setStyleState(s);
+  const setName = (v: string) => {
+    setNameState(v);
+    localStorage.setItem(NAME_KEY, v);
+  };
+  const setContact = (c: Contact) => {
+    setContactState(c);
+    localStorage.setItem(CONTACT_KEY, JSON.stringify(c));
+  };
+  const setPhoto = (p: string | null) => {
+    setPhotoState(p);
+    try {
+      if (p) localStorage.setItem(PHOTO_KEY, p);
+      else localStorage.removeItem(PHOTO_KEY);
+    } catch {
+      // A full localStorage: the photo still shows and is saved with the next version.
+    }
   };
   const undoRef = useRef(undo);
   useEffect(() => {
@@ -109,6 +158,8 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
   // ---- coverage: covered once the page has evidence, proposed or confirmed, so it agrees with the score (B9) ----
   const coverage = useMemo(() => coverageOf(cv), [cv]);
   const count = coverCount(coverage);
+  const before = useMemo(() => coverCount(coverageOf(view.draft.cv)), [view.draft.cv]);
+  const fit = liveScore(view.match.score, before, count);
 
   const setPara = (i: number, f: (p: LetterParagraph) => LetterParagraph) => {
     const paragraphs = letter.paragraphs.map((p, k) => (k === i ? f(p) : p));
@@ -155,26 +206,33 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
     window.setTimeout(() => goTo(`exp-${item.expId}`), 50);
   };
 
-  // "Salvează versiunea" (was "Lock it in"): a new saved version, or a visible error, never nothing (r4 E6).
-  const lock = async () => {
+  // "Salvează versiunea": a new, unchangeable version, or a visible error, never nothing (r4 E6).
+  const lock = async (): Promise<boolean> => {
     setBusy(true);
     setSaveError(false);
     try {
-      const r = await lockAction(view.job.id, cv, { ...letter, name, words: countWords({ ...letter, name }) }, view.draft.cv);
-      setLocked({ version: r.version, at: r.lockedAt });
-      setEditingVersion(false);
-      localStorage.removeItem(draftKey(view.job.id));
+      const v = current;
+      const r = await lockAction(view.job.id, v.cv, v.letter, view.draft.cv, v.style, v.photo);
+      setSaved({ version: r.version, at: r.lockedAt, doc: v });
       past.current = [];
       setCanUndo(false);
+      return true;
     } catch {
       setSaveError(true);
+      return false;
     } finally {
       setBusy(false);
     }
   };
+  // "Aplică" sends the newest version: unsaved edits become one first (F5 builds the rest on this).
+  const apply = async () => {
+    if (!isSaved && !(await lock())) return;
+    setApplying(true);
+    window.setTimeout(() => document.getElementById("trimite")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+  };
   const print = () => {
     const before = document.title;
-    document.title = `${tab === "cv" ? "CV" : "Scrisoare"}_${safe(name || "Nume")}_${safe(view.job.company || view.job.title)}`;
+    document.title = `${tab === "cv" ? "CV" : "Scrisoare"}_${safe(name || "Nume")}_${safe(view.job.title)}`;
     window.addEventListener("afterprint", () => (document.title = before), { once: true });
     window.print();
   };
@@ -192,7 +250,7 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
         <Link href="/jobs" className="label no-underline hover:text-ink">
           ← Joburi
         </Link>
-        <h1 id="gate-title" className="display m-0 text-4xl">
+        <h1 id="gate-title" className="display t-page m-0">
           Jobul cere student
         </h1>
         <p className="m-0 text-body">
@@ -222,47 +280,56 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
     );
   }
 
+  const orgOf = (expId: string | null) => {
+    const e = cv.experiences.find((x) => x.expId === expId);
+    return e ? (e.org || e.title).split(/\s*,\s*/)[0] : "";
+  };
+
   return (
-    <div className="flex flex-col gap-6">
-      <header className="no-print flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <Link href="/jobs" className="label no-underline hover:text-ink">
-            ← Joburi
-          </Link>
-          <h1 className="display m-0 text-3xl sm:text-4xl">{view.job.title}</h1>
-          <p className="m-0 text-body">
-            {[view.job.company, view.job.location].filter(Boolean).join(" · ")}
+    <div className="flex flex-col gap-6 print:block">
+      <header className="no-print flex flex-wrap items-end justify-between gap-x-8 gap-y-4 border-b border-line pb-5">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <p className="caption m-0 !text-[10px]">
+            <Link href="/jobs" className="text-muted no-underline hover:text-ink">
+              ← Joburi
+            </Link>
+            {[view.job.company, view.job.location].filter(Boolean).map((x) => ` · ${x}`)}
             {view.job.url && (
               <>
                 {" · "}
-                <a href={view.job.url} target="_blank" rel="noopener noreferrer" className="text-body">
-                  anunțul
+                <a href={view.job.url} target="_blank" rel="noopener noreferrer" className="text-muted">
+                  anunțul ↗
                 </a>
               </>
             )}
           </p>
+          <h1 className="t-page m-0 truncate">{view.job.title}</h1>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {!readOnly && (
-            <button type="button" className="btn" disabled={!canUndo} onClick={undo} title="Ctrl+Z">
-              ↶ Anulează
+        <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+          <div className="flex flex-col" aria-live="polite">
+            <span className="caption !text-[10px]">Potrivire</span>
+            <span className="display t-num tabular-nums" aria-label={`Potrivire ${fit} din 100`}>
+              {fit === view.match.score ? fit : `${view.match.score} → ${fit}`}
+            </span>
+          </div>
+          <div role="tablist" aria-label="Document" className="flex gap-1">
+            {(["cv", "letter"] as const).map((k) => (
+              <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`btn ${tab === k ? "sel-line-framed text-bone" : "text-muted"}`}>
+                {k === "cv" ? "CV" : "Scrisoare"}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-1">
+            <button type="button" className="btn" disabled={!canUndo} onClick={undo} title="Anulează (Ctrl+Z)" aria-label="Anulează">
+              ↶
             </button>
-          )}
-          {readOnly ? (
-            <button type="button" className="btn" onClick={() => setEditingVersion(true)}>
-              Versiune nouă
+            <button type="button" className="btn" disabled={busy || isSaved} onClick={() => void lock()}>
+              {busy ? "Salvez…" : isSaved && saved ? `✓ Versiune salvată · V${saved.version}` : "Salvează versiunea"}
             </button>
-          ) : (
-            <button type="button" className="btn-primary" disabled={busy} onClick={lock}>
-              {busy ? "Salvez…" : "Salvează versiunea"}
+            <button type="button" className="btn-primary" disabled={busy} onClick={() => void apply()}>
+              Aplică <span aria-hidden="true" className="arrow">→</span>
             </button>
-          )}
-          <button type="button" className="btn" onClick={print}>
-            Export PDF
-          </button>
-          <button type="button" className="btn" onClick={copy}>
-            {copied ? "Copiat ✓" : "Copiază scrisoarea"}
-          </button>
+          </div>
         </div>
       </header>
 
@@ -276,36 +343,24 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
           Anunțul pare doar pentru studenți („{view.student.why}”), iar în profil ai spus că nu ești student. Merită întrebat înainte să aplici.
         </p>
       )}
-      {!readOnly && cv.notes.length > 0 && (
+      {note && (
         <p className="no-print m-0 border-l-2 border-bone pl-3 text-sm text-body" role="status">
-          {cv.notes.join(" ")} Schimbă din comutatoare dacă vrei altfel.
+          {note}
         </p>
       )}
-      {locked && readOnly && (
-        <p className="no-print m-0 border-l-2 border-bone pl-3 text-sm text-body">
-          Versiunea {locked.version}, salvată pe {fmtDate(locked.at, "dayMonth")}. Aplicarea e la „Adaptat”.{" "}
-          <Link href="/pipeline" className="text-body">
-            Vezi aplicările
-          </Link>
+      {cv.notes.length > 0 && !isSaved && (
+        <p className="no-print m-0 border-l-2 border-bone pl-3 text-sm text-body" role="status">
+          {cv.notes.join(" ")}
         </p>
       )}
-      {locked && readOnly && <SendPanel jobId={view.job.id} status={view.status} subject={`${cv.lang === "ro" ? "Aplicare" : "Application"}: ${view.job.title}`} body={letterText({ ...letter, name })} lang={cv.lang} />}
+      {(applying || (!!view.status && SENT.has(view.status))) && saved && (
+        <div id="trimite">
+          <SendPanel jobId={view.job.id} status={view.status} subject={`${cv.lang === "ro" ? "Aplicare" : "Application"}: ${view.job.title}`} body={letterText({ ...letter, name })} lang={cv.lang} onPrint={print} version={saved.version} />
+        </div>
+      )}
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <section className="flex min-w-0 flex-col gap-3">
-          <div role="tablist" aria-label="Document" className="no-print flex gap-1">
-            {(["cv", "letter"] as const).map((k) => (
-              <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`btn ${tab === k ? "sel-line-framed bg-[rgb(235_232_225/0.1)] text-bone" : "text-muted"}`}>
-                {k === "cv" ? "CV" : `Scrisoare · ${countWords({ ...letter, name })} cuvinte`}
-              </button>
-            ))}
-          </div>
-          {note && (
-            <p className="no-print m-0 text-sm text-body" role="status">
-              {note}
-            </p>
-          )}
-
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_400px] print:block">
+        <section className="flex min-w-0 flex-col gap-3 print:block">
           {(view.draft.cv.sourceLang || view.draft.cv.lang !== view.adLang) && (
             <div className="no-print flex flex-wrap items-center gap-2 text-sm text-body" data-cv-lang>
               <span>Experiențele tale sunt în {(view.draft.cv.sourceLang ?? view.draft.cv.lang) === "en" ? "engleză" : "română"}. CV în:</span>
@@ -321,51 +376,120 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
               ))}
             </div>
           )}
-          <article className="cv-sheet print-ats bg-white p-6 sm:p-10">
+          <div className="cv-stage border border-[#2c2c30] bg-[#0d0d0e] p-3 sm:p-8 lg:p-12">
             {tab === "cv" ? (
-              <CvEditor cv={cv} suggested={view.draft.cv} edit={editCv} readOnly={readOnly} name={name} setName={setName} flash={flash} ai={ai} onSaveAsk={setAsk} />
+              <CvEditor
+                cv={cv}
+                suggested={view.draft.cv}
+                edit={editCv}
+                name={name}
+                setName={setName}
+                contact={contact}
+                setContact={setContact}
+                style={style}
+                setStyle={setStyle}
+                photo={photo}
+                onPhotoFile={setCropping}
+                onPages={setPages}
+                flash={flash}
+                ai={ai}
+                onSaveAsk={setAsk}
+              />
             ) : (
-              <LetterView letter={letter} name={name} setName={setName} readOnly={readOnly} setPara={setPara} />
+              <CvPaper
+                style={{ ...style, layout: "coloana" }}
+                side={null}
+                main={<LetterView letter={letter} name={name} setName={setName} setPara={setPara} />}
+              />
             )}
-          </article>
+          </div>
+          <div className="no-print flex flex-wrap gap-2">
+            <button type="button" className="btn" onClick={print}>
+              Descarcă PDF
+            </button>
+            {tab === "letter" && (
+              <button type="button" className="btn" onClick={copy}>
+                {copied ? "Copiat ✓" : "Copiază scrisoarea"}
+              </button>
+            )}
+            <span className="self-center font-mono text-[11px] text-muted">{tab === "letter" ? `${countWords({ ...letter, name })} cuvinte` : pages > 1 ? `${pages} pagini` : "1 pagină"}</span>
+          </div>
         </section>
 
-        {/* Under lg (390): a compact strip above the CV (counter + chips); a side panel from lg (B9). */}
-        <aside className="no-print order-first lg:order-none lg:sticky lg:top-20 lg:self-start">
-          <div className="flex flex-col gap-3 bg-[#1a1918] p-3 lg:gap-4 lg:p-5">
-            <div className="flex items-end justify-between gap-3">
-              <div>
-                <p className="label m-0">Ce cer</p>
-                <p className="m-0 font-mono text-sm text-body">{count.line}</p>
-              </div>
-              <Bars count={count} />
-            </div>
-            <ul className="relative -mx-3 my-0 flex list-none gap-1.5 overflow-x-auto px-3 pb-1 lg:mx-0 lg:flex-col lg:gap-1 lg:overflow-visible lg:px-0 lg:pb-0">
-              {coverage.map((c) => (
-                <li key={c.reqId} className="shrink-0 lg:shrink">
-                  <button
-                    type="button"
-                    onClick={() => openReq(c.reqId)}
-                    className="flex w-full cursor-pointer items-start gap-2 whitespace-nowrap border border-line bg-transparent px-2 py-1 text-left text-sm text-body hover:text-ink lg:whitespace-normal lg:border-0 lg:p-1"
-                    title={c.state === "open" ? "Caut o dovadă în profil" : "Du-mă la dovadă"}
-                  >
-                    <span aria-hidden="true" className={`w-4 font-mono ${c.state === "done" || c.state === "skills" ? "text-bone" : "text-muted"}`}>
-                      {c.state === "done" || c.state === "skills" ? "✓" : c.state === "proposed" ? "○" : "·"}
-                    </span>
-                    <span className={c.state === "open" ? "text-muted" : ""}>
-                      {c.label}
-                      <span className="sr-only">{c.state === "done" ? ", acoperit" : c.state === "skills" ? ", în competențe" : c.state === "proposed" ? ", propus" : ", neacoperit"}</span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <p className="m-0 border-t border-line pt-2 font-mono text-xs text-muted lg:pt-3">
-              Potrivire cu jobul: <span className="text-ink">{view.match.score}</span>/100. ○ = propus, ✓ = confirmat.
-            </p>
+        <aside className="no-print flex flex-col self-start border border-line bg-[#131314] lg:sticky lg:top-20">
+          <div role="tablist" aria-label="Panou" className="grid grid-cols-3 border-b border-line">
+            {(
+              [
+                ["cer", "Ce cer ei"],
+                ["aspect", "Aspect"],
+                ["sectiuni", "Secțiuni"],
+              ] as const
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={panel === k}
+                onClick={() => setPanel(k)}
+                className={`min-h-12 cursor-pointer border-0 bg-transparent font-mono text-[10.5px] uppercase tracking-[0.16em] ${panel === k ? "sel-line text-bone" : "text-muted hover:text-ink"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-col gap-5 p-5">
+            {panel === "cer" && (
+              <>
+                <div className="flex items-end justify-between gap-3">
+                  <p className="caption m-0 !text-[10px]">{count.line}</p>
+                  <Bars count={count} />
+                </div>
+                <ul className="m-0 flex list-none flex-col p-0">
+                  {coverage.map((c) => (
+                    <li key={c.reqId} className="border-b border-line last:border-0">
+                      <button
+                        type="button"
+                        onClick={() => openReq(c.reqId)}
+                        className="flex w-full cursor-pointer items-center gap-3 border-0 bg-transparent px-1 py-2.5 text-left text-sm text-body hover:text-ink"
+                        title={c.state === "open" ? "Caut o dovadă în profil" : "Du-mă la dovadă"}
+                      >
+                        <span aria-hidden="true" className={`flex size-4 shrink-0 items-center justify-center border text-[10px] ${c.state === "done" || c.state === "skills" ? "border-bone bg-bone text-[#0a0a0a]" : c.state === "proposed" ? "border-bone/60 text-bone" : "border-line"}`}>
+                          {c.state === "done" || c.state === "skills" ? "✓" : c.state === "proposed" ? "○" : ""}
+                        </span>
+                        <span className={`flex-1 ${c.state === "open" ? "text-muted" : "text-ink"}`}>
+                          {c.label}
+                          <span className="sr-only">{c.state === "done" ? ", acoperit" : c.state === "skills" ? ", în competențe" : c.state === "proposed" ? ", propus" : ", neacoperit"}</span>
+                        </span>
+                        <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">{c.state === "skills" ? "competențe" : orgOf(c.expId)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <p className="m-0 font-mono text-[11px] text-muted">○ = propus, ✓ = confirmat. Click pe o cerință ca să vezi dovada.</p>
+              </>
+            )}
+            {panel === "aspect" && <AspectPanel style={style} setStyle={setStyle} pages={pages} photo={photo} onPhotoFile={setCropping} onRemovePhoto={() => setPhoto(null)} />}
+            {panel === "sectiuni" && (
+              <>
+                <SectionsPanel style={style} setStyle={setStyle} />
+                <ProfileDrawer cv={cv} edit={editCv} />
+              </>
+            )}
           </div>
         </aside>
       </div>
+
+      {cropping && (
+        <PhotoCrop
+          file={cropping}
+          onCancel={() => setCropping(null)}
+          onDone={(p) => {
+            setPhoto(p);
+            setCropping(null);
+            if (style.photo === "fara") setStyle({ ...style, photo: "rotunda" });
+          }}
+        />
+      )}
 
       {ask && (
         <div role="dialog" aria-modal="true" aria-labelledby="ask-title" className="no-print fixed inset-x-0 bottom-0 z-50 flex justify-center p-4">
@@ -395,6 +519,164 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** A labelled row of square options; the chosen one carries the selection line. */
+function Segmented<T extends string>({ label, options, value, onChange }: { label: string; options: readonly { id: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="caption !text-[10px]">{label}</span>
+      <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1">
+        {options.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            role="radio"
+            aria-checked={value === o.id}
+            onClick={() => onChange(o.id)}
+            className={`min-h-9 cursor-pointer border px-3 font-mono text-[10px] uppercase tracking-[0.14em] ${value === o.id ? "sel-line border-bone bg-bone text-[#0a0a0a]" : "border-line bg-transparent text-muted hover:text-ink"}`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** "Aspect": how the paper looks. Only the paper changes; the app keeps its colours. */
+function AspectPanel({ style, setStyle, pages, photo, onPhotoFile, onRemovePhoto }: { style: CvStyle; setStyle: (s: CvStyle) => void; pages: number; photo: string | null; onPhotoFile: (f: File) => void; onRemovePhoto: () => void }) {
+  const set = (p: Partial<CvStyle>) => setStyle({ ...style, ...p });
+  const custom = style.custom ? colorsOf(style) : null;
+  const swatch = (c: { acc: string; side: string; line: string }) => (
+    <span aria-hidden="true" className="grid h-9 grid-cols-[30%_1fr] overflow-hidden">
+      <span style={{ background: c.side }} />
+      <span className="flex flex-col justify-center gap-1 bg-white px-2">
+        <span className="h-1 w-3/4" style={{ background: c.acc }} />
+        <span className="h-0.5 w-1/2" style={{ background: c.line }} />
+      </span>
+    </span>
+  );
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center justify-between">
+          <span className="caption !text-[10px]">Profil de culoare</span>
+          <label className="caption cursor-pointer !text-[10px] hover:text-ink">
+            + culoarea ta
+            <input type="color" className="sr-only" value={style.custom ?? colorsOf(style).acc} onChange={(e) => set({ custom: e.target.value })} />
+          </label>
+        </div>
+        <div role="radiogroup" aria-label="Profil de culoare" className="grid grid-cols-3 gap-1.5">
+          {PROFILES.map((p) => {
+            const on = !style.custom && style.profile === p.id;
+            return (
+              <button key={p.id} type="button" role="radio" aria-checked={on} onClick={() => set({ profile: p.id, custom: null })} className={`flex cursor-pointer flex-col gap-1.5 border border-line bg-transparent p-1.5 text-left text-[12px] text-body hover:text-ink ${on ? "sel-card text-ink" : ""}`}>
+                {swatch(p)}
+                {p.name}
+              </button>
+            );
+          })}
+          {custom && (
+            <button type="button" role="radio" aria-checked className="sel-card flex cursor-pointer flex-col gap-1.5 border border-line bg-transparent p-1.5 text-left text-[12px] text-ink" onClick={() => undefined}>
+              {swatch(custom)}
+              Culoarea ta
+            </button>
+          )}
+        </div>
+      </div>
+      <Segmented label="Font" options={FONTS} value={style.font} onChange={(font) => set({ font })} />
+      <Segmented label="Așezare" options={LAYOUTS} value={style.layout} onChange={(layout) => set({ layout })} />
+      <div className="flex flex-col gap-2">
+        <Segmented label="Poza" options={PHOTO_SHAPES} value={style.photo} onChange={(p) => set({ photo: p })} />
+        <div className="flex gap-3">
+          <label className="caption cursor-pointer !text-[10px] underline hover:text-ink">
+            {photo ? "Schimbă poza" : "Încarcă o poză"}
+            <input
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) onPhotoFile(f);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          {photo && (
+            <button type="button" className="caption cursor-pointer border-0 bg-transparent p-0 !text-[10px] underline hover:text-ink" onClick={onRemovePhoto}>
+              Scoate poza
+            </button>
+          )}
+        </div>
+      </div>
+      <label className="flex flex-col gap-2">
+        <span className="flex justify-between">
+          <span className="caption !text-[10px]">Densitate</span>
+          <span className="text-[12px] text-body">{pages > 1 ? `${pages} pagini` : "încape pe 1 pagină"}</span>
+        </span>
+        <input type="range" min={0} max={1} step={0.05} value={style.density} onChange={(e) => set({ density: Number(e.target.value) })} className="w-full accent-[#ebe8e1]" />
+      </label>
+      <label className="flex flex-col gap-2">
+        <span className="flex justify-between">
+          <span className="caption !text-[10px]">Mărime text</span>
+          <span className="text-[12px] text-body">{String(style.size).replace(".", ",")} pt</span>
+        </span>
+        <input type="range" min={8.5} max={10.5} step={0.25} value={style.size} onChange={(e) => set({ size: Number(e.target.value) })} className="w-full accent-[#ebe8e1]" />
+      </label>
+      <p className="m-0 border-t border-line pt-4 text-[13px] text-muted">Click pe orice text din CV ca să-l editezi direct. Trage secțiunile ca să le muți.</p>
+    </>
+  );
+}
+
+/** "Secțiuni": order by drag, and each one on the CV or hidden. */
+function SectionsPanel({ style, setStyle }: { style: CvStyle; setStyle: (s: CvStyle) => void }) {
+  const [drag, setDrag] = useState<SectionId | null>(null);
+  const label = (id: SectionId) => SECTIONS.find((s) => s.id === id)!.label;
+  return (
+    <ul className="m-0 flex list-none flex-col gap-1 p-0" aria-label="Secțiunile CV-ului">
+      {style.sections.map((s, i) => (
+        <li
+          key={s.id}
+          draggable
+          onDragStart={(e) => {
+            e.dataTransfer.effectAllowed = "move";
+            e.dataTransfer.setData("text/plain", s.id);
+            setDrag(s.id);
+          }}
+          onDragEnd={() => setDrag(null)}
+          onDragOver={(e) => drag && e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            if (drag) setStyle(moveSection(style, drag, s.id));
+            setDrag(null);
+          }}
+          className={`flex items-center gap-3 border border-line px-2 py-1.5 ${drag === s.id ? "opacity-40" : ""}`}
+        >
+          <span aria-hidden="true" className="cursor-grab select-none text-muted">
+            ⠿
+          </span>
+          <span className={`flex-1 text-sm ${s.on ? "text-ink" : "text-muted line-through"}`}>{label(s.id)}</span>
+          <span className="flex gap-0.5">
+            <button type="button" className="min-h-7 cursor-pointer border-0 bg-transparent px-1 text-muted hover:text-ink disabled:opacity-30" disabled={i === 0} onClick={() => setStyle(moveSection(style, s.id, style.sections[i - 1].id))} aria-label={`Mută ${label(s.id)} mai sus`}>
+              ↑
+            </button>
+            <button type="button" className="min-h-7 cursor-pointer border-0 bg-transparent px-1 text-muted hover:text-ink disabled:opacity-30" disabled={i === style.sections.length - 1} onClick={() => setStyle(moveSection(style, s.id, style.sections[i + 1].id))} aria-label={`Mută ${label(s.id)} mai jos`}>
+              ↓
+            </button>
+          </span>
+          <button
+            type="button"
+            aria-pressed={s.on}
+            onClick={() => setStyle(toggleSection(style, s.id))}
+            className={`min-h-7 cursor-pointer border px-2 font-mono text-[9px] uppercase tracking-[0.14em] ${s.on ? "border-bone bg-bone text-[#0a0a0a]" : "border-line bg-transparent text-muted"}`}
+          >
+            {s.on ? "Pe CV" : "Ascuns"}
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -431,37 +713,32 @@ function Controls({ state, onOk, onEdit, onCycle, canCycle, extra }: { state: "p
   );
 }
 
-function LetterView({ letter, name, setName, readOnly, setPara }: { letter: Letter; name: string; setName: (s: string) => void; readOnly: boolean; setPara: (i: number, f: (p: LetterParagraph) => LetterParagraph) => void }) {
+function LetterView({ letter, name, setName, setPara }: { letter: Letter; name: string; setName: (s: string) => void; setPara: (i: number, f: (p: LetterParagraph) => LetterParagraph) => void }) {
   const [editing, setEditing] = useState<number | null>(null);
   return (
-    <div className="flex flex-col gap-4 text-[15px] leading-relaxed text-[#33363d]">
-      <p className="m-0">{letter.salutation}</p>
+    <div className="flex flex-col gap-[1em] text-[#33363d]">
+      <h2 className="cv-name m-0 !text-[2.4em]">{name || "Numele tău"}</h2>
+      <p className="m-0 mt-[1em]">{letter.salutation}</p>
       {letter.paragraphs.map((p, i) =>
         editing === i ? (
           <EditBox key={p.id} value={p.text} onCancel={() => setEditing(null)} onSave={(v) => (setPara(i, (x) => ({ ...x, text: v, state: "confirmed" })), setEditing(null))} />
         ) : (
-          <p key={p.id} className={`group m-0 ${p.state === "proposed" && !readOnly ? "text-[#5b5e66]" : ""}`}>
+          <p key={p.id} className={`group m-0 ${p.state === "proposed" ? "text-[#5b5e66]" : ""}`}>
             {p.text}
-            {!readOnly && (
-              <Controls
-                state={p.state}
-                canCycle={p.alternatives.length > 0}
-                onOk={() => setPara(i, (x) => ({ ...x, state: x.state === "confirmed" ? "proposed" : "confirmed" }))}
-                onEdit={() => setEditing(i)}
-                onCycle={() => setPara(i, (x) => ({ ...x, text: x.alternatives[0], alternatives: [...x.alternatives.slice(1), x.text], variant: (x.variant + 1) % (x.alternatives.length + 1), state: "proposed" }))}
-              />
-            )}
+            <Controls
+              state={p.state}
+              canCycle={p.alternatives.length > 0}
+              onOk={() => setPara(i, (x) => ({ ...x, state: x.state === "confirmed" ? "proposed" : "confirmed" }))}
+              onEdit={() => setEditing(i)}
+              onCycle={() => setPara(i, (x) => ({ ...x, text: x.alternatives[0], alternatives: [...x.alternatives.slice(1), x.text], variant: (x.variant + 1) % (x.alternatives.length + 1), state: "proposed" }))}
+            />
           </p>
         ),
       )}
       <p className="m-0">
         {letter.signoff}
         <br />
-        {readOnly ? (
-          name
-        ) : (
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Numele tău" aria-label="Numele tău" className="border-0 border-b border-dashed border-[#d3d8e0] bg-transparent p-0 text-[#15171c] outline-none placeholder:text-[#9a9ca3] focus:border-[#15171c]" />
-        )}
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Numele tău" aria-label="Numele tău" className="border-0 border-b border-dashed border-[#d3d8e0] bg-transparent p-0 text-[#15171c] outline-none placeholder:text-[#9a9ca3] focus:border-[#15171c] print:border-0" />
       </p>
     </div>
   );
@@ -470,7 +747,8 @@ function LetterView({ letter, name, setName, readOnly, setPara }: { letter: Lett
 const SENT = new Set(["applied", "replied", "interview", "offer", "closed"]);
 
 /** The no-Gmail send flow: open the email app with the letter, or say it went out another way. */
-function SendPanel({ jobId, status, subject, body, lang }: { jobId: number; status: string | null; subject: string; body: string; lang: "ro" | "en" }) {
+/** The no-Gmail send flow for the newest saved version (F5 replaces it with the "Aplică" sheet). */
+function SendPanel({ jobId, status, subject, body, lang, onPrint, version }: { jobId: number; status: string | null; subject: string; body: string; lang: "ro" | "en"; onPrint: () => void; version: number }) {
   const [done, setDone] = useState(!!status && SENT.has(status));
   const [form, setForm] = useState(false);
   const [channel, setChannel] = useState<"email-manual" | "other">("email-manual");
@@ -494,7 +772,11 @@ function SendPanel({ jobId, status, subject, body, lang }: { jobId: number; stat
     );
   return (
     <section aria-label="Trimite" className="no-print flex flex-col gap-3 bg-[#1a1918] p-4">
+      <p className="caption m-0 !text-[10px]">Aplici cu versiunea {version}</p>
       <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className="btn" onClick={onPrint}>
+          Descarcă PDF
+        </button>
         <a href={mailto} className="btn no-underline">
           Deschide în aplicația de email
         </a>
@@ -505,7 +787,7 @@ function SendPanel({ jobId, status, subject, body, lang }: { jobId: number; stat
           Am aplicat pe site
         </button>
       </div>
-      <p className="m-0 font-mono text-[11px] text-muted">Linkul de email nu poate atașa fișiere: atașează PDF-ul exportat (Export PDF).</p>
+      <p className="m-0 font-mono text-[11px] text-muted">Linkul de email nu poate atașa fișiere: atașează PDF-ul descărcat.</p>
       {form && (
         <div className="flex flex-wrap items-end gap-3">
           <label className="label">

@@ -7,7 +7,7 @@ import { z } from "zod";
  * integer, and "Lock it in" looked like it did nothing).
  */
 export const Text = z.string().trim().min(1).max(600);
-const BulletS = z.object({ text: Text, reqIds: z.array(z.string().max(200)).max(40), hasFact: z.boolean(), alternatives: z.array(Text).max(20), altReqIds: z.array(z.array(z.string().max(200)).max(40)).max(10).optional(), state: z.enum(["proposed", "confirmed"]) });
+const BulletS = z.object({ text: Text, reqIds: z.array(z.string().max(200)).max(40), hasFact: z.boolean(), alternatives: z.array(Text).max(20), altReqIds: z.array(z.array(z.string().max(200)).max(40)).max(10).optional(), state: z.enum(["proposed", "confirmed"]), bold: z.boolean().optional(), italic: z.boolean().optional() });
 const Lines = z.array(z.string().max(300)).max(60);
 const Ids = z.array(z.string().max(200)).max(40);
 const Mode = z.enum(["full", "line", "hidden"]);
@@ -50,6 +50,7 @@ export const CvS = z.object({
   proposals: z.array(z.object({ reqId: z.string().max(200), expId: z.string().max(40), text: Text, reqIds: Ids, hasFact: z.boolean() })).max(40),
   pool: z.array(PoolS).max(200),
   notes: z.array(z.string().max(300)).max(10),
+  contact: z.object({ city: z.string().max(120), phone: z.string().max(60), email: z.string().max(200) }).optional(),
 });
 export const LetterS = z.object({
   lang: z.enum(["ro", "en"]),

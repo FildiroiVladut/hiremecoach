@@ -538,25 +538,81 @@
   .map-marker.ghost-drag, [data-intro] .map-marker.ghost-drag { animation: none; }
 }
 
-/* ---------- Tailor screen: one clean, ATS-friendly column on paper ---------- */
+/* ---------- CV Atelier: the paper (r4 F3) ----------
+ * One A4 sheet, coloured only by its own --cv-* variables (set on .cv-paper
+ * from the chosen profile), so switching a profile never touches the app.
+ * Printing uses the same element at 1:1: the PDF is the preview.
+ */
+.cv-paper {
+  font-family: var(--cv-font);
+  font-size: var(--cv-size);
+  line-height: var(--cv-lh);
+  color: #1d1d1d;
+  background: #fff;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.cv-paper .cv-side {
+  background: var(--cv-side);
+}
+.cv-paper .cv-acc {
+  color: var(--cv-acc);
+}
+.cv-paper .cv-name {
+  font-family: var(--cv-head);
+  font-stretch: var(--cv-head-stretch);
+  font-weight: 800;
+  font-size: 3.2em;
+  line-height: 1.02;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  word-spacing: normal;
+  color: var(--cv-acc);
+}
+.cv-paper .cv-h {
+  margin: var(--cv-gap) 0 0.45em;
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid var(--cv-line);
+  font-family: var(--cv-head);
+  font-stretch: var(--cv-head-stretch);
+  font-size: 0.86em;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.14em;
+  word-spacing: normal;
+  text-transform: uppercase;
+  color: var(--cv-acc);
+}
+.cv-paper .cv-block + .cv-block {
+  margin-top: calc(var(--cv-gap) * 0.6);
+}
+.cv-paper [contenteditable="true"] {
+  outline: none;
+  cursor: text;
+}
+.cv-paper [contenteditable="true"]:hover {
+  background: rgb(0 0 0 / 0.035);
+}
+.cv-paper [contenteditable="true"]:empty::before {
+  content: attr(data-placeholder);
+  color: #9a9ca3;
+}
 @media print {
-  .print-ats {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  .cv-stage {
     padding: 0 !important;
-    background: #fff !important;
-    font-family: Arial, Helvetica, sans-serif !important;
-    font-size: 11pt;
-    color: #000 !important;
-  }
-  .print-ats * {
-    color: #000 !important;
-    background: transparent !important;
-    font-family: Arial, Helvetica, sans-serif !important;
-  }
-  .print-ats input {
+    background: none !important;
     border: 0 !important;
   }
-  .print-ats ~ *,
-  main > div > div.grid {
-    display: block !important;
+  .cv-fit {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  .cv-scale {
+    transform: none !important;
+    box-shadow: none !important;
   }
 }

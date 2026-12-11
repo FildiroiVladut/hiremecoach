@@ -24,6 +24,9 @@ export interface Bullet {
   /** What each alternative proves, in the same order: ↻ keeps coverage honest. */
   altReqIds?: string[][];
   state: "proposed" | "confirmed";
+  /** B / I from the paper's toolbar (r4 F3): the whole line. */
+  bold?: boolean;
+  italic?: boolean;
 }
 
 export interface CvDraft {
@@ -62,6 +65,8 @@ export interface CvDraft {
   notes: string[];
   /** Filled on Lock it in: what the person changed from the suggestion, to learn from. */
   edits?: CvEdits;
+  /** The paper's contact lines (r4 F3), copied in when a version is saved; typed on the page, kept in this browser. */
+  contact?: { city: string; phone: string; email: string };
 }
 
 export type ExpMode = "full" | "line" | "hidden";
