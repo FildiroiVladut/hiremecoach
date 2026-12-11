@@ -1,5 +1,6 @@
 import type { Pack } from "./pack";
 import type { RoleLite } from "./feed";
+import { adjacentTitles } from "@/lib/analysis/adjacentRoles";
 
 /**
  * D1: what the sources are asked. A direction is searched with its pack titles
@@ -92,14 +93,16 @@ export function buildQueries(roles: readonly RoleLite[], packs: readonly Pack[],
     if (!keywords || out.length >= max || out.some((q) => fold(q.keywords) === fold(keywords))) return;
     out.push({ keywords, role: d.role, fit: d.fit, kind, order: out.length });
   };
-  dirs.forEach(({ d, r }) => add(r ? r.role.titles.ro[0] : plain(d.role), d, "title"));
-  dirs.slice(0, 2).forEach(({ d, r }) => add(r?.role.titles.en[0], d, "title"));
+  // An adjacent role (D5) carries its own titles.
+  const own = (d: RoleLite) => adjacentTitles(d.role);
+  dirs.forEach(({ d, r }) => add(r ? r.role.titles.ro[0] : (own(d)?.ro[0] ?? plain(d.role)), d, "title"));
+  dirs.slice(0, 2).forEach(({ d, r }) => add(r?.role.titles.en[0] ?? own(d)?.en[0], d, "title"));
   const venue = dirs.find(({ r }) => r?.pack.id === "hospitality" && r.role.venue?.length);
   if (venue) add(venue.r!.role.venue![0], venue.d, "venue");
   const top = dirs.find(({ r }) => r);
   const near = top?.r!.role.neighbours.find((n) => !taken.has(n));
   if (top && near) add(top.r!.pack.roles![near].titles.ro[0], top.d, "neighbour");
-  dirs.slice(2).forEach(({ d, r }) => add(r?.role.titles.en[0], d, "title"));
+  dirs.slice(2).forEach(({ d, r }) => add(r?.role.titles.en[0] ?? own(d)?.en[0], d, "title"));
   return out.sort((a, b) => b.fit - a.fit || a.order - b.order).map(({ keywords, role, fit, kind }) => ({ keywords, role, fit, kind }));
 }
 

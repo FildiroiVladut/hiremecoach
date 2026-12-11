@@ -1,0 +1,144 @@
+{
+ "pack": "sales-pm",
+ "roles": [
+  {
+   "role": "Revenue operations (RevOps)",
+   "domain": "Operațiuni de vânzări",
+   "seniority": "mid",
+   "demand": "mare",
+   "requires": [
+    [
+     "Vânzări B2B",
+     true,
+     5
+    ],
+    [
+     "Excel / Google Sheets",
+     true,
+     5
+    ],
+    [
+     "Automatizare procese",
+     false,
+     4
+    ]
+   ],
+   "bonusFrom": [
+    "it"
+   ],
+   "titles": {
+    "ro": [
+     "specialist revenue operations"
+    ],
+    "en": [
+     "revenue operations",
+     "sales operations"
+    ]
+   },
+   "whyTemplate": "Echipele de vânzări cresc cu cineva care le ține pipeline-ul, rapoartele și uneltele în ordine.",
+   "evidence": [
+    "pipeline",
+    "crm",
+    "report",
+    "raport",
+    "automat",
+    "forecast"
+   ],
+   "missingHints": {
+    "Automatizare procese": "Automatizează un raport săptămânal din CRM în Google Sheets și descrie-l în 3 rânduri."
+   }
+  },
+  {
+   "role": "Trainer vânzări",
+   "domain": "Vânzări · formare",
+   "seniority": "senior",
+   "demand": "medie",
+   "requires": [
+    [
+     "Vânzări B2B",
+     true,
+     6
+    ],
+    [
+     "c:communication",
+     true,
+     5
+    ],
+    [
+     "Prezentări tehnice",
+     false,
+     4
+    ]
+   ],
+   "bonusFrom": [],
+   "titles": {
+    "ro": [
+     "trainer vânzări"
+    ],
+    "en": [
+     "sales trainer",
+     "sales enablement"
+    ]
+   },
+   "whyTemplate": "Firmele cu echipe mari de vânzări caută oameni care au vândut și îi pot învăța pe alții.",
+   "evidence": [
+    "team",
+    "echip",
+    "train",
+    "instru",
+    "coach",
+    "led",
+    "condus"
+   ],
+   "missingHints": {
+    "Prezentări tehnice": "Scrie scriptul unui training de 15 minute despre obiecții și pune-l în portofoliu."
+   }
+  },
+  {
+   "role": "Customer success manager",
+   "domain": "SaaS · clienți",
+   "seniority": "mid",
+   "demand": "mare",
+   "requires": [
+    [
+     "c:customer",
+     true,
+     6
+    ],
+    [
+     "Negociere",
+     false,
+     4
+    ],
+    [
+     "Prezentări tehnice",
+     false,
+     4
+    ]
+   ],
+   "bonusFrom": [
+    "it"
+   ],
+   "titles": {
+    "ro": [
+     "customer success"
+    ],
+    "en": [
+     "customer success manager"
+    ]
+   },
+   "whyTemplate": "Firmele de software păstrează clienții prin oameni care știu să vândă și să rezolve, nu doar să ia comenzi.",
+   "evidence": [
+    "client",
+    "customer",
+    "account",
+    "renew",
+    "reînnoi",
+    "upsell"
+   ],
+   "missingHints": {
+    "Prezentări tehnice": "Pregătește o prezentare de 5 minute a unui produs pe care l-ai vândut, pentru un client nou."
+   }
+  }
+ ]
+}

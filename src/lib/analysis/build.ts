@@ -17,6 +17,8 @@ import {
 import type { Analysis, SKILL_CATEGORIES } from "./schema";
 import { recognitionName } from "./recognitions";
 import { comboDirections, isComboRole, MAX_COMBOS } from "./combos";
+import { adjacentDirections, MAX_ADJACENT, MIN_ADJACENT_FIT, MIN_COVERAGE_PCT } from "./adjacent";
+import { isAdjacentRole } from "./adjacentRoles";
 import type { Experience } from "@/lib/quiz/schema";
 
 /**
@@ -64,6 +66,8 @@ export interface ProfileResult {
 }
 
 const MAX_DIRECTIONS = 8;
+/** Directions of the person's own that combinations and adjacent roles never push out. */
+const MIN_MAIN = 4;
 
 export const NO_PROOF = "Declarat, fără o experiență care să-l dovedească";
 
@@ -146,7 +150,11 @@ export function buildProfile(
   // Combination ideas (B10) join the AI's, scored the same way; the AI's own copy wins.
   const fromAi = new Set(ai.directions.map((d) => d.role));
   const combos = comboDirections(quiz, skills.map((s) => s.name)).filter((d) => !fromAi.has(d.role));
-  const scored: ScoredDirection[] = [...ai.directions, ...combos]
+  // Adjacent roles (D5): next to a field the person works in. A role the AI or a combination already gave is not repeated.
+  const taken = new Set([...ai.directions, ...combos].map((d) => d.role.toLowerCase()));
+  const adjacent = adjacentDirections(quiz, skills.map((s) => s.name));
+  const nearby = adjacent.directions.filter((d) => !taken.has(d.role.toLowerCase()));
+  const scored: ScoredDirection[] = [...ai.directions, ...combos, ...nearby]
     // Hard filters: a role that breaks a limit never shows up.
     .filter((d) => !d.violatesLimits)
     .map((d) => {
@@ -164,9 +172,9 @@ export function buildProfile(
         marketDemand: d.marketDemand,
         estimatedInterest,
         fitParts,
-        fit: fitScore(fitParts, estimatedInterest),
-        // A combination is a wild card by definition (B10); the rest need 60%+ from another field.
-        unexpected: combos.includes(d) || isUnexpected(d.outsideExperienceDomains, fitParts),
+        fit: Math.min(100, fitScore(fitParts, estimatedInterest) + (adjacent.bonus.get(d.role) ?? 0)),
+        // A combination (B10) or an adjacent role (D5) is unexpected by definition; the rest need 60%+ from another field.
+        unexpected: combos.includes(d) || nearby.includes(d) || isUnexpected(d.outsideExperienceDomains, fitParts),
         explore: isExploreRole(estimatedInterest, fitParts),
         learningPath: d.learningPath,
         monthsToLearn: Math.max(0, d.monthsToLearn),
@@ -174,8 +182,16 @@ export function buildProfile(
     })
     .sort((a, b) => b.fit - a.fit);
   // The best combinations always get a place: the rest of the list is the usual top.
-  const kept = scored.filter((d) => isComboRole(d.role) && !fromAi.has(d.role)).slice(0, MAX_COMBOS);
-  const directions = [...scored.filter((d) => !kept.includes(d)).slice(0, MAX_DIRECTIONS - kept.length), ...kept].sort((a, b) => b.fit - a.fit);
+  const comboKept = scored.filter((d) => isComboRole(d.role) && !fromAi.has(d.role)).slice(0, MAX_COMBOS);
+  const kept = [
+    ...comboKept,
+    // D5: at most 3, only with 60%+ of their must-have skills and a fit of 60+, and never at the cost of the person's own top 4.
+    ...scored
+      .filter((d) => isAdjacentRole(d.role) && !taken.has(d.role.toLowerCase()) && (adjacent.coverage.get(d.role) ?? 0) >= MIN_COVERAGE_PCT && d.fit >= MIN_ADJACENT_FIT)
+      .slice(0, Math.max(0, Math.min(MAX_ADJACENT, MAX_DIRECTIONS - MIN_MAIN - comboKept.length))),
+  ];
+  const dropped = new Set(scored.filter((d) => isAdjacentRole(d.role) && !taken.has(d.role.toLowerCase()) && !kept.includes(d)));
+  const directions = [...scored.filter((d) => !kept.includes(d) && !dropped.has(d)).slice(0, MAX_DIRECTIONS - kept.length), ...kept].sort((a, b) => b.fit - a.fit);
 
   return {
     summary: ai.summary,

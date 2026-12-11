@@ -6,6 +6,7 @@ import { changeDirection } from "@/app/actions";
 import type { Results } from "@/lib/results";
 import { fitScore } from "@/lib/scoring/fit";
 import { isComboRole } from "@/lib/analysis/comboRoles";
+import { isAdjacentRole } from "@/lib/analysis/adjacentRoles";
 import { dismissHint, HINT_MS, hintDue } from "./hint";
 import { spread } from "./spread";
 
@@ -259,7 +260,7 @@ export function Chances({ roles: initial, jobs = [], salaries = {} }: { roles: R
                 <button
                   key={r.id}
                   type="button"
-                  aria-label={`${i + 1}. ${r.role}: potrivire ${r.fit}, atracție ${r.pull} din 5${r.pullEstimated ? " (estimat)" : ""}${r.unexpected ? (isComboRole(r.role) ? ", wild card, combinație" : ", wild card") : ""}. Săgeți sus/jos schimbă atracția; Enter îl deschide în clasament.`}
+                  aria-label={`${i + 1}. ${r.role}: potrivire ${r.fit}, atracție ${r.pull} din 5${r.pullEstimated ? " (estimat)" : ""}${r.unexpected ? (isAdjacentRole(r.role) ? ", direcție neașteptată" : isComboRole(r.role) ? ", wild card, combinație" : ", wild card") : ""}. Săgeți sus/jos schimbă atracția; Enter îl deschide în clasament.`}
                   aria-pressed={on}
                   aria-describedby={lit ? "map-tip" : undefined}
                   data-dragging={held || undefined}
@@ -494,7 +495,7 @@ function Standings({
                   >
                     {r.role}
                   </button>
-                  {r.unexpected && <span className={`label shrink-0 px-2 py-1 !text-[9px] ${top ? "border border-[#0a0a0a] !text-[#0a0a0a]" : "bg-bone !text-[#0a0a0a]"}`}>{isComboRole(r.role) ? "Wild card · combinație" : "Wild card"}</span>}
+                  {r.unexpected && <span className={`label shrink-0 px-2 py-1 !text-[9px] ${top ? "border border-[#0a0a0a] !text-[#0a0a0a]" : "bg-bone !text-[#0a0a0a]"}`}>{isAdjacentRole(r.role) ? "Direcție neașteptată" : isComboRole(r.role) ? "Wild card · combinație" : "Wild card"}</span>}
                   {r.explore && <span className={`label shrink-0 border px-2 py-1 !text-[9px] ${top ? "border-[#0a0a0a] !text-[#0a0a0a]" : "border-line"}`}>De explorat</span>}
                 </div>
                 <p className={`m-0 mt-1 truncate text-xs ${top ? "text-[#0a0a0a]/70" : "text-muted"}`}>

@@ -1,0 +1,193 @@
+{
+ "pack": "it",
+ "roles": [
+  {
+   "role": "Solutions engineer (presales tehnic)",
+   "domain": "Software · vânzări tehnice",
+   "seniority": "mid",
+   "demand": "mare",
+   "requires": [
+    [
+     "JavaScript",
+     true,
+     5
+    ],
+    [
+     "Prezentări tehnice",
+     true,
+     4
+    ],
+    [
+     "c:customer",
+     false,
+     4
+    ]
+   ],
+   "bonusFrom": [
+    "sales-pm"
+   ],
+   "titles": {
+    "ro": [
+     "inginer soluții"
+    ],
+    "en": [
+     "solutions engineer",
+     "presales engineer"
+    ]
+   },
+   "whyTemplate": "Firmele de software au nevoie de programatori care explică produsul clienților și construiesc demonstrațiile pentru ei.",
+   "evidence": [
+    "client",
+    "customer",
+    "demo",
+    "present",
+    "website",
+    "project",
+    "proiect"
+   ],
+   "missingHints": {
+    "Prezentări tehnice": "Înregistrează o demonstrație de 5 minute a unui proiect al tău, pentru cineva care nu programează."
+   }
+  },
+  {
+   "role": "Technical writer",
+   "domain": "Software · documentație",
+   "seniority": "mid",
+   "demand": "medie",
+   "requires": [
+    [
+     "c:communication",
+     true,
+     5
+    ],
+    [
+     "JavaScript",
+     false,
+     4
+    ],
+    [
+     "HTML / CSS",
+     false,
+     4
+    ],
+    [
+     "c:organizing",
+     false,
+     4
+    ]
+   ],
+   "bonusFrom": [],
+   "titles": {
+    "ro": [
+     "redactor tehnic"
+    ],
+    "en": [
+     "technical writer"
+    ]
+   },
+   "whyTemplate": "Echipele de produs caută oameni care înțeleg codul și îl pot explica în pagini clare pentru utilizatori și programatori.",
+   "evidence": [
+    "document",
+    "docs",
+    "wrote",
+    "scris",
+    "website",
+    "project",
+    "proiect"
+   ],
+   "missingHints": {
+    "Comunicare": "Scrie un README de o pagină pentru unul din proiectele tale și pune-l pe GitHub."
+   }
+  },
+  {
+   "role": "Trainer de programare",
+   "domain": "Educație · IT",
+   "seniority": "mid",
+   "demand": "medie",
+   "requires": [
+    [
+     "JavaScript",
+     true,
+     6
+    ],
+    [
+     "c:communication",
+     true,
+     5
+    ],
+    [
+     "Prezentări tehnice",
+     false,
+     4
+    ]
+   ],
+   "bonusFrom": [],
+   "titles": {
+    "ro": [
+     "trainer programare"
+    ],
+    "en": [
+     "coding instructor",
+     "programming trainer"
+    ]
+   },
+   "whyTemplate": "Școlile de programare și firmele care își recalifică oamenii caută programatori care știu să predea.",
+   "evidence": [
+    "train",
+    "instru",
+    "mentor",
+    "taught",
+    "team",
+    "echip"
+   ],
+   "missingHints": {
+    "Prezentări tehnice": "Filmează o lecție de 5 minute despre un concept (closures, async) și pune-o în portofoliu."
+   }
+  },
+  {
+   "role": "Specialist automatizare procese",
+   "domain": "Operațiuni · automatizări",
+   "seniority": "mid",
+   "demand": "mare",
+   "requires": [
+    [
+     "Automatizare procese",
+     true,
+     5
+    ],
+    [
+     "Excel / Google Sheets",
+     false,
+     4
+    ],
+    [
+     "SQL",
+     false,
+     4
+    ]
+   ],
+   "bonusFrom": [],
+   "titles": {
+    "ro": [
+     "specialist automatizare procese"
+    ],
+    "en": [
+     "automation specialist",
+     "rpa developer"
+    ]
+   },
+   "whyTemplate": "Firmele care fac totul în tabele plătesc pe cineva care le automatizează rapoartele și fluxurile repetitive.",
+   "evidence": [
+    "automat",
+    "report",
+    "raport",
+    "script",
+    "workflow",
+    "flux"
+   ],
+   "missingHints": {
+    "SQL": "Rezolvă primele 3 exerciții de SELECT de pe SQLBolt și notează-le în profil."
+   }
+  }
+ ]
+}
