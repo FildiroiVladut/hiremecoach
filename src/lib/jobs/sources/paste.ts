@@ -16,8 +16,40 @@ const hash = (s: string) => createHash("sha1").update(s).digest("hex").slice(0, 
 /** Pasted text: the first line is the title. */
 export function fromText(text: string, url?: string): SourcedJob {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  const title = (lines[0] ?? "").slice(0, 140);
-  return { source: "paste", externalId: url ? `url:${url}` : `text:${hash(text.trim())}`, url: url ?? "", title, company: "", location: "", text: lines.slice(1).join("\n") };
+  // The first line is the title only when it reads like one; otherwise the whole text is the ad.
+  const head = looksLikeTitle(lines[0] ?? "");
+  const title = head ? lines[0] : titleIn(lines.join("\n"));
+  return { source: "paste", externalId: url ? `url:${url}` : `text:${hash(text.trim())}`, url: url ?? "", title, company: "", location: "", text: (head ? lines.slice(1) : lines).join("\n") };
+}
+
+/** "Ospătar", "Senior Data Analyst (m/f/d)": short, not a sentence. */
+function looksLikeTitle(line: string): boolean {
+  return line.length > 0 && line.length <= 80 && line.split(/\s+/).length <= 10 && !/[.!?;:]$/.test(line) && !/[.!?]\s/.test(line);
+}
+
+// "Căutăm un ospătar cu experiență…", "We're looking for a Data Analyst to…", "Post: Bucătar".
+const ROLE_CUES = [
+  /\b(?:c[aă]ut[aă]m|angaj[aă]m|recrut[aă]m)\s+(?:(?:un|o|doi|dou[aă])\s+)?(?:nou\s+|nou[aă]\s+)?([^.,;:!?\n]{3,60}?)(?=\s+(?:cu|care|pentru|[iî]n|la|s[aă]|din)\b|[.,;:!?\n]|$)/i,
+  /\b(?:looking for|hiring|seeking)\s+(?:an?\s+)?([^.,;:!?\n]{3,60}?)(?=\s+(?:to|who|with|for|in|at|that)\b|[.,;:!?\n]|$)/i,
+  /\b(?:post|pozi[tț]ie|job title|position|rol)\s*:\s*([^.,;!?\n]{3,60})/i,
+];
+
+/** A short title for an ad pasted without one: the role it names, else its first words. */
+function titleIn(text: string): string {
+  for (const cue of ROLE_CUES) {
+    const m = cue.exec(text);
+    if (m) {
+      const role = m[1].trim();
+      return role.charAt(0).toUpperCase() + role.slice(1);
+    }
+  }
+  const words = text.split(/\s+/);
+  let out = "";
+  for (const w of words) {
+    if ((out + " " + w).trim().length > 60) break;
+    out = `${out} ${w}`.trim();
+  }
+  return out.length < text.length ? `${out.replace(/[.,;:]$/, "")}…` : out;
 }
 
 type Ld = Record<string, unknown>;

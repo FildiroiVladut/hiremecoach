@@ -98,6 +98,18 @@ describe("J4: paste", () => {
     expect(a).toMatchObject({ title: "Ospătar", text: "Restaurant în Brașov, program 8h.", source: "paste" });
     expect(fromText("Ospătar\nRestaurant în Brașov, program 8h.").externalId).toBe(a.externalId);
   });
+  it("pasted text with no title line: the role it names, and the whole text stays the ad", () => {
+    const ro = fromText("Restaurant din Cluj. Căutăm un bucătar cu experiență pentru tura de seară, program 8h, salariu 5000 RON.");
+    expect(ro.title).toBe("Bucătar");
+    expect(ro.text).toMatch(/^Restaurant din Cluj/);
+    expect(fromText("We're a small SaaS team. We are looking for a Data Analyst to own our reporting and dashboards.").title).toBe("Data Analyst");
+    expect(fromText("Despre noi: o firmă mică.\nPost: Ospătar\nProgram în ture.").title).toBe("Ospătar");
+  });
+  it("pasted text with no role cue: a short title from its first words, never the whole paragraph", () => {
+    const t = fromText("Oferim un loc de muncă stabil într-o echipă tânără, cu program flexibil și bonusuri lunare în funcție de rezultate.").title;
+    expect(t.length).toBeLessThanOrEqual(61);
+    expect(t.endsWith("…")).toBe(true);
+  });
 });
 
 const fake = (id: string, scope: Source["scope"], extra: Partial<Source> = {}) => {
