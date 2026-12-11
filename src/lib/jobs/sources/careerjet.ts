@@ -19,7 +19,14 @@ export const mapCareerjet = (json: unknown): SourcedJob[] =>
 async function search(q: Query, ctx: Ctx, locale: string, location: string) {
   const params = new URLSearchParams({ locale_code: locale, keywords: q.keywords, location, user_ip: q.userIp ?? "127.0.0.1", user_agent: q.userAgent ?? "Mozilla/5.0" });
   const auth = `Basic ${Buffer.from(`${ctx.env.CAREERJET_KEY}:`).toString("base64")}`;
-  return mapCareerjet(await getJson(ctx, `https://search.api.careerjet.net/v4/query?${params}`, { headers: { authorization: auth } }));
+  // The key belongs to one publisher site; Careerjet's own example sends that site as the referer.
+  return mapCareerjet(await getJson(ctx, `https://search.api.careerjet.net/v4/query?${params}`, { headers: { authorization: auth, referer: siteUrl(ctx) } }));
+}
+
+/** The site the Careerjet key was registered for: Vercel's production domain, else the known one. */
+export function siteUrl(ctx: Ctx): string {
+  const host = ctx.env.CAREERJET_REFERER || ctx.env.VERCEL_PROJECT_PRODUCTION_URL || "hiremecoach.vercel.app";
+  return /^https?:\/\//.test(host) ? host : `https://${host}/`;
 }
 
 export const careerjet: Source = {
