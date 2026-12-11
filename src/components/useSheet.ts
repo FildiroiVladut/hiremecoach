@@ -6,9 +6,10 @@ import { useEffect, useRef } from "react";
  * A full-screen sheet over the page (B11): the page behind doesn't scroll,
  * Tab stays inside the sheet, and the phone's back button closes it instead of
  * leaving the quiz. One history entry serves every sheet opened in a row (the
- * Deck, then its lock-in screen, then "+ Încă o experiență").
+ * Deck, then its lock-in screen, then "+ Încă o experiență"). `back: false`
+ * for a sheet whose links navigate anyway (the phone menu): Esc closes it.
  */
-export function useSheet(onClose: () => void) {
+export function useSheet(onClose: () => void, { back = true }: { back?: boolean } = {}) {
   const close = useRef(onClose);
   useEffect(() => {
     close.current = onClose;
@@ -20,9 +21,13 @@ export function useSheet(onClose: () => void) {
     body.overflow = "hidden";
 
     // Next.js folds pushState into its router; the URL stays the same.
-    if (!(window.history.state as { hmcSheet?: boolean } | null)?.hmcSheet) window.history.pushState({ ...window.history.state, hmcSheet: true }, "");
+    if (back && !(window.history.state as { hmcSheet?: boolean } | null)?.hmcSheet) window.history.pushState({ ...window.history.state, hmcSheet: true }, "");
     const onPop = () => close.current();
-    window.addEventListener("popstate", onPop);
+    if (back) window.addEventListener("popstate", onPop);
+    const onEsc = (e: KeyboardEvent) => {
+      if (!back && e.key === "Escape") close.current();
+    };
+    document.addEventListener("keydown", onEsc);
 
     const onTab = (e: KeyboardEvent) => {
       if (e.key !== "Tab") return;
@@ -48,8 +53,9 @@ export function useSheet(onClose: () => void) {
       body.overflow = overflow;
       window.removeEventListener("popstate", onPop);
       document.removeEventListener("keydown", onTab);
+      document.removeEventListener("keydown", onEsc);
     };
-  }, []);
+  }, [back]);
 }
 
 /** Full screen on phones (safe areas included); a dimmed, blurred page behind from 768 px. */

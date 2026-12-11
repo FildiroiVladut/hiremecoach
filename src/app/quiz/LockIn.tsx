@@ -5,7 +5,7 @@ import { laneName } from "@/lib/cv/lanes";
 import type { Draft } from "./draft";
 import { firstYear, MiniTimeline, useCountUp } from "./editor";
 import { profileStrength } from "./strength";
-import { SHEET } from "./useSheet";
+import { SHEET } from "@/components/useSheet";
 
 /** Was this block's lane empty before it? Then locking it in opens a new lane. */
 export function opensLane(before: Draft, after: Draft, id: string): string | null {

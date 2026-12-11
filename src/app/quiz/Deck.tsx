@@ -8,7 +8,7 @@ import { ActivityChips, durationLabel, firstYear, gains, KINDS, LIKED, LikedBars
 import { OverlapCard } from "./AskCards";
 import { markParallel, overlapsFor } from "./master";
 import { LockIn } from "./LockIn";
-import { SHEET, useSheet } from "./useSheet";
+import { SHEET, useSheet } from "@/components/useSheet";
 
 /**
  * The Deck: a new experience, one question per card. Enter or an answer moves
