@@ -114,6 +114,8 @@ export interface DraftSkill {
 }
 
 export interface Draft {
+  /** The step the person was on (its key), so a reload comes back to it (C1). */
+  step?: string;
   domains: string[];
   /** Everything loaded on the timeline: CVs, LinkedIn exports, sentences. */
   sources: Source[];
