@@ -62,7 +62,11 @@ export async function getJson(ctx: Ctx, url: string, init: RequestInit = {}): Pr
     signal: AbortSignal.timeout(12_000),
     cache: "no-store",
   });
-  if (!res.ok) throw new Error(`${new URL(url).host} answered ${res.status}`);
+  if (!res.ok) {
+    // Keep the source's own reason ("Invalid API key", "Missing param user_ip"…), short, for /surse.
+    const why = (await res.text().catch(() => "")).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+    throw new Error(`${new URL(url).host} answered ${res.status}${why ? `: ${why}` : ""}`);
+  }
   return res.json();
 }
 

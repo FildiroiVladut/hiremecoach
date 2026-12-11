@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { mapAdzuna, mapArbeitnow } from "./abroad";
 import { ATS_MAPPERS } from "./ats";
-import { mapCareerjet } from "./careerjet";
+import { careerjet, mapCareerjet } from "./careerjet";
 import { toText } from "./html";
 import { drawJobs, JOOBLE_DAILY_MAX, memoryCache, SOURCES, usageDay, type Query } from "./index";
 import { joobleHost, mapJooble } from "./jooble";
@@ -129,6 +129,20 @@ describe("J4: drawing jobs", () => {
     expect(again).toMatchObject({ cached: ["jobicy"], jobs: [{ externalId: "jobicy-1" }] });
     await drawJobs(q, { cache, ctx: { env: {}, fetch }, sources: [s], now: new Date(t0.getTime() + 61 * 60_000) });
     expect(s.run).toHaveBeenCalledTimes(2);
+  });
+  it("Careerjet: key as basic auth, the user's IP and browser, the site as referer; a refusal keeps its reason", async () => {
+    const seen: { url: string; headers: Record<string, string> }[] = [];
+    const ok = vi.fn(async (url: string, init: RequestInit) => {
+      seen.push({ url, headers: init.headers as Record<string, string> });
+      return new Response(JSON.stringify({ jobs: [] }), { status: 200 });
+    });
+    await careerjet.run({ ...q, keywords: "bucătar", userIp: "86.1.2.3", userAgent: "Phone" }, { env: { CAREERJET_KEY: "k", VERCEL_PROJECT_PRODUCTION_URL: "hmc.example" }, fetch: ok as unknown as typeof fetch });
+    const u = new URL(seen[0].url);
+    expect([u.searchParams.get("user_ip"), u.searchParams.get("user_agent"), u.searchParams.get("locale_code")]).toEqual(["86.1.2.3", "Phone", "ro_RO"]);
+    expect(seen[0].headers.authorization).toBe(`Basic ${Buffer.from("k:").toString("base64")}`);
+    expect(seen[0].headers.referer).toBe("https://hmc.example/");
+    const refused = vi.fn(async () => new Response("Invalid API key", { status: 403 }));
+    await expect(careerjet.run({ ...q, keywords: "x" }, { env: { CAREERJET_KEY: "k" }, fetch: refused as unknown as typeof fetch })).rejects.toThrow("answered 403: Invalid API key");
   });
   it("a missing key skips Jooble, Careerjet and Adzuna without errors", async () => {
     const spy = vi.fn();
