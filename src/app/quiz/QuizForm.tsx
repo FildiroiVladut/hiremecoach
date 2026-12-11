@@ -1,5 +1,6 @@
 "use client";
 
+import { needsYes } from "./questions";
 import { useEffect, useState, useTransition } from "react";
 import { submitQuiz } from "@/app/actions";
 import { repeatedError } from "@/lib/quiz/repeated";
@@ -128,7 +129,6 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
   const wide = STEPS[step].key === "profil" || STEPS[step].key === "experiente";
   const lang = langOf(draft.cv.text || draft.experiences.map((e) => `${e.role} ${e.description}`).join(" "));
   // Step 4 is a queue: what still needs a yes (new, unsure, asked, undated) one card at a time; the rest folded away.
-  const needsYes = (e: DraftExperience) => e.state === "new" || e.state === "check" || !e.startYear || !e.role.trim();
   const queue = draft.experiences.filter(needsYes);
   const done = draft.experiences.filter((e) => !needsYes(e));
   const total = draft.experiences.length;

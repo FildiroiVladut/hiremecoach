@@ -1,4 +1,5 @@
 import { halfYears, yearsIn } from "@/lib/cv/years";
+import { PROBABLY, settled } from "./questions";
 import { cleanSkills } from "@/lib/skills/valid";
 import { metricOf, strongestFact, type Fact } from "@/lib/cv/facts";
 import { factPhrases } from "@/lib/tailor/factPhrase";
@@ -25,7 +26,6 @@ const UNSURE = 0.5;
 /** Sentence sources are "txt-…", files "cv-…" and "li-…". */
 export const isTextSource = (id: string) => id.startsWith("txt");
 const SURE = 0.8;
-const PROBABLY = 0.6;
 const MONTHS = ["ian", "feb", "mar", "apr", "mai", "iun", "iul", "aug", "sep", "oct", "noi", "dec"];
 
 /** "2019-08" → "aug 2019", "2019" → "2019". */
@@ -334,13 +334,8 @@ export function resolveConflict(d: Draft, blockId: string, askId: string, choice
   return { ...d, experiences: d.experiences.map((e) => (e.id === blockId ? next : e)).sort(byStart) };
 }
 
-/** check → confirmed once nothing is asked and nothing is unsure. */
-function settle(e: DraftExperience): DraftExperience["state"] {
-  if (e.state !== "check") return e.state;
-  const { role, organization, period } = e.check ?? {};
-  const unsure = [role, organization, period].some((f) => f && f.confidence < PROBABLY);
-  return e.asks?.length || unsure ? "check" : "confirmed";
-}
+/** check (or an answered new block) → confirmed once nothing is open (B6). */
+const settle = settled;
 
 // ---------- the profile saved before sources ----------
 
@@ -498,9 +493,7 @@ export function answerAsk(d: Draft, blockId: string, askId: string, yes: boolean
   const patch = (yes ? ask.yes : ask.no) ?? {};
   const asks = block.asks!.filter((a) => a.id !== askId);
   const changed: DraftExperience = { ...block, ...editedBy(block, patch), asks, answered };
-  const { role, organization, period } = changed.check ?? {};
-  const unsure = [role, organization, period].some((f) => f && f.confidence < PROBABLY);
-  if (changed.state === "check" && !asks.length && !unsure) changed.state = "confirmed";
+  changed.state = settle(changed);
   return { ...d, experiences: d.experiences.map((e) => (e.id === blockId ? changed : e)) };
 }
 
