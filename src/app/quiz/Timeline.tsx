@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { laneName } from "@/lib/cv/lanes";
 import { SOURCE_TAG, type Source } from "@/lib/cv/entry";
 import type { DraftExperience } from "./draft";
 import { monthLabel, packRows, spansOf, type Gap } from "./master";
+import { axisOf, initialsOf } from "./timelineAxis";
 
 /**
  * The timeline: one lane per domain, blocks placed by their months. Wide
@@ -83,7 +84,8 @@ function Block({
   const selected = props.selected === e.id;
   const delay = props.dropping.get(e.id);
   const { merged, tags } = sourceLine(e, props.sources);
-  const name = shortName(e);
+  const role = e.role || "Rol de ales";
+  const org = shortName(e) !== e.role ? shortName(e) : "";
   const label = `${e.role || "Rol de ales"}${e.organization ? ` · ${e.organization}` : ""}, ${e.startYear}${e.ongoing ? " – prezent" : e.endYear && e.endYear !== e.startYear ? ` – ${e.endYear}` : ""}${state === "check" ? ", de verificat" : isNew ? ", bloc nou" : ""}`;
   return (
     <button
@@ -99,7 +101,7 @@ function Block({
       aria-label={label}
       aria-pressed={selected}
       title={label}
-      className={`group absolute z-[2] flex cursor-pointer flex-col justify-between overflow-hidden border-0 text-left transition-[outline-color,filter] duration-150 hover:brightness-110 focus-visible:outline-offset-[3px] ${
+      className={`group absolute z-[2] flex cursor-pointer flex-col justify-between border-0 text-left hover:z-30 focus-visible:z-30 ${narrow ? "items-center justify-center overflow-visible" : "overflow-hidden"} transition-[outline-color,filter] duration-150 hover:brightness-110 focus-visible:outline-offset-[3px] ${
         vertical ? "px-1.5 py-1" : "px-2 py-1.5"
       } ${
         isNew
@@ -113,15 +115,24 @@ function Block({
         animationDelay: delay !== undefined ? `${delay}ms` : undefined,
       }}
     >
-      <span
-        className={`display block leading-none ${
-          narrow && !vertical
-            ? "rotate-180 text-[13px] [writing-mode:vertical-rl]"
-            : `truncate ${vertical ? "text-[12px]" : "text-[15px]"}`
-        } ${isNew ? "!text-bone" : "!text-[#0a0a0a]"}`}
-      >
-        {name}
-      </span>
+      {narrow ? (
+        <>
+          <span className={`display block text-[12px] leading-none ${isNew ? "!text-bone" : "!text-[#0a0a0a]"}`}>{initialsOf(role)}</span>
+          {/* Too narrow for its name: the full label floats over the lane on hover or focus. */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-full left-1/2 mb-1 hidden w-max max-w-[16rem] -translate-x-1/2 flex-col bg-bone px-2 py-1 text-left text-[#0a0a0a] shadow-[0_6px_18px_rgb(0_0_0/0.6)] group-hover:flex group-focus-visible:flex"
+          >
+            <span className="display text-[14px] leading-tight !text-[#0a0a0a]">{role}</span>
+            {org && <span className="font-mono text-[10px] text-[#0a0a0a]/70">{org}</span>}
+          </span>
+        </>
+      ) : (
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className={`display block truncate leading-none ${vertical ? "text-[12px]" : "text-[15px]"} ${isNew ? "!text-bone" : "!text-[#0a0a0a]"}`}>{role}</span>
+          {org && <span className={`block truncate font-mono text-[10px] leading-tight ${isNew ? "text-bone/80" : "text-[#0a0a0a]/70"}`}>{org}</span>}
+        </span>
+      )}
       {!narrow && (
         <span
           className={`truncate font-mono text-[9px] tracking-[0.08em] ${isNew ? "text-bone" : "text-[#0a0a0a]/60"}`}
@@ -207,21 +218,24 @@ function useKeys(props: TimelineProps, orientation: "h" | "v") {
 }
 
 function range(props: TimelineProps) {
-  const years = props.experiences
-    .map((e) => Number(e.startYear))
-    .filter((y) => y > 1950);
-  const y1 = props.now.getFullYear() + 1;
-  const y0 = Math.min(y1 - 4, ...years);
-  const span = (y1 - y0) * 12;
-  const nowM = props.now.getFullYear() * 12 + props.now.getMonth() + 0.5;
-  return {
-    y0,
-    y1,
-    span,
-    pct: (m: number) => ((m - y0 * 12) / span) * 100,
-    nowM,
-  };
+  const years = props.experiences.map((e) => Number(e.startYear));
+  return axisOf(years, spansOf(props.experiences, props.now).values(), props.now);
 }
+
+/** The width of an element in px, kept up to date: a block under 72 px shows initials. */
+function useWidth<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [w, setW] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setW(e.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, w] as const;
+}
+const NARROW_PX = 72;
 
 function dropProps(lane: string, onMove: TimelineProps["onMove"]) {
   return {
@@ -244,14 +258,21 @@ function dropProps(lane: string, onMove: TimelineProps["onMove"]) {
 // ---------- wide: left to right ----------
 
 export function TimelineWide(props: TimelineProps) {
-  const { y0, y1, pct, nowM } = range(props);
+  const { y0, y1, pct, nowM, zoomFrom } = range(props);
   const { onKey, register } = useKeys(props, "h");
+  const [ruler, trackPx] = useWidth<HTMLDivElement>();
   const years = Array.from({ length: y1 - y0 }, (_, i) => y0 + i);
   return (
     <section aria-label="Cronologia experiențelor" className="max-md:hidden">
       <div className="grid grid-cols-[10rem_minmax(0,1fr)]">
         <div />
-        <div className="relative h-10" aria-hidden="true">
+        <div ref={ruler} className="relative h-10" aria-hidden="true">
+          {zoomFrom !== null && (
+            // The axis is not linear after here: the last year is magnified.
+            <span className="caption absolute bottom-0 -translate-x-1/2 bg-[#0a0a0a] px-0.5 !text-[13px] !text-bone" style={{ left: `${pct(zoomFrom)}%` }} title="Ultimul an e mărit de 3 ori">
+              ≈
+            </span>
+          )}
           {Array.from({ length: (y1 - y0) * 4 + 1 }, (_, i) => (
             <span
               key={i}
@@ -329,7 +350,7 @@ export function TimelineWide(props: TimelineProps) {
                         key={e.id}
                         e={e}
                         props={props}
-                        narrow={width < 4}
+                        narrow={trackPx ? (width / 100) * trackPx < NARROW_PX : width < 4}
                         vertical={false}
                         register={register(e.id)}
                         onKey={onKey(e)}
@@ -433,11 +454,71 @@ export function TimelineTall(props: TimelineProps) {
   const top = (m: number) => ((y1 * 12 - m) / 12) * PX_PER_YEAR;
   const height = (y1 - y0) * PX_PER_YEAR;
   const years = Array.from({ length: y1 - y0 }, (_, i) => y1 - 1 - i);
+  // One lane at a time (B5): tabs above, swipe or ←/→ between them. A selected block brings its lane up.
+  const [picked, setPicked] = useState<string | null>(null);
+  const selectedLane = props.experiences.find((e) => e.id === props.selected)?.lane ?? null;
+  const [lastSelected, setLastSelected] = useState(props.selected);
+  if (lastSelected !== props.selected) {
+    setLastSelected(props.selected);
+    if (selectedLane) setPicked(selectedLane);
+  }
+  // Fullest lane first: "HoReCa 11 · Software 2 · Studii 1".
+  const count = (l: string) => props.experiences.filter((e) => e.lane === l).length;
+  const tabs = [...props.lanes].sort((a, b) => count(b) - count(a));
+  const lane = picked && tabs.includes(picked) ? picked : (tabs[0] ?? null);
+  const at = lane ? tabs.indexOf(lane) : -1;
+  const go = (k: number) => tabs[k] && setPicked(tabs[k]);
+  const swipe = useRef<number | null>(null);
   return (
     <section aria-label="Cronologia experiențelor" className="md:hidden">
-      <div className="overflow-x-auto pb-2">
+      {props.lanes.length > 1 && (
+        <div role="tablist" aria-label="Culoare" className="mb-2 flex flex-wrap gap-[3px]">
+          {tabs.map((l, k) => {
+            const n = count(l);
+            return (
+              <button
+                key={l}
+                type="button"
+                role="tab"
+                id={`tl-tab-${l}`}
+                aria-selected={l === lane}
+                aria-controls="tl-lane"
+                tabIndex={l === lane ? 0 : -1}
+                onClick={() => go(k)}
+                onKeyDown={(ev) => {
+                  if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") {
+                    ev.preventDefault();
+                    const j = (k + (ev.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+                    go(j);
+                    document.getElementById(`tl-tab-${tabs[j]}`)?.focus();
+                  }
+                }}
+                className={`min-h-11 cursor-pointer border-0 px-3 font-mono text-[11px] uppercase tracking-[0.12em] ${l === lane ? "bg-bone text-[#0a0a0a]" : "bg-[#1a1918] text-body"}`}
+              >
+                {laneName(l)} {n}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <div
+        className="touch-pan-y pb-2"
+        id="tl-lane"
+        role={props.lanes.length > 1 ? "tabpanel" : undefined}
+        aria-labelledby={lane && props.lanes.length > 1 ? `tl-tab-${lane}` : undefined}
+        onPointerDown={(ev) => {
+          if (ev.pointerType === "touch") swipe.current = ev.clientX;
+        }}
+        onPointerUp={(ev) => {
+          if (swipe.current === null) return;
+          const dx = ev.clientX - swipe.current;
+          swipe.current = null;
+          if (Math.abs(dx) > 50) go(Math.min(tabs.length - 1, Math.max(0, at + (dx < 0 ? 1 : -1))));
+        }}
+        onPointerCancel={() => (swipe.current = null)}
+      >
         <div
-          className="flex w-max min-w-full"
+          className="flex w-full"
         >
           <div className="sticky left-0 z-[3] w-11 shrink-0 bg-[#0a0a0a]">
             <div className="h-14" />
@@ -459,7 +540,7 @@ export function TimelineTall(props: TimelineProps) {
               </span>
             </div>
           </div>
-          {props.lanes.map((lane) => {
+          {props.lanes.filter((l) => l === lane).map((lane) => {
             const items = props.experiences.filter((e) => e.lane === lane);
             const spans = spansOf(props.experiences, props.now);
             const rows = packRows(items, props.now, spans);
@@ -467,9 +548,8 @@ export function TimelineTall(props: TimelineProps) {
             return (
               <div
                 key={lane}
-                className={`flex shrink-0 grow flex-col ${props.newLanes.has(lane) ? "tl-lane-in" : ""}`}
-                // A column widens with its sub-rows, so parallel jobs keep readable names; about three plain lanes fit the screen.
-                style={{ marginLeft: SEAM, width: `max(calc((100vw - 6rem) / 3), ${n * 64}px)` }}
+                className={`flex min-w-0 flex-1 flex-col ${props.newLanes.has(lane) ? "tl-lane-in" : ""}`}
+                style={{ marginLeft: SEAM }}
               >
                 <div className="sticky top-0 z-[3] flex h-14 flex-col justify-center bg-[#1a1918] px-2">
                   <p className="display m-0 truncate text-lg">
