@@ -16,8 +16,8 @@ type Edit = (f: (cv: CvDraft) => CvDraft) => void;
 type Drag = { kind: "exp"; from: number } | { kind: "bullet"; expId: string; from: number } | { kind: "skill"; from: number } | { kind: "pool"; item: PoolItem } | { kind: "hidden"; expId: string };
 
 const L = {
-  ro: { experience: "Experiență", skills: "Competențe", languages: "Limbi", certificates: "Certificări", recognitions: "Recunoașteri", education: "Educație", summary: "Profil" },
-  en: { experience: "Experience", skills: "Skills", languages: "Languages", certificates: "Certificates", recognitions: "Recognitions", education: "Education", summary: "Profile" },
+  ro: { experience: "Experiență", skills: "Competențe", languages: "Limbi", certificates: "Certificări", recognitions: "Bucătării recunoscute", education: "Educație", summary: "Profil" },
+  en: { experience: "Experience", skills: "Skills", languages: "Languages", certificates: "Certificates", recognitions: "Recognised kitchens", education: "Education", summary: "Profile" },
 };
 const MODES: { mode: ExpMode; label: string; title: string }[] = [
   { mode: "full", label: "Complet", title: "Cu rândurile lui" },
@@ -28,6 +28,14 @@ const ink = "text-[#15171c]";
 const soft = "text-[#5b5e66]";
 const tool = `min-h-8 min-w-8 cursor-pointer border-0 bg-transparent px-1.5 font-mono text-sm ${soft} hover:text-[#15171c] disabled:cursor-default disabled:opacity-30`;
 const MIME = "application/x-hmc-cv";
+/**
+ * Quiet editing (B9): the page reads like a CV first. Tools appear on hover or
+ * keyboard focus of their own row; on touch a tap marks the role and only that
+ * role shows its tools (a tap does not reliably focus a div, so it's state).
+ * Hidden tools take no taps.
+ */
+const quiet = "opacity-0 pointer-events-none transition-opacity duration-150 group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto";
+const revealed = "!opacity-100 !pointer-events-auto";
 
 export function CvEditor({
   cv,
@@ -54,6 +62,8 @@ export function CvEditor({
   const [editing, setEditing] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [over, setOver] = useState<string | null>(null);
+  // The role last tapped on a touch screen: its tools stay visible (B9).
+  const [touched, setTouched] = useState<string | null>(null);
   const full = cv.experiences.map((e, i) => ({ e, i })).filter((x) => x.e.mode === "full");
   const lines = cv.experiences.filter((e) => e.mode === "line");
   const section = "mt-6 mb-2 flex items-baseline justify-between gap-3 border-b border-[#d3d8e0] pb-1 text-sm uppercase tracking-wider";
@@ -135,24 +145,31 @@ export function CvEditor({
             key={e.expId}
             id={`exp-${e.expId}`}
             {...(readOnly ? {} : dropOn(`exp-${e.expId}`, (d) => d.kind === "exp" && edit((c) => moveExperience(c, d.from, i))))}
+            onPointerDown={readOnly ? undefined : (ev) => ev.pointerType !== "mouse" && setTouched(e.expId)}
             className={`group/exp relative mb-3 scroll-mt-24 transition-colors duration-500 ${flash === `exp-${e.expId}` ? "bg-[#fff4c2]" : ""} ${over === `exp-${e.expId}` && drag?.kind === "exp" ? "border-t-2 border-[#15171c]" : ""} ${drag?.kind === "exp" && drag.from === i ? "opacity-40" : ""}`}
           >
-            <div className="flex flex-wrap items-start justify-between gap-x-4">
-              <span className="flex items-start gap-1">
+            <div className="flex items-start justify-between gap-x-4">
+              <span className="flex min-w-0 items-start gap-1">
                 {!readOnly && (
-                  <span draggable onDragStart={start({ kind: "exp", from: i })} onDragEnd={end} title="Trage ca să muți" aria-hidden="true" className={`no-print -ml-6 w-5 cursor-grab select-none text-center ${soft} opacity-40 group-hover/exp:opacity-100`}>
+                  <span draggable onDragStart={start({ kind: "exp", from: i })} onDragEnd={end} title="Trage ca să muți" aria-hidden="true" className={`no-print -ml-6 w-5 cursor-grab select-none text-center ${soft} opacity-0 group-hover/exp:opacity-60`}>
                     ⠿
                   </span>
                 )}
-                <span>
+                <span className="min-w-0">
                   <strong className={ink}>{e.title}</strong>
-                  {e.org && ` · ${e.org}`}
+                  {/* inline-block: a long company moves under the role whole, not word by word */}
+                  {e.org && (
+                    <>
+                      {" "}
+                      <span className="inline-block">· {e.org}</span>
+                    </>
+                  )}
                 </span>
               </span>
-              <span className={`text-sm ${soft}`}>{e.period}</span>
+              <span className={`shrink-0 whitespace-nowrap text-sm ${soft}`}>{e.period}</span>
             </div>
             {!readOnly && (
-              <div className="no-print mt-1 flex flex-wrap items-center gap-2">
+              <div className={`no-print absolute -top-8 right-0 z-10 flex items-center gap-2 bg-white px-1 shadow-sm ring-1 ring-[#d3d8e0] opacity-0 pointer-events-none transition-opacity duration-150 group-hover/exp:opacity-100 group-hover/exp:pointer-events-auto group-focus-within/exp:opacity-100 group-focus-within/exp:pointer-events-auto ${touched === e.expId ? revealed : ""}`}>
                 <ModeToggle e={e} onMode={(m) => edit((c) => setMode(c, e.expId, m))} />
                 <button type="button" className={tool} disabled={k === 0} onClick={() => edit((c) => moveExperience(c, i, full[k - 1].i))} aria-label={`Mută „${e.title}” mai sus`}>
                   ↑
@@ -174,6 +191,7 @@ export function CvEditor({
                   setEditing={(on) => setEditing(on ? `${e.expId}:${bi}` : null)}
                   edit={edit}
                   ai={ai}
+                  active={touched === e.expId}
                   cvLang={cv.lang}
                   onSaveAsk={onSaveAsk}
                   dragProps={{ draggable: true, onDragStart: start({ kind: "bullet", expId: e.expId, from: bi }), onDragEnd: end }}
@@ -253,10 +271,11 @@ export function CvEditor({
             <p className="m-0">{cv.certificates.join(" · ")}</p>
           </>
         )}
-        {cv.recognitions.length > 0 && (
+        {/* The places' awards, by place: never the person's own (B9). */}
+        {(cv.kitchens?.length ?? 0) > 0 && (
           <>
             <h3 className={section}>{t.recognitions}</h3>
-            <p className="m-0">{cv.recognitions.join(" · ")}</p>
+            <p className="m-0">{cv.kitchens!.map((k) => `${k.org} (${k.awards.join(", ")})`).join(" · ")}</p>
           </>
         )}
       </div>
@@ -329,7 +348,7 @@ function Cyclable({
         </span>
       )}
       {!readOnly && (
-        <span className="no-print ml-2 inline-flex gap-0.5 align-middle opacity-60 group-hover:opacity-100 group-focus-within:opacity-100">
+        <span className={`no-print ml-2 inline-flex gap-0.5 align-middle ${quiet}`}>
           <button type="button" className={tool} onClick={() => setEditing(true)} title="Editează">
             ✎
           </button>
@@ -356,6 +375,7 @@ function BulletRow({
   setEditing,
   edit,
   ai,
+  active,
   cvLang,
   onSaveAsk,
   dragProps,
@@ -370,6 +390,8 @@ function BulletRow({
   setEditing: (on: boolean) => void;
   edit: Edit;
   ai: boolean;
+  /** Touch: this bullet's role was tapped, so its tools show. */
+  active: boolean;
   cvLang: Lang;
   onSaveAsk: (a: { expId: string; text: string }) => void;
   dragProps: { draggable: boolean; onDragStart: (ev: DragEvent) => void; onDragEnd: () => void };
@@ -420,7 +442,8 @@ function BulletRow({
         ) : null;
       })()}
       {!readOnly && (
-        <span className="no-print ml-2 inline-flex shrink-0 gap-0.5 align-middle opacity-60 group-hover:opacity-100 group-focus-within:opacity-100">
+        // Floats over the next line until needed, so hidden tools leave no gaps; in line for the tapped role.
+        <span className={`no-print absolute top-full right-0 z-10 inline-flex shrink-0 gap-0.5 bg-white shadow-sm ring-1 ring-[#d3d8e0] ${quiet} ${active ? `${revealed} !static ml-2 align-middle !shadow-none !ring-0` : ""}`}>
           <button type="button" className={`${tool} ${b.state === "confirmed" ? "!text-[#15171c]" : ""}`} onClick={() => set((x) => ({ ...x, state: x.state === "confirmed" ? "proposed" : "confirmed" }))} aria-pressed={b.state === "confirmed"} title="Confirmă">
             ✓
           </button>

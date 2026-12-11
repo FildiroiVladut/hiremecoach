@@ -521,5 +521,26 @@
    "url": "https://europa.eu/eures/portal/jv-se/search?keywordsEverywhere={q}",
    "scope": "abroad"
   }
- ]
+ ],
+ "skillRo": {
+  "Application security": "securitatea aplicațiilor",
+  "Artificial intelligence": "inteligență artificială",
+  "Computer networks": "rețele de calculatoare",
+  "Cybersecurity": "securitate cibernetică",
+  "Infrastructure as code": "infrastructură ca cod",
+  "Large language models": "modele lingvistice mari (LLM)",
+  "Machine learning": "machine learning",
+  "Manual testing": "testare manuală",
+  "Microservices": "microservicii",
+  "Natural language processing": "procesarea limbajului natural",
+  "Penetration testing": "teste de penetrare",
+  "Quality assurance": "asigurarea calității",
+  "Shell scripting": "scripting shell",
+  "Site reliability engineering": "site reliability engineering",
+  "Software testing": "testare software",
+  "Test automation": "automatizarea testelor",
+  "UI design": "design UI",
+  "UX design": "design UX",
+  "REST APIs": "API-uri REST"
+ }
 }

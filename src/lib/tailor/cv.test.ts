@@ -61,7 +61,7 @@ describe("T1: tailored CV", () => {
   it("a missing must-req shows coveredBy: null; a had one points at a bullet or the skills", () => {
     const it = draft("it-en-1").cv.coverage;
     expect(it.find((c) => c.label === "Kubernetes")?.coveredBy).toBeNull();
-    expect(it.find((c) => c.label === "REST APIs")?.coveredBy).toBeNull();
+    expect(it.find((c) => c.label === "API-uri REST")?.coveredBy).toBeNull();
     const chef = draft("chef-ro-1").cv.coverage;
     expect(chef.every((c) => c.coveredBy !== null)).toBe(true);
     expect(chef.filter((c) => /^e\d+:\d+$/.test(c.coveredBy!)).length).toBeGreaterThanOrEqual(4);
@@ -182,5 +182,33 @@ describe("A6: order, collapse and the one-line field", () => {
     expect(cv.headline.split(" · ")[0]).toMatch(/data analyst/i);
     // Skills: what the ad asks and the profile has come first.
     expect(cv.skills.slice(0, 2)).toEqual(["Communication", "Project management"]);
+  });
+});
+
+describe("B1: roles grouped under a lead on /profil", () => {
+  it("each grouped role follows its lead, with no bullets", () => {
+    const j = JOBS.find((x) => x.id === "chef-ro-1")!;
+    const parsed = parseJob(j, PACKS, esco);
+    const match = matchJob(resolved, { id: "chef-ro-1", parsed, text: j.text }, PACKS);
+    const base = tailorCv(master, resolved, { title: j.title, company: j.company, text: j.text, parsed }, match, { packs: PACKS, esco, now });
+    const onField = base.experiences.filter((e) => e.onField);
+    const [lead, a, , b] = [onField.at(-1)!, onField[0], onField[1], onField[2]];
+    const grouped = tailorCv({ ...master, under: { [a.expId]: lead.expId, [b.expId]: lead.expId } }, resolved, { title: j.title, company: j.company, text: j.text, parsed }, match, { packs: PACKS, esco, now });
+    const ids = grouped.experiences.map((e) => e.expId);
+    expect(ids.slice(ids.indexOf(lead.expId), ids.indexOf(lead.expId) + 3)).toEqual([lead.expId, a.expId, b.expId]);
+    for (const id of [a.expId, b.expId]) expect(grouped.experiences.find((e) => e.expId === id)!.bullets).toEqual([]);
+    expect(grouped.experiences.length).toBe(base.experiences.length);
+  });
+});
+
+describe("B9: a restaurant's awards stay the restaurant's", () => {
+  it("listed by place, never as the person's own, never under 'Freelance'", () => {
+    const { cv } = draft("chef-ro-1");
+    expect(cv.recognitions).toEqual([]);
+    const awarded = master.experiences.filter((e) => e.recognitions?.length && !/^freelance/i.test(e.organization));
+    expect(awarded.length).toBeGreaterThan(0);
+    expect(cv.kitchens!.length).toBeGreaterThan(0);
+    expect(cv.kitchens!.every((k) => k.org && !/freelance/i.test(k.org) && k.awards.length)).toBe(true);
+    for (const k of cv.kitchens!) expect(awarded.some((e) => e.organization.startsWith(k.org) && k.awards.every((a) => e.recognitions!.includes(a)))).toBe(true);
   });
 });

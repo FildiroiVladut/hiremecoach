@@ -6,6 +6,7 @@ import { haveFor, type JobMatch, type ResolvedProfile } from "@/lib/jobs/jobMatc
 import { packForIsco, type Pack } from "@/lib/jobs/pack";
 import { bareTitle, occupationOf, type ParsedJob } from "@/lib/jobs/parse";
 import { factPhrases } from "./factPhrase";
+import { reqRo, skillRo } from "@/lib/labels";
 import { jobLang, LABELS, languageLine, mostLang, type Lang } from "./lang";
 import { byPeriod, candidatesOf, isPaid, proves, relevance, termsFor, type Candidate, type MasterExperience } from "./select";
 
@@ -48,7 +49,10 @@ export interface CvDraft {
   skillPool: string[];
   languages: string[];
   certificates: string[];
+  /** Never filled any more (B9): a restaurant's awards are not the person's. Kept so older saved drafts still parse. */
   recognitions: string[];
+  /** "La Ripa (Michelin Guide, Gambero Rosso)": the awarded places the person worked in, by role. */
+  kitchens?: { org: string; awards: string[] }[];
   coverage: { reqId: string; label: string; coveredBy: string | null }[];
   /** For a must-have no bullet covers: the person's own line that proves it, from an experience, to propose on click. */
   proposals: { reqId: string; expId: string; text: string; reqIds: string[]; hasFact: boolean }[];
@@ -102,6 +106,8 @@ export interface MasterProfile {
   experiences: MasterExperience[];
   skills: { name: string; level: number }[];
   languages: { code: string; level: string }[];
+  /** Roles the person grouped under a lead on /profil: role id → lead id. They follow the lead with no bullets. */
+  under?: Record<string, string>;
 }
 
 export interface TailorJob {
@@ -212,7 +218,10 @@ export function tailorCv(master: MasterProfile, resolved: ResolvedProfile, job: 
     return { e, rel: relevance(e, reqs, terms, group, now) + (named ? 2 : 0), onField, egroup: field };
   });
   // Ongoing first, then by end date: a reader scans a CV by time. Relevance picks who gets the most bullets.
-  const ordered = [...scored].sort((a, b) => Number(b.onField) - Number(a.onField) || byPeriod(a.e, b.e));
+  const byTime = [...scored].sort((a, b) => Number(b.onField) - Number(a.onField) || byPeriod(a.e, b.e));
+  // A role grouped under a lead comes right after it (B1), whatever its own date.
+  const under = master.under ?? {};
+  const ordered = byTime.filter((x) => !(under[x.e.id] && byTime.some((y) => y.e.id === under[x.e.id]))).flatMap((x) => [x, ...byTime.filter((y) => under[y.e.id] === x.e.id)]);
   const topIds = new Set(
     ordered
       .filter((x) => x.onField)
@@ -224,7 +233,7 @@ export function tailorCv(master: MasterProfile, resolved: ResolvedProfile, job: 
   const lineTaken = new Set<string>();
   const experiences = ordered.map(({ e, rel, onField, egroup }): CvExperience => {
     const all = candidatesOf(e, reqs, terms);
-    const k = onField ? (topIds.has(e.id) ? BULLETS_TOP : BULLETS_REST) : BULLETS_REST;
+    const k = under[e.id] ? 0 : onField ? (topIds.has(e.id) ? BULLETS_TOP : BULLETS_REST) : BULLETS_REST;
     const chosen = all.slice(0, k);
     const spareC = all.slice(k, k + 2);
     all.slice(k).forEach((c) => unused.push({ expId: e.id, rel, c }));
@@ -257,20 +266,25 @@ export function tailorCv(master: MasterProfile, resolved: ResolvedProfile, job: 
 
   // ---- skills: what they ask that the profile has, then the profile's on-field skills, off-field last; 10 at most ----
   const cap = (t: string) => (/^\p{Ll}/u.test(t) ? t[0].toUpperCase() + t.slice(1) : t);
-  const matched = [...new Set(reqs.filter((r) => haveFor(r, resolved)).sort((a, b) => b.weight - a.weight).map((r) => cap(skillName(r))))];
+  const adLang = jobLang(`${job.title}\n${job.text}`);
+  // A Romanian CV names skills in Romanian (B4): the ad's own words when the ad is Romanian, else ESCO's or the pack's Romanian name.
+  const escoRo = (id: string) => ctx.esco.skills.get(id)?.ro;
+  const nameOf = (r: ParsedJob["reqs"][number]) => (lang === "ro" && !(adLang === "ro" && r.term) ? reqRo(r, ctx.packs, escoRo) : skillName(r));
+  const matched = [...new Set(reqs.filter((r) => haveFor(r, resolved)).sort((a, b) => b.weight - a.weight).map((r) => cap(nameOf(r))))];
   const covered = new Set(reqs.filter((r) => haveFor(r, resolved)).map((r) => fold(haveFor(r, resolved)!.name)));
   const onText = fold([job.title, job.text, ...paid.filter((e) => scored.find((x) => x.e === e)?.onField).map((e) => `${e.role} ${e.description} ${e.result}`)].join(" "));
   const rest = [...master.skills]
     .filter((s) => s.level >= 5 && !covered.has(fold(s.name)) && !matched.some((m) => fold(m) === fold(s.name)))
-    .map((s) => ({ name: cap(s.name), level: s.level, on: proves(onText, [fold(s.name)]) }))
+    .map((s) => ({ name: cap(lang === "ro" ? skillRo(s.name, ctx.packs) : s.name), level: s.level, on: proves(onText, [fold(s.name)]) }))
     .sort((a, b) => Number(b.on) - Number(a.on) || b.level - a.level);
   const skills = [...new Set([...matched, ...rest.map((r) => r.name)])].slice(0, SKILLS_MAX);
   const skillPool = [...new Set(master.skills.map((s) => cap(s.name)))].filter((n) => !skills.includes(n));
 
   // ---- headline: the job's occupation, as the ad spells it, + the top 2 matched skills; never an off-field title ----
-  // The ad's own words only when the CV is in the ad's language; else the occupation's (English ESCO) name.
-  const adLang = jobLang(`${job.title}\n${job.text}`);
-  const target = (lang === adLang ? jobSpelling(job, ctx) : null) || (job.parsed.occupation ? cap(job.parsed.occupation.label) : roleOf(job.title));
+  // The ad's own words only when the CV is in the ad's language; else the occupation's ESCO name in the CV's language.
+  const occ = job.parsed.occupation;
+  const occName = occ ? (lang === "ro" ? (ctx.esco.occupations.get(occ.escoId)?.ro ?? occ.label) : occ.label) : null;
+  const target = (lang === adLang ? jobSpelling(job, ctx) : null) || (occName ? cap(occName) : roleOf(job.title));
   const relevant = experiences.filter((x) => x.onField && x.relevance > 0);
   const ownTitle = relevant[0]?.title ?? "";
   const headlines = [
@@ -333,7 +347,16 @@ export function tailorCv(master: MasterProfile, resolved: ResolvedProfile, job: 
   // ---- languages, certificates, recognitions, education ----
   const languages = master.languages.map((l) => languageLine(l.code, l.level, lang));
   const certificates = job.parsed.certificates.filter((c) => master.skills.some((s) => fold(s.name).includes(fold(c).replace(/^permis /, ""))));
-  const recognitions = [...new Set(paid.filter((e) => scored.find((x) => x.e === e)?.onField).flatMap((e) => e.recognitions ?? []))];
+  const kitchens = paid
+    // A freelance role is not a place: its awards (if any) are not a kitchen's.
+    .filter((e) => scored.find((x) => x.e === e)?.onField && e.recognitions?.length && e.organization.trim() && !/^(freelance|self-employed|independent|pfa)\b/i.test(e.organization.trim()))
+    .reduce<{ org: string; awards: string[] }[]>((out, e) => {
+      const org = e.organization.split(/\s*,\s*/)[0].trim();
+      const at = out.find((k) => k.org.toLowerCase() === org.toLowerCase());
+      if (at) at.awards = [...new Set([...at.awards, ...e.recognitions!])];
+      else out.push({ org, awards: [...new Set(e.recognitions!)] });
+      return out;
+    }, []);
   const education = master.experiences
     .filter((e) => e.kind === "curs" && /degree|licen|master|facult|universit|bachelor|diplom/i.test(`${e.role} ${e.organization}`))
     .map((e) => ({ title: e.role.split(/\s*,\s*/)[0], org: e.organization, period: periodOf(e, lang) }));
@@ -343,7 +366,8 @@ export function tailorCv(master: MasterProfile, resolved: ResolvedProfile, job: 
     const exp = experiences.find((x) => x.mode === "full" && x.bullets.some((b) => b.reqIds.includes(r.skillId)));
     const i = exp?.bullets.findIndex((b) => b.reqIds.includes(r.skillId)) ?? -1;
     const bySkill = haveFor(r, resolved) ? "skills" : null;
-    return { reqId: r.skillId, label: r.label, coveredBy: exp && i >= 0 ? `${exp.expId}:${i}` : bySkill };
+    // The panel around the CV is Romanian whatever the CV's language (B4).
+    return { reqId: r.skillId, label: reqRo(r, ctx.packs, (id) => ctx.esco.skills.get(id)?.ro), coveredBy: exp && i >= 0 ? `${exp.expId}:${i}` : bySkill };
   });
 
   // ---- proposals and the "add from profile" pool ----
@@ -384,7 +408,8 @@ export function tailorCv(master: MasterProfile, resolved: ResolvedProfile, job: 
     skillPool,
     languages,
     certificates,
-    recognitions,
+    recognitions: [],
+    kitchens,
     coverage,
     proposals,
     pool,

@@ -6,7 +6,7 @@ import { z } from "zod";
 import { buildProfile } from "@/lib/analysis/build";
 import { AnalysisError, analyzeWithClaude, hasClaudeCredentials } from "@/lib/analysis/claude";
 import { demoAnalysis } from "@/lib/analysis/demo";
-import { saveProfile, updateDirection } from "@/lib/profiles";
+import { saveGrouping, saveProfile, updateDirection } from "@/lib/profiles";
 import { repeatedError } from "@/lib/quiz/repeated";
 import { QuizAnswersSchema } from "@/lib/quiz/schema";
 import { ensureUserId, getUserId } from "@/lib/session";
@@ -52,6 +52,16 @@ export async function changeDirection(input: z.input<typeof DirectionPatch>) {
   const userId = await getUserId();
   if (!userId) throw new Error("Nu există un profil pentru acest browser.");
   await updateDirection(userId, id, patch);
+  refresh();
+}
+
+const GroupingSchema = z.object({ year: z.number().int().min(1950).max(2100), lead: z.string().min(1).max(80), members: z.array(z.string().min(1).max(80)).max(12), choice: z.enum(["group", "separate"]) });
+
+/** /profil: group a busy year's roles under one lead, or keep them apart. */
+export async function groupRoles(input: z.input<typeof GroupingSchema>) {
+  const userId = await getUserId();
+  if (!userId) throw new Error("Nu există un profil pentru acest browser.");
+  await saveGrouping(userId, GroupingSchema.parse(input));
   refresh();
 }
 

@@ -8,6 +8,7 @@ import { ActivityChips, durationLabel, firstYear, gains, KINDS, LIKED, LikedBars
 import { OverlapCard } from "./AskCards";
 import { markParallel, overlapsFor } from "./master";
 import { LockIn } from "./LockIn";
+import { SHEET, useSheet } from "./useSheet";
 
 /**
  * The Deck: a new experience, one question per card. Enter or an answer moves
@@ -66,6 +67,8 @@ export function Deck({
   const input = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const step = steps[at];
+  // Full screen on a phone, scroll locked, focus kept inside, back closes (B11).
+  useSheet(onCancel);
 
   const patch = (p: Partial<DraftExperience>) => {
     const next = { ...draft, experiences: draft.experiences.map((e) => (e.id === id ? { ...e, ...p } : e)) };
@@ -135,7 +138,7 @@ export function Deck({
   if (locked) return <LockIn draft={draft} before={opened.strength} id={id} onAnother={onAnother} onBack={onCancel} now={now} />;
 
   return (
-    <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Experiență nouă" className="outline-none fixed inset-0 z-40 overflow-y-auto bg-[#0a0a0a]/97 px-6 py-8 backdrop-blur-sm md:px-12">
+    <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Experiență nouă" className={`outline-none ${SHEET}`}>
       <div className="mx-auto flex max-w-[80rem] flex-col gap-8">
         <header className="flex flex-wrap items-end justify-between gap-6">
           <div className="min-w-0">

@@ -3,6 +3,9 @@ import { NO_PROOF } from "@/lib/analysis/build";
 import { LEADERSHIP_TITLE, QUANTITY } from "@/lib/analysis/synonyms";
 import { laneFor, laneName } from "@/lib/cv/lanes";
 import { extractFacts } from "@/lib/cv/facts";
+import { factPhrases } from "@/lib/tailor/factPhrase";
+import { quotable } from "@/lib/tailor/lang";
+import { skillRo } from "@/lib/labels";
 import { fold } from "@/lib/cv/rules/text";
 import { CEFR_LEVELS } from "@/lib/quiz/about";
 import type { Experience, QuizAnswers } from "@/lib/quiz/schema";
@@ -11,7 +14,7 @@ import { packForDomain, yearsIn } from "@/lib/cv/years";
 import { PACKS } from "@/data/packs";
 import { findSkill, fitScore, type FitParts } from "@/lib/scoring/fit";
 import { catalogRole } from "@/lib/analysis/demo";
-import { areasFromTitle, estimatePull } from "@/lib/scoring/pull";
+import { areasFromTitle, estimatePull, SPREAD_WHY, spreadFlat } from "@/lib/scoring/pull";
 
 /**
  * The results page as data: every sentence on it comes from a rule here, so
@@ -23,7 +26,7 @@ export interface ResultsInput {
     version: number;
     createdAt: Date;
     analyzedBy: string;
-    quizAnswers: Pick<QuizAnswers, "domains" | "about" | "experiences" | "skills" | "goals" | "strength"> & { cv: { text: string } };
+    quizAnswers: Pick<QuizAnswers, "domains" | "about" | "experiences" | "skills" | "goals" | "strength" | "groupings"> & { cv: { text: string } };
   };
   skills: { name: string; level: number; selfRating: number | null; calibration: string | null; evidenceNote: string; experienceKeys: string[] }[];
   directions: {
@@ -77,11 +80,12 @@ export interface Results {
     /** Everything but the pull, so the fit can follow a new pull the way the server computes it. */
     fitParts: FitParts;
   }[];
-  skills: { name: string; level: number; selfRating: number | null; evidence: string; tag: "Subevaluat" | "Supraevaluat" | null }[];
+  /** `shown`: the name as the Romanian UI writes it (B4); `name` stays the source's. */
+  skills: { name: string; shown: string; level: number; selfRating: number | null; evidence: string; tag: "Subevaluat" | "Supraevaluat" | null }[];
   strengths: { title: string; detail: string }[];
   gaps: { title: string; detail: string }[];
   /** `target`: the experience to open in the Spec sheet; null opens the master profile. */
-  cvFixes: { kind: FixKind; text: string; target: string | null }[];
+  cvFixes: { kind: FixKind; text: string; target: string | null; group?: { year: number; lead: string; members: string[] } }[];
 }
 
 // ---------- domains ----------
@@ -195,8 +199,13 @@ export function strengthsOf(exps: Experience[], lanes: Results["lanes"]): Result
   }
   const zero = exps.find((e) => FROM_ZERO.test(`${e.description} ${e.result}`));
   if (zero) {
-    const sentence = `${zero.description} ${zero.result}`.split(/(?<=[.!?;])\s+/).find((t) => FROM_ZERO.test(t)) ?? "";
-    out.push({ title: "Construit de la zero", detail: `${orgOf(zero) || titleOf(zero)}: ${sentence.trim().replace(/\.$/, "")}.` });
+    const sentence = (`${zero.description} ${zero.result}`.split(/(?<=[.!?;])\s+/).find((t) => FROM_ZERO.test(t)) ?? "").trim().replace(/\.$/, "");
+    // Never an English sentence inside the Romanian page (A4): a Romanian one as it is, else its facts retold, else the role alone.
+    const own = factPhrases(extractFacts(sentence, ""), "ro");
+    const facts = own.length ? own : factPhrases(extractFacts(`${zero.description}\n${zero.result}`, ""), "ro");
+    const what = sentence && quotable(sentence, "ro") ? sentence : facts.join(", ");
+    const where = orgOf(zero) || titleOf(zero);
+    out.push({ title: "Construit de la zero", detail: what ? `${where}: ${what}.` : `${titleOf(zero)}${orgOf(zero) ? ` · ${orgOf(zero)}` : ""}.` });
   }
   if (lanes.length >= 2) {
     const [a, ...rest] = lanes;
@@ -249,7 +258,7 @@ export function gapsOf(input: ResultsInput): Results["gaps"] {
   const [key] = [...missing].sort((a, b) => b[1] - a[1]);
   if (key) {
     const asks = input.directions.slice(0, 5).filter((d) => d.requiredSkills.some((r) => r.name === key[0])).length;
-    out.push({ title: `${key[0]}: dovadă subțire`, detail: `${asks === 1 ? "Îl cere unul" : `Îl cer ${asks}`} din primele 5 roluri. Spune-l acolo unde l-ai făcut, cu un exemplu.` });
+    out.push({ title: `${skillRo(key[0], PACKS)}: dovadă subțire`, detail: `${asks === 1 ? "Îl cere unul" : `Îl cer ${asks}`} din primele 5 roluri. Spune-l acolo unde l-ai făcut, cu un exemplu.` });
   }
   for (const place of q.about.locations) {
     const need = COUNTRY_LANGUAGE[place.countryCode];
@@ -282,6 +291,14 @@ function awardsInSkills(cv: string): string[] {
 const SHOW: Record<string, string> = { michelin: "MICHELIN", "gambero rosso": "Gambero Rosso", jre: "JRE", gault: "Gault&Millau", "50 best": "50 Best", forbes: "Forbes", relais: "Relais & Châteaux" };
 const span = (e: Experience) => (e.endYear && e.endYear !== e.startYear ? `${e.startYear}–${e.endYear}` : e.endYear === null ? `${e.startYear}–prezent` : `${e.startYear}`);
 
+const OTHERS: Record<number, string> = { 1: "celălalt grupat", 2: "celelalte două grupate", 3: "celelalte trei grupate", 4: "celelalte patru grupate", 5: "celelalte cinci grupate" };
+/** "În 2026 ai 4 roluri scurte. Propunem: Private Chef ca rol principal, celelalte trei grupate sub el." Short = all begun that year. */
+export function busyYearText(y: number, roles: readonly Experience[], lead: Experience): string {
+  const short = roles.every((e) => e.startYear === y) ? " scurte" : "";
+  const rest = OTHERS[roles.length - 1] ?? `celelalte ${roles.length - 1} grupate`;
+  return `În ${y} ai ${roles.length} roluri${short}. Propunem: ${titleOf(lead)} ca rol principal, ${rest} sub el.`;
+}
+
 export function cvFixesOf(input: ResultsInput, now = new Date()): Results["cvFixes"] {
   const { quizAnswers: q } = input.profile;
   const out: Results["cvFixes"] = [];
@@ -292,13 +309,14 @@ export function cvFixesOf(input: ResultsInput, now = new Date()): Results["cvFix
   if (awards.length) {
     out.push({ kind: "Etichetat greșit", text: `${awards.map((a) => SHOW[a] ?? a).join(", ")} ${awards.length > 1 ? "erau trecute" : "era trecut"} la skilluri. Acum sunt recunoașteri.`, target: null });
   }
-  // A year with three roles or more: the headline has to choose.
+  // A year with three roles or more: the headline has to choose. Once the person answered for that year, it's done.
   const year = now.getFullYear();
   for (let y = year; y >= year - 15; y--) {
     const roles = q.experiences.filter((e) => paid(e) && e.startYear <= y && (e.endYear ?? year) >= y);
     if (roles.length >= 3) {
+      if (q.groupings?.some((g) => g.year === y)) break;
       const lead = [...roles].sort((a, b) => Number(b.endYear === null) - Number(a.endYear === null) || b.startYear - a.startYear)[0];
-      out.push({ kind: "Titlu", text: `${y} are ${roles.length} roluri. Pune în față ${titleOf(lead)} și ține restul pe un rând.`, target: lead.id });
+      out.push({ kind: "Titlu", text: busyYearText(y, roles, lead), target: lead.id, group: { year: y, lead: lead.id, members: roles.filter((e) => e !== lead).map((e) => e.id) } });
       break;
     }
   }
@@ -329,6 +347,24 @@ export function studiesOnly(s: { level: number; evidenceNote: string; experience
   return { level: Math.min(s.level, STUDIES_MAX), evidence: /^din studii/i.test(s.evidenceNote) ? s.evidenceNote : `din studii · ${s.evidenceNote}` };
 }
 
+// ---------- a flat map ----------
+
+const dialRank = (areas: readonly string[], domains: readonly string[]) => {
+  const ranks = areas.map((a) => domains.indexOf(a as never)).filter((i) => i >= 0);
+  return ranks.length ? Math.min(...ranks) : -1;
+};
+
+/** Most estimated pulls equal: spread them by Dial rank and fit (B2), and the fit follows the new pull. */
+function flatToRanks<R extends { id: number; pull: number; pullEstimated: boolean; pullWhy: string[]; fit: number; unexpected: boolean; dialRank: number; fitParts: FitParts }>(roles: R[]): Omit<R, "dialRank">[] {
+  const spread = spreadFlat(roles.map((r) => ({ id: r.id, pull: r.pull, estimated: r.pullEstimated, fit: r.fit, dialRank: r.dialRank, unexpected: r.unexpected })));
+  return roles.map((full) => {
+    const { dialRank, ...r } = full;
+    void dialRank;
+    const pull = spread?.get(r.id);
+    return pull === undefined ? r : { ...r, pull, pullWhy: [SPREAD_WHY, ...r.pullWhy], fit: fitScore(r.fitParts, pull) };
+  });
+}
+
 // ---------- all of it ----------
 
 export function buildResults(input: ResultsInput, now = new Date()): Results {
@@ -353,7 +389,7 @@ export function buildResults(input: ResultsInput, now = new Date()): Results {
     strength: q.strength ?? strengthFrom(q),
     honestPicture: honestPicture(exps, lanes, years, skills[0]?.name ?? null),
     recognitions: recognitionsOf(exps),
-    roles: input.directions.map((d) => {
+    roles: flatToRanks(input.directions.map((d) => {
       // Until the person sets it, the pull is estimated from the answers, in halves, with its reasons.
       const est = d.interest === null ? estimatePull({ role: d.role, ...(catalogRole(d.role) ?? { areas: areasFromTitle(d.role, d.domain) }) }, q, now.getFullYear()) : null;
       const pull = d.interest ?? est!.pull;
@@ -372,10 +408,12 @@ export function buildResults(input: ResultsInput, now = new Date()): Results {
       following: d.confirmed,
       explore: d.explore,
       fitParts: d.fitParts,
+      dialRank: dialRank(catalogRole(d.role)?.areas ?? areasFromTitle(d.role, d.domain), q.domains),
       };
-    }),
+    })),
     skills: skills.map((s) => ({
       name: s.name,
+      shown: skillRo(s.name, PACKS),
       ...studiesOnly(s, exps),
       selfRating: s.selfRating,
       tag: s.calibration === "subevaluat" ? "Subevaluat" : s.calibration === "supraevaluat" ? "Supraevaluat" : null,

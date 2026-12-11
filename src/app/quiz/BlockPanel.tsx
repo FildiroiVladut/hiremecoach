@@ -1,5 +1,6 @@
 "use client";
 
+import { PROBABLY, sureLine } from "./questions";
 import { useState } from "react";
 import { laneName } from "@/lib/cv/lanes";
 import type { Field } from "@/lib/cv/rules";
@@ -9,9 +10,8 @@ import { KIND_LABELS } from "./ExperienceRow";
 import type { DraftExperience, EditedField } from "./draft";
 import { isTextSource, periodLabel } from "./master";
 
+/** At or above this a field is sure; between PROBABLY and it, it only says "verifică". */
 const SURE = 0.8;
-/** Below this a field asks; between it and SURE it is "probably" right and only says "verifică". */
-const PROBABLY = 0.6;
 
 /** Where a field came from, in the person's words. */
 function fromLabel(id: string | undefined, sources: Source[]) {
@@ -153,7 +153,6 @@ export function BlockPanel({
   }
   const check = exp.check ?? {};
   const from = (f: EditedField) => (exp.edited?.includes(f) ? "scris de tine" : fromLabel(exp.from?.[f], sources));
-  const sure = [check.role, check.organization, check.period].filter((f) => !f || f.confidence >= PROBABLY).length;
   const isNew = exp.state === "new";
   const period = periodLabel(exp);
   return (
@@ -163,7 +162,7 @@ export function BlockPanel({
           {isNew ? "Bloc nou · " : ""}
           {laneName(exp.lane ?? "")} · {KIND_LABELS[exp.kind]}
         </p>
-        <p className="caption m-0">{sure} din 3 sigure</p>
+        <p className="caption m-0">{sureLine(exp)}</p>
       </div>
       <p className="display m-0 text-[clamp(2rem,3.2vw,2.75rem)] break-words">{exp.role || "Rol de ales"}</p>
 

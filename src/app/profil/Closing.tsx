@@ -1,13 +1,15 @@
 import Link from "next/link";
 import type { Results } from "@/lib/results";
+import { GroupChoice } from "./GroupChoice";
 
-/** "+ Play to" and "− Close", then the CV fix list. */
+/** Strengths and the 5-minute fixes, then the CV fix list. */
 
-function H({ n, title }: { n: string; title: string }) {
+function H({ n, title, line }: { n: string; title: string; line?: string }) {
   return (
     <div className="mb-5">
       <p className="label m-0 mb-2">{n}</p>
       <h2 className="m-0 text-[clamp(2.4rem,4vw,3.8rem)]">{title}</h2>
+      {line && <p className="m-0 mt-2 text-sm text-body">{line}</p>}
     </div>
   );
 }
@@ -31,13 +33,13 @@ function Items({ items, filled }: { items: { title: string; detail: string }[]; 
 export function PlayAndClose({ r }: { r: Results }) {
   if (!r.strengths.length && !r.gaps.length) return null;
   return (
-    <section aria-label="Atuuri și lipsuri" className="grid grid-cols-1 gap-[3px] md:grid-cols-2">
+    <section aria-label="Puncte forte și reparații rapide" className="grid grid-cols-1 gap-[3px] md:grid-cols-2">
       <div className="bg-[#1a1918] p-6">
-        <H n="03" title="+ Joacă pe." />
+        <H n="03" title="Punctele tale forte" line="Ce te scoate în față. Pune-le sus în CV și în interviu." />
         {r.strengths.length ? <Items items={r.strengths} filled /> : <p className="m-0 text-sm text-muted">Adaugă experiențe ca să apară.</p>}
       </div>
       <div className="border-2 border-dashed border-line p-6">
-        <H n="04" title="− Închide." />
+        <H n="04" title="Ce poți repara în 5 minute" line="Lipsuri mici care te costă puncte. Fiecare se rezolvă cu un rând." />
         {r.gaps.length ? <Items items={r.gaps} filled={false} /> : <p className="m-0 text-sm text-muted">Nimic esențial pentru rolurile de mai sus.</p>}
       </div>
     </section>
@@ -57,9 +59,13 @@ export function FixList({ fixes, hasCv }: { fixes: Results["cvFixes"]; hasCv: bo
               </span>
               <span className="label !text-bone">{f.kind}</span>
               <span className="text-lg leading-snug md:col-auto">{f.text}</span>
-              <Link href={f.target ? `/quiz?edit=${encodeURIComponent(f.target)}` : "/quiz?pas=profil"} className="chip col-start-2 justify-self-start no-underline md:col-start-auto md:justify-self-end">
-                Corectează în CV →
-              </Link>
+              {f.group ? (
+                <GroupChoice group={f.group} />
+              ) : (
+                <Link href={f.target ? `/quiz?edit=${encodeURIComponent(f.target)}` : "/quiz?pas=profil"} className="chip col-start-2 justify-self-start no-underline md:col-start-auto md:justify-self-end">
+                  Corectează în CV →
+                </Link>
+              )}
             </li>
           ))}
         </ol>

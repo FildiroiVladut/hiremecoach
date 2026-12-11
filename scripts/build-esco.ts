@@ -10,10 +10,11 @@
  * Writes:
  * - src/lib/cv/rules/dictionaries/esco-occupations.json: occupation labels for
  *   the CV reader, lowercased, without diacritics, up to 5 words.
- * - src/data/esco/occupations.json: { id, isco4, labels, essential, optional },
+ * - src/data/esco/occupations.json: { id, isco4, labels, ro, essential, optional },
  *   at most 25 essential and 15 optional skills, the most specific first.
- * - src/data/esco/skills.json: { id, labels, transversal }, only the skills
- *   some occupation uses. Ids are the ESCO UUIDs (shortened); labels RO + EN, folded.
+ * - src/data/esco/skills.json: { id, labels, ro, transversal }, only the skills
+ *   some occupation uses. Ids are the ESCO UUIDs (shortened); labels RO + EN, folded;
+ *   `ro` = the Romanian preferred label as written, for the UI (B4).
  * Ids are the first 8 hex digits of the ESCO UUIDs.
  * Server-only data: import it in route handlers or server code, never in the client.
  */
@@ -87,13 +88,16 @@ const labelsOf = (pref: string, alt: string, alts: number) =>
 // ---- occupation labels for the CV reader (as before) ----
 const cvLabels = new Set<string>();
 // ---- occupations ----
-const occ = new Map<string, { id: string; isco4: string; labels: Set<string> }>();
+const occ = new Map<string, { id: string; isco4: string; labels: Set<string>; ro?: string }>();
+/** The Romanian preferred label as written, for display: the first of "bucătar-șef/bucătăreasă-șefă", no "(…)" note. */
+const shown = (pref: string) => pref.split("/")[0].replace(/\s*\(.*?\)\s*/g, " ").replace(/\s+/g, " ").trim();
 for (const lang of ["en", "ro"]) {
   const t = table(`occupations_${lang}.csv`);
   const [uri, isco, pref, alt] = ["conceptUri", "iscoGroup", "preferredLabel", "altLabels"].map(t.col);
   for (const r of t.rows) {
     const id = idOf(r[uri]);
     const o = occ.get(id) ?? { id, isco4: r[isco].slice(0, 4), labels: new Set<string>() };
+    if (lang === "ro" && r[pref]) o.ro = shown(r[pref]);
     for (const l of labelsOf(r[pref], r[alt] ?? "", 12)) {
       if (l.split(" ").length <= 8) o.labels.add(l);
       if (l.length >= 3 && l.split(" ").length <= 5) cvLabels.add(l);
@@ -104,13 +108,14 @@ for (const lang of ["en", "ro"]) {
 
 // ---- skills ----
 const transversal = new Set(table("transversalSkillsCollection_en.csv").rows.map((r) => idOf(r[1] ?? "")));
-const skill = new Map<string, { id: string; labels: Set<string>; reuse: string }>();
+const skill = new Map<string, { id: string; labels: Set<string>; reuse: string; ro?: string }>();
 for (const lang of ["en", "ro"]) {
   const t = table(`skills_${lang}.csv`);
   const [uri, reuse, pref, alt] = ["conceptUri", "reuseLevel", "preferredLabel", "altLabels"].map(t.col);
   for (const r of t.rows) {
     const id = idOf(r[uri]);
     const s = skill.get(id) ?? { id, labels: new Set<string>(), reuse: r[reuse] };
+    if (lang === "ro" && r[pref]) s.ro = shown(r[pref]);
     for (const l of labelsOf(r[pref], r[alt] ?? "", 4)) s.labels.add(l);
     skill.set(id, s);
   }
@@ -135,10 +140,10 @@ const pick = (ids: string[], max: number) =>
     .map((x) => x.id);
 
 const occupations = [...occ.values()]
-  .map((o) => ({ id: o.id, isco4: o.isco4, labels: [...o.labels], essential: pick(links.get(o.id)?.essential ?? [], 25), optional: pick(links.get(o.id)?.optional ?? [], 15) }))
+  .map((o) => ({ id: o.id, isco4: o.isco4, labels: [...o.labels], ...(o.ro ? { ro: o.ro } : {}), essential: pick(links.get(o.id)?.essential ?? [], 25), optional: pick(links.get(o.id)?.optional ?? [], 15) }))
   .filter((o) => o.essential.length);
 const used = new Set(occupations.flatMap((o) => [...o.essential, ...o.optional]));
-const skills = [...skill.values()].filter((s) => used.has(s.id)).map((s) => ({ id: s.id, labels: [...s.labels], transversal: transversal.has(s.id) }));
+const skills = [...skill.values()].filter((s) => used.has(s.id)).map((s) => ({ id: s.id, labels: [...s.labels], ...(s.ro ? { ro: s.ro } : {}), transversal: transversal.has(s.id) }));
 
 for (const [what, ids] of [["occupation", [...occ.keys()]], ["skill", [...skill.keys()]]] as const) {
   if (new Set(ids).size !== ids.length) throw new Error(`Two ${what} ids share their first 8 digits: lengthen idOf`);

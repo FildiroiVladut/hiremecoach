@@ -53,3 +53,6 @@ CLAUDE.md
 
 # ESCO raw download (large, from esco.ec.europa.eu)
 /data/esco-raw/
+
+# Claude Code local settings (ntfy topic)
+.claude/settings.local.json

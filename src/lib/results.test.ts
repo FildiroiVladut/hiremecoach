@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Experience } from "@/lib/quiz/schema";
-import { archetypeOf, buildResults, cvFixesOf, honestPicture, lanesOf, studiesOnly, type ResultsInput } from "./results";
+import { archetypeOf, buildResults, busyYearText, cvFixesOf, honestPicture, lanesOf, studiesOnly, type ResultsInput } from "./results";
 
 const NOW = new Date(2026, 11, 10);
 let n = 0;
@@ -74,7 +74,21 @@ describe("CV fixes", () => {
   });
   it("three roles in one year asks for a headline", () => {
     const busy = [...chef, exp("Private Chef", "Freelance", 2023, null, { kind: "freelance" })];
-    expect(cvFixesOf(input({ experiences: busy }), NOW).find((f) => f.kind === "Titlu")?.text).toBe("2024 are 3 roluri. Pune în față Private Chef și ține restul pe un rând.");
+    const fix = cvFixesOf(input({ experiences: busy }), NOW).find((f) => f.kind === "Titlu")!;
+    expect(fix.text).toBe("În 2024 ai 3 roluri. Propunem: Private Chef ca rol principal, celelalte două grupate sub el.");
+    expect(fix.group).toMatchObject({ year: 2024, lead: fix.target });
+    expect(fix.group!.members).toHaveLength(2);
+  });
+  it("B1: once the person answered for that year, the item is gone", () => {
+    const busy = [...chef, exp("Private Chef", "Freelance", 2023, null, { kind: "freelance" })];
+    const lead = cvFixesOf(input({ experiences: busy }), NOW).find((f) => f.kind === "Titlu")!.group!;
+    for (const choice of ["group", "separate"] as const) {
+      expect(cvFixesOf(input({ experiences: busy, groupings: [{ ...lead, choice }] }), NOW).some((f) => f.kind === "Titlu")).toBe(false);
+    }
+  });
+  it("B1: short roles all begun that year read 'roluri scurte'", () => {
+    const y = [exp("Private Chef", "Freelance", 2026, null, { kind: "freelance" }), exp("Chef de partie", "La Ripa", 2026, 2026), exp("Sous Chef", "Grano", 2026, 2026), exp("Cook", "Nni", 2026, 2026)];
+    expect(busyYearText(2026, y, y[0])).toBe("În 2026 ai 4 roluri scurte. Propunem: Private Chef ca rol principal, celelalte trei grupate sub el.");
   });
 });
 
@@ -90,8 +104,10 @@ describe("buildResults", () => {
     expect(ai.roles[0].pull).toBe(r.roles[0].pull);
     const set = buildResults({ ...input(), directions: input().directions.map((d) => ({ ...d, interest: 2, fit: 70 })) }, NOW);
     expect(set.roles[0]).toMatchObject({ pull: 2, pullEstimated: false, fit: 70, pullWhy: ["Setat de tine"] });
-    expect(r.gaps.map((g) => g.title)).toEqual(["Fără cifre la bucătăriile tale", "Food cost: dovadă subțire", "Italiană A2"]);
-    expect(r.strengths[1]).toEqual({ title: "Construit de la zero", detail: "Brasserie: Opened the kitchen from zero in 2 months." });
+    expect(r.gaps.map((g) => g.title)).toEqual(["Fără cifre la bucătăriile tale", "Controlul food cost-ului: dovadă subțire", "Italiană A2"]);
+    // An English sentence is not quoted inside the Romanian page (A4): its facts, else the role alone.
+    expect(r.strengths[1].title).toBe("Construit de la zero");
+    expect(r.strengths[1].detail).not.toMatch(/Opened|the kitchen/);
   });
   it("'Fără cifre' only when most jobs have no measured result; numbers in the description count, durations don't", () => {
     const measuredChef = chef.map((e, i) =>

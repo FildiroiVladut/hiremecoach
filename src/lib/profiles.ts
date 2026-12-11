@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, max } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import type { ProfileResult } from "@/lib/analysis/build";
-import type { QuizAnswers } from "@/lib/quiz/schema";
+import { readStoredQuiz, type QuizAnswers } from "@/lib/quiz/schema";
 import { fitScore, isExploreRole } from "@/lib/scoring/fit";
 import { keepPull } from "@/lib/scoring/pull";
 
@@ -80,6 +80,8 @@ export async function getLatestProfile(userId: string) {
     .orderBy(desc(profiles.version))
     .limit(1);
   if (!profile) return null;
+  // Old versions saved other shapes: read every profile through the same migration.
+  profile.quizAnswers = readStoredQuiz(profile.quizAnswers);
 
   const [skills, directions] = await Promise.all([
     db.select().from(profileSkills).where(eq(profileSkills.profileId, profile.id)).orderBy(desc(profileSkills.level)),
@@ -135,4 +137,18 @@ export async function updateDirection(
       autoApply,
     })
     .where(eq(careerDirections.id, directionId));
+}
+
+export type Grouping = NonNullable<QuizAnswers["groupings"]>[number];
+
+/** /profil "Da, grupează" / "Le las separat": the answer for that year, kept on the latest profile (one per year). */
+export async function saveGrouping(userId: string, g: Grouping) {
+  const data = await getLatestProfile(userId);
+  if (!data) return;
+  const quiz = data.profile.quizAnswers;
+  const ids = new Set(quiz.experiences.map((e) => e.id));
+  if (!ids.has(g.lead) || g.members.some((m) => !ids.has(m))) return;
+  const groupings = [...(quiz.groupings ?? []).filter((x) => x.year !== g.year), g];
+  const db = await getDb();
+  await db.update(schema.profiles).set({ quizAnswers: { ...quiz, groupings } }).where(eq(schema.profiles.id, data.profile.id));
 }

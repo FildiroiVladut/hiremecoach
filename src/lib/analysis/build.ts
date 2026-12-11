@@ -16,6 +16,7 @@ import {
 } from "@/lib/scoring/fit";
 import type { Analysis, SKILL_CATEGORIES } from "./schema";
 import { recognitionName } from "./recognitions";
+import { comboDirections, isComboRole, MAX_COMBOS } from "./combos";
 import type { Experience } from "@/lib/quiz/schema";
 
 /**
@@ -142,7 +143,10 @@ export function buildProfile(
     };
   });
 
-  const directions: ScoredDirection[] = ai.directions
+  // Combination ideas (B10) join the AI's, scored the same way; the AI's own copy wins.
+  const fromAi = new Set(ai.directions.map((d) => d.role));
+  const combos = comboDirections(quiz, skills.map((s) => s.name)).filter((d) => !fromAi.has(d.role));
+  const scored: ScoredDirection[] = [...ai.directions, ...combos]
     // Hard filters: a role that breaks a limit never shows up.
     .filter((d) => !d.violatesLimits)
     .map((d) => {
@@ -161,14 +165,17 @@ export function buildProfile(
         estimatedInterest,
         fitParts,
         fit: fitScore(fitParts, estimatedInterest),
-        unexpected: isUnexpected(d.outsideExperienceDomains, fitParts),
+        // A combination is a wild card by definition (B10); the rest need 60%+ from another field.
+        unexpected: combos.includes(d) || isUnexpected(d.outsideExperienceDomains, fitParts),
         explore: isExploreRole(estimatedInterest, fitParts),
         learningPath: d.learningPath,
         monthsToLearn: Math.max(0, d.monthsToLearn),
       };
     })
-    .sort((a, b) => b.fit - a.fit)
-    .slice(0, MAX_DIRECTIONS);
+    .sort((a, b) => b.fit - a.fit);
+  // The best combinations always get a place: the rest of the list is the usual top.
+  const kept = scored.filter((d) => isComboRole(d.role) && !fromAi.has(d.role)).slice(0, MAX_COMBOS);
+  const directions = [...scored.filter((d) => !kept.includes(d)).slice(0, MAX_DIRECTIONS - kept.length), ...kept].sort((a, b) => b.fit - a.fit);
 
   return {
     summary: ai.summary,

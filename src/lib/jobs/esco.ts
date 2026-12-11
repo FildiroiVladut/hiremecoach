@@ -12,12 +12,16 @@ export interface EscoOccupation {
   id: string;
   isco4: string;
   labels: string[];
+  /** The Romanian preferred label as written (B4). */
+  ro?: string;
   essential: string[];
   optional: string[];
 }
 export interface EscoSkill {
   id: string;
   labels: string[];
+  /** The Romanian preferred label as written (B4). */
+  ro?: string;
   transversal: boolean;
 }
 export interface Esco {

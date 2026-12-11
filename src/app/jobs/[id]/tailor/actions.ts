@@ -54,6 +54,7 @@ const CvS = z.object({
   languages: Lines,
   certificates: Lines,
   recognitions: Lines,
+  kitchens: z.array(z.object({ org: z.string().max(200), awards: z.array(z.string().max(120)).max(10) })).max(20).optional(),
   coverage: z.array(z.object({ reqId: z.string().max(200), label: z.string().max(200), coveredBy: z.string().max(80).nullable() })).max(40),
   proposals: z.array(z.object({ reqId: z.string().max(200), expId: z.string().max(40), text: Text, reqIds: Ids, hasFact: z.boolean() })).max(40),
   pool: z.array(PoolS).max(200),

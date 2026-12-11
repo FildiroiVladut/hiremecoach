@@ -5,6 +5,7 @@ import { laneName } from "@/lib/cv/lanes";
 import type { Draft } from "./draft";
 import { firstYear, MiniTimeline, useCountUp } from "./editor";
 import { profileStrength } from "./strength";
+import { SHEET } from "./useSheet";
 
 /** Was this block's lane empty before it? Then locking it in opens a new lane. */
 export function opensLane(before: Draft, after: Draft, id: string): string | null {
@@ -32,7 +33,7 @@ export function LockIn({ draft, before, id, onAnother, onBack, now = new Date() 
       role="dialog"
       aria-modal="true"
       aria-label="Blocat"
-      className="fixed inset-0 z-40 overflow-y-auto bg-[#0a0a0a]/97 px-6 py-8 backdrop-blur-sm md:px-12"
+      className={SHEET}
       onKeyDown={(e) => e.key === "Escape" && onBack()}
     >
       <div className="mx-auto flex max-w-[80rem] flex-col gap-8">

@@ -12,10 +12,11 @@ import { dbCache, jobById, jobsByKeys, upsertJobs, type JobRow } from "./jobStor
 import { pickPacks } from "./pack";
 import { jobProfileOf } from "./profileFor";
 import { drawJobs, SOURCES, type Draw, type JobScope, type Query } from "./sources/index";
-import { askedSources, atsAllowed, fieldGate, isTooFar, searchedSources, searchRoles, type Gate } from "./feed";
+import { askedSources, atsAllowed, firstRole, fieldGate, isTooFar, searchedSources, searchRoles, type Gate } from "./feed";
 import { fetchPage, fromText } from "./sources/paste";
 import { DEFAULT_SCOPE } from "./sources/types";
 import { moveEntry } from "./pipeline";
+import { reqRo } from "@/lib/labels";
 
 /** A job on the board: what the card shows. */
 export interface Card {
@@ -100,20 +101,23 @@ export function cardOf(row: JobRow, profile: ResolvedProfile, gate: Gate): Card 
     credit: row.source === "paste" ? null : (ATTRIBUTION.get(row.source) ?? row.source),
     postedAt: row.postedAt?.toISOString() ?? null,
     salary: row.raw.salaryText ?? (parsed.salary ? `${parsed.salary.min ?? ""}${parsed.salary.max ? `–${parsed.salary.max}` : ""} ${parsed.salary.currency}/${parsed.salary.period === "month" ? "lună" : parsed.salary.period === "year" ? "an" : "oră"}` : null),
-    occupation: parsed.occupation?.label ?? null,
+    occupation: (parsed.occupation && loadEsco().occupations.get(parsed.occupation.escoId)?.ro) ?? parsed.occupation?.label ?? null,
     group,
     seniority: parsed.seniority,
     remote: row.remote || parsed.place.remote === "yes",
     tooFar: isTooFar({ source: row.source, packId: parsed.packId, group }, gate),
     stated: parsed.reqs.filter((r) => r.kind !== "inferred").length,
-    match: matchJob(profile, { id: String(row.id), parsed, text: row.raw.text }, PACKS),
+    match: matchJob(profile, { id: String(row.id), parsed, text: row.raw.text }, PACKS, shownRo),
   };
 }
+
+/** Requirements in Romanian on the card (B4): ESCO's label, else the pack's. */
+const shownRo = (r: { skillId: string; label: string }) => reqRo(r, PACKS, (id) => loadEsco().skills.get(id)?.ro);
 
 const fill = (url: string, q: string, city: string) => url.replaceAll("{q}", encodeURIComponent(q)).replaceAll("{city}", encodeURIComponent(city));
 
 /** The board without its jobs: roles, scope, links and the sources to ask. Fast: no source is called. */
-export async function boardShell(userId: string, scopeIn?: JobScope): Promise<Board | null> {
+export async function boardShell(userId: string, scopeIn?: JobScope, focus?: number): Promise<Board | null> {
   const p = await profileFor(userId);
   if (!p) return null;
   const scope = scopeIn ?? p.scope;
@@ -127,7 +131,7 @@ export async function boardShell(userId: string, scopeIn?: JobScope): Promise<Bo
     scope,
     city,
     topRole: p.topRole,
-    roles: p.searched,
+    roles: firstRole(p.searched, p.data.directions.find((d) => d.id === focus)?.role),
     searched: searchedSources(asked.map((s) => s.id), NAMES, boards),
     searchLinks: links.map((l) => ({ ...l, url: fill(l.url, p.topRole ?? "", city ?? "") })),
     sources: asked.map((s) => ({ id: s.id, name: s.id === "ats" ? "Site-uri de firme" : s.name })),

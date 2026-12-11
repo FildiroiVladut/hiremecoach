@@ -1,10 +1,11 @@
 "use client";
 
+import { needsYes } from "./questions";
 import { useEffect, useState, useTransition } from "react";
 import { submitQuiz } from "@/app/actions";
 import { repeatedError } from "@/lib/quiz/repeated";
 import { tidySkills } from "./skills";
-import { Rating } from "@/components/controls";
+import { SkillShelf } from "./SkillShelf";
 import { AboutStep } from "./AboutStep";
 import { ProfileStep } from "./ProfileStep";
 import { adoptSaved, answerAsk, confirmBlock, editedBy, markParallel, newBlock, overlapsFor, resolveConflict } from "./master";
@@ -128,7 +129,6 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
   const wide = STEPS[step].key === "profil" || STEPS[step].key === "experiente";
   const lang = langOf(draft.cv.text || draft.experiences.map((e) => `${e.role} ${e.description}`).join(" "));
   // Step 4 is a queue: what still needs a yes (new, unsure, asked, undated) one card at a time; the rest folded away.
-  const needsYes = (e: DraftExperience) => e.state === "new" || e.state === "check" || !e.startYear || !e.role.trim();
   const queue = draft.experiences.filter(needsYes);
   const done = draft.experiences.filter((e) => !needsYes(e));
   const total = draft.experiences.length;
@@ -373,35 +373,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
           </>
         )}
 
-        {step === 4 && (
-          <>
-            <StepTitle title="Skillurile tale" lead="Trece ce știi și cât îți dai singur. Aplicația adaugă și skillurile pe care le deduce din experiențe." />
-            <section className="neu flex flex-col gap-4 rounded-none p-6">
-              {draft.skills.length === 0 && <p className="m-0 text-sm text-muted">Încă niciun skill. Poți sări peste pas: le deducem din experiențe.</p>}
-              {draft.skills.map((s, i) => (
-                <div key={i} className="flex flex-wrap items-end gap-3 border-b border-line pb-4 last:border-0 last:pb-0">
-                  <label className="label min-w-[180px] flex-[2_1_180px]">
-                    Skill
-                    <input className="field" value={s.name} placeholder="ex. Negociere" onChange={(ev) => set("skills", draft.skills.map((x, j) => (j === i ? { ...x, name: ev.target.value } : x)))} />
-                  </label>
-                  <label className="label w-24">
-                    Ani
-                    <input className="field" inputMode="decimal" value={s.years} onChange={(ev) => set("skills", draft.skills.map((x, j) => (j === i ? { ...x, years: ev.target.value.replace(/[^\d.,]/g, "").replace(",", "."), yearsEdited: true } : x)))} />
-                  </label>
-                  <Group label="Cât îți dai singur?">
-                    <Rating label={`Auto-evaluare ${s.name || "skill"}`} value={s.selfRating} onChange={(selfRating) => set("skills", draft.skills.map((x, j) => (j === i ? { ...x, selfRating } : x)))} />
-                  </Group>
-                  <button type="button" aria-label={`Șterge ${s.name || "skill"}`} onClick={() => set("skills", draft.skills.filter((_, j) => j !== i))} className="min-h-11 cursor-pointer border-0 bg-transparent px-2 text-sm text-danger">
-                    Șterge
-                  </button>
-                </div>
-              ))}
-            </section>
-            <button type="button" className="btn self-start" onClick={() => set("skills", [...draft.skills, { name: "", years: "", selfRating: null }])}>
-              + Adaugă skill
-            </button>
-          </>
-        )}
+        {step === 4 && <SkillShelf draft={draft} onChange={setDraft} />}
 
         {step === 5 && (
           <>

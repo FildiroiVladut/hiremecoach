@@ -13,8 +13,8 @@ export function jobLang(text: string): Lang {
 }
 
 export const LABELS: Record<Lang, Record<"experience" | "earlier" | "skills" | "languages" | "certificates" | "recognitions" | "education" | "present" | "summary", string>> = {
-  ro: { experience: "Experiență", earlier: "Anterior", skills: "Competențe", languages: "Limbi", certificates: "Certificări", recognitions: "Recunoașteri", education: "Educație", present: "prezent", summary: "Profil" },
-  en: { experience: "Experience", earlier: "Earlier", skills: "Skills", languages: "Languages", certificates: "Certificates", recognitions: "Recognitions", education: "Education", present: "present", summary: "Profile" },
+  ro: { experience: "Experiență", earlier: "Anterior", skills: "Competențe", languages: "Limbi", certificates: "Certificări", recognitions: "Bucătării recunoscute", education: "Educație", present: "prezent", summary: "Profil" },
+  en: { experience: "Experience", earlier: "Earlier", skills: "Skills", languages: "Languages", certificates: "Certificates", recognitions: "Recognised kitchens", education: "Education", present: "present", summary: "Profile" },
 };
 
 const LANG_NAMES: Record<Lang, Record<string, string>> = {

@@ -1,6 +1,7 @@
-import { proofFor, provenBy } from "@/lib/analysis/proof";
+import { ledOn, proofFor, provenBy, recognisedFor } from "@/lib/analysis/proof";
+import { LEADERSHIP_TITLE } from "@/lib/analysis/synonyms";
 import type { Experience } from "@/lib/quiz/schema";
-import { coveredYears } from "@/lib/scoring/evidence";
+import { collectFacts, coveredYears, evidenceBand, evidenceLevel } from "@/lib/scoring/evidence";
 import { cleanSkills } from "@/lib/skills/valid";
 import { toAnswers, type Draft, type DraftSkill } from "./draft";
 
@@ -81,3 +82,47 @@ export function skillYears(skills: DraftSkill[], d: Draft, year = now()): DraftS
 export function tidySkills(d: Draft, year = now()): Draft {
   return { ...d, skills: skillYears(mergeSkills(cleanSkills(d.skills)), d, year) };
 }
+
+// ---------- the shelf (B3): one card per skill ----------
+
+export interface SkillEvidence {
+  /** "Head Chef · Barko, Sous Chef · Grano · 7,5 ani"; "" with nothing behind it. */
+  line: string;
+  /** What the evidence says on the person's 1–5 scale (the analysis' 1–10, halved); null with no evidence. */
+  proposed: number | null;
+}
+
+const yearsWord = (y: number) => `${String(y).replace(".", ",")} ${y === 1 ? "an" : "ani"}`;
+
+/**
+ * What the experiences say about a skill, before the analysis: the same proof
+ * and the same level rules (band, then adjustments), from the band's floor so
+ * it never flatters. The shelf shows it as a ghost bar.
+ */
+export function skillEvidence(skill: DraftSkill, d: Draft, year = now()): SkillEvidence {
+  const exps = practice(d);
+  const proof = proofFor(skill.name);
+  const linked = provenBy(proof, exps).sort((a, b) => (b.endYear ?? year + 1) - (a.endYear ?? year + 1) || b.startYear - a.startYear);
+  if (!linked.length) return { line: "", proposed: null };
+  const facts = collectFacts(linked, ledOn(proof, linked), year, LEADERSHIP_TITLE.test(skill.name) || /lead|conduc|team|echip|train|instru/i.test(skill.name), recognisedFor(proof, linked));
+  const level = evidenceLevel(evidenceBand(facts)[0], facts, year);
+  const who = linked.slice(0, 2).map((e) => [e.role.split(/\s*,\s*/)[0], e.organization.split(/\s*,\s*/)[0]].filter(Boolean).join(" · "));
+  const more = linked.length > 2 ? ` +${linked.length - 2}` : "";
+  const years = Number(skill.years);
+  return { line: `${who.join(", ")}${more}${years > 0 ? ` · ${yearsWord(years)}` : ""}`, proposed: Math.min(5, Math.max(1, Math.round(level / 2))) };
+}
+
+/** "Am terminat": every skill not rated yet takes what its evidence says, marked as proposed. */
+export function applyProposals(d: Draft, year = now()): Draft {
+  return {
+    ...d,
+    skills: d.skills.map((s) => {
+      if (s.selfRating !== null || !s.name.trim()) return s;
+      const p = skillEvidence(s, d, year).proposed;
+      return p === null ? s : { ...s, selfRating: p, proposed: true };
+    }),
+  };
+}
+
+/** Self-rating and evidence two steps apart or more: worth an example. */
+export const farFromEvidence = (self: number | null, proposed: number | null) => self !== null && proposed !== null && Math.abs(self - proposed) >= 2;

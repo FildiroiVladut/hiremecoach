@@ -37,6 +37,7 @@ export async function loadTailor(userId: string, jobId: number, lang?: Lang): Pr
       experiences: quiz.experiences,
       skills: p.data.skills.map((s) => ({ name: s.name, level: s.level })),
       languages: quiz.about.languages,
+      under: Object.fromEntries((quiz.groupings ?? []).filter((g) => g.choice === "group").flatMap((g) => g.members.map((m) => [m, g.lead]))),
     },
     PACKS,
     esco,

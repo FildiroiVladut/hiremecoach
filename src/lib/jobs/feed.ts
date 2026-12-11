@@ -125,3 +125,7 @@ export function placeLine(location: string, remote: boolean): { text: string; fu
   if (parts.length <= 3 || !(remote || /remote/i.test(location))) return { text: location };
   return { text: `Remote · ${parts.filter((p) => !/^remote$/i.test(p)).length} țări`, full: location };
 }
+
+/** /jobs?roles=<id> from "Caută joburi →": that role leads the header line. */
+export const firstRole = (roles: readonly string[], lead?: string) =>
+  lead ? [...roles.filter((r) => fold(r) === fold(lead)), ...roles.filter((r) => fold(r) !== fold(lead))] : [...roles];

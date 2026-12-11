@@ -5,7 +5,7 @@ import { proofFor } from "@/lib/analysis/proof";
 import { coveredYears } from "@/lib/scoring/evidence";
 import { emptyDraft, toAnswers, type DraftSkill } from "./draft";
 import { addCv } from "./master";
-import { mergeSkills, tidySkills } from "./skills";
+import { applyProposals, farFromEvidence, mergeSkills, skillEvidence, tidySkills } from "./skills";
 import { checkSkills, FRAGMENTS } from "../../../test/skills-check";
 
 const NOW = new Date(2026, 11, 10);
@@ -40,5 +40,41 @@ describe("the Skills step's list", () => {
     const career = coveredYears(toAnswers(t).experiences.filter((e) => e.kind !== "curs"), 2026);
     expect(Number(t.skills[0].years)).toBe(Math.round(career * 2) / 2);
     expect(t.skills[1].years).toBe("1");
+  });
+});
+
+describe("B3: the shelf", () => {
+  const draft = () => {
+    let d = addCv(emptyDraft(), fx("two-careers-old-anon.txt"), { label: "a", now: NOW }).draft;
+    d = addCv(d, fx("two-careers-anon.txt"), { label: "b", now: NOW }).draft;
+    const names = ["Team leadership & training", "Fresh pasta", "Menu development", "Project management", "Web development", "Stock control"];
+    return tidySkills({ ...d, skills: names.map((n) => skill(n)) }, 2026);
+  };
+  it("each proven skill shows where it comes from and a 1–5 proposal from the evidence", () => {
+    const d = draft();
+    const proven = d.skills.map((s) => ({ s, ev: skillEvidence(s, d, 2026) })).filter((x) => x.ev.proposed !== null);
+    expect(proven.length).toBeGreaterThan(3);
+    for (const { ev } of proven) {
+      expect(ev.line).toMatch(/\S · \S/);
+      expect(ev.proposed).toBeGreaterThanOrEqual(1);
+      expect(ev.proposed).toBeLessThanOrEqual(5);
+    }
+    expect(skillEvidence(skill("Underwater welding"), d, 2026)).toEqual({ line: "", proposed: null });
+  });
+  it("'aplică propunerile' fills only the unrated ones, marked proposed, and sends them as not rated", () => {
+    const d = draft();
+    const mine = { ...d, skills: d.skills.map((s, i) => (i === 0 ? { ...s, selfRating: 2 } : s)) };
+    const filled = applyProposals(mine, 2026);
+    expect(filled.skills[0]).toMatchObject({ selfRating: 2 });
+    expect(filled.skills[0].proposed).toBeFalsy();
+    const auto = filled.skills.filter((s) => s.proposed);
+    expect(auto.length).toBeGreaterThan(0);
+    // The data model is unchanged: { name, years, selfRating }; a proposal is the evidence's, not the person's.
+    const sent = toAnswers(filled).skills;
+    expect(Object.keys(sent[0]).sort()).toEqual(["name", "selfRating", "years"]);
+    expect(sent.filter((s) => auto.some((a) => a.name.trim() === s.name)).every((s) => s.selfRating === null)).toBe(true);
+  });
+  it("two steps apart is far", () => {
+    expect([farFromEvidence(5, 3), farFromEvidence(4, 3), farFromEvidence(null, 3), farFromEvidence(1, null)]).toEqual([true, false, false, false]);
   });
 });
