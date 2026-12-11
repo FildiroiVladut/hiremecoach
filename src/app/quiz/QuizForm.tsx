@@ -140,13 +140,15 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
   return (
     // One layout for every step (C1): the steps as a bar on top, the content under it.
     <div className="mx-auto flex max-w-[1480px] flex-wrap items-start gap-10 px-6 py-10 max-sm:px-4">
-      <nav aria-label="Pașii quizului" className="flex w-full flex-[1_1_100%] flex-col gap-1 lg:flex-row lg:flex-wrap lg:items-center lg:gap-2">
-        <p className="caption m-0 mb-3 lg:mb-0 lg:mr-4">
+      <nav aria-label="Pașii quizului" className="flex w-full flex-[1_1_100%] flex-col gap-1 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center lg:gap-4">
+        {/* Three columns on desktop: where you are, the steps centred, the example on the right (r4 E4). */}
+        <p className="caption m-0 mb-3 lg:mb-0">
           Pasul {step + 1} din {STEPS.length} · {STEPS[step].label}
         </p>
         <div className="neu-in mb-4 h-1.5 lg:hidden" aria-hidden="true">
           <div className="h-1.5 bg-accent transition-[width]" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
         </div>
+        <div className="flex flex-col gap-1 lg:flex-row lg:gap-2">
         {STEPS.map(({ label }, i) => (
           <button
             key={label}
@@ -167,13 +169,14 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
             {label}
           </button>
         ))}
-        <button type="button" onClick={() => { setDraft(exampleDraft()); setOpenExp("e1"); setError(null); }} className="btn mt-4 self-start lg:ml-auto lg:mt-0">
+        </div>
+        <button type="button" onClick={() => { setDraft(exampleDraft()); setOpenExp("e1"); setError(null); }} className="btn mt-4 self-start lg:mt-0 lg:justify-self-end">
           Completează cu un exemplu
         </button>
       </nav>
 
       {/* The wide steps use the whole width; the others keep a reading column. */}
-      <main className={`flex min-w-0 flex-[999_1_560px] flex-col gap-5 ${wide ? "" : "max-w-[820px]"}`}>
+      <main className={`mx-auto flex min-w-0 flex-[999_1_560px] flex-col gap-5 ${wide ? "" : "max-w-[1120px]"}`}>
         {step === 0 && (
           <>
             <StepTitle title="Unde te vezi lucrând" lead="Alege pe roată unul sau mai multe domenii. Le folosim ca să ordonăm direcțiile și joburile." />
