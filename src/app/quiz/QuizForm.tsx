@@ -11,7 +11,7 @@ import { ProfileStep } from "./ProfileStep";
 import { adoptSaved, answerAsk, confirmBlock, editedBy, markParallel, newBlock, overlapsFor, resolveConflict } from "./master";
 import { AskCards, FollowUp, OverlapCard } from "./AskCards";
 import { ExperienceRow, HistoryIssues } from "./ExperienceRow";
-import { SpecSheet } from "./SpecSheet";
+import { SpecSheet, type SheetNav } from "./SpecSheet";
 import { Deck } from "./Deck";
 import { DEFAULT_SCOPE } from "@/lib/jobs/sources/types";
 import { langOf } from "@/lib/cv/activities";
@@ -256,9 +256,6 @@ export function QuizForm({ initial, domain = null, step: stepParam = null }: { i
             />
             {current ? (
               <section aria-label="De confirmat" className="flex flex-col gap-3">
-                <p className="caption m-0 !text-bone">
-                  {queue.length === 1 ? "Ultimul de confirmat" : `De confirmat · ${queue.indexOf(current) + 1} din ${queue.length}`}
-                </p>
                 <FollowUp exp={current} onPatch={(p) => setExp(current.id, p)} />
                 <AskCards
                   exp={current}
@@ -284,6 +281,7 @@ export function QuizForm({ initial, domain = null, step: stepParam = null }: { i
                   draft={draft}
                   exp={current}
                   lang={lang}
+                  nav={sheetNav(queue, current.id, queue.length === 1 ? "Ultima de confirmat" : "De confirmat", setOpenExp)}
                   onChange={(patch) => setExp(current.id, patch)}
                   onLock={() => {
                     setDraft(confirmBlock(draft, current.id));
@@ -326,6 +324,7 @@ export function QuizForm({ initial, domain = null, step: stepParam = null }: { i
                         draft={draft}
                         exp={e}
                         lang={lang}
+                        nav={sheetNav(done, e.id, "Confirmată", setOpenDone)}
                         onChange={(patch) => setExp(e.id, patch)}
                         onLock={() => {
                           setDraft(confirmBlock(draft, e.id));
@@ -481,4 +480,11 @@ function GoalField({
       <input className="field" value={draft.goals[k]} placeholder={placeholder} onChange={(e) => set("goals", { ...draft.goals, [k]: e.target.value })} />
     </label>
   );
+}
+
+/** "De confirmat · 2 din 5" and the cards on either side, by firm name (F2 header). */
+function sheetNav(list: DraftExperience[], id: string, what: string, open: (id: string) => void): SheetNav {
+  const i = list.findIndex((e) => e.id === id);
+  const at = (e: DraftExperience | undefined) => e && { name: e.organization.split(/\s*,\s*|\s+·\s+/)[0] || e.role || "Fără nume", go: () => open(e.id) };
+  return { label: list.length > 1 ? `${what} · ${i + 1} din ${list.length}` : what, prev: at(list[i - 1]), next: at(list[i + 1]) };
 }
