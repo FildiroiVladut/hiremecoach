@@ -17,6 +17,8 @@ import { askedSources, atsAllowed, firstRole, fieldGate, isTooFar, searchedSourc
 import { fetchPage, fromText } from "./sources/paste";
 import { DEFAULT_SCOPE } from "./sources/types";
 import { moveEntry } from "./pipeline";
+import { isExpired, isStale } from "./freshness";
+import { fmtDate } from "@/lib/dates";
 import { reqRo } from "@/lib/labels";
 
 /** A job on the board: what the card shows. */
@@ -38,6 +40,8 @@ export interface Card {
   remote: boolean;
   /** Outside the person's fields: waits in "Prea departe". */
   tooFar: boolean;
+  /** Posted more than 45 days ago (D2): waits in "Prea departe" as "vechi". */
+  stale: boolean;
   /** Requirements the ad itself names (not inferred from the occupation). */
   stated: number;
   /** The query that found it (D1): "găsit cu «bucătar șef hotel»". Null for a pasted job. */
@@ -94,7 +98,7 @@ export async function profileFor(userId: string) {
   return { data, packs, profile, gate, searched, queries, topRole: top?.role ?? null, scope: { ...DEFAULT_SCOPE, ...(quiz.goals.jobScope ?? {}), ro: true as const } };
 }
 
-export function cardOf(row: JobRow, profile: ResolvedProfile, gate: Gate, foundWith: string | null = null): Card {
+export function cardOf(row: JobRow, profile: ResolvedProfile, gate: Gate, foundWith: string | null = null, now = new Date()): Card {
   const parsed = row.parsed!;
   const group = parsed.occupation?.isco4.slice(0, 2) ?? null;
   return {
@@ -112,6 +116,7 @@ export function cardOf(row: JobRow, profile: ResolvedProfile, gate: Gate, foundW
     seniority: parsed.seniority,
     remote: row.remote || parsed.place.remote === "yes",
     tooFar: isTooFar({ source: row.source, packId: parsed.packId, group }, gate),
+    stale: row.source !== "paste" && isStale(row.postedAt?.toISOString(), now),
     stated: parsed.reqs.filter((r) => r.kind !== "inferred").length,
     foundWith: row.source === "paste" ? null : foundWith,
     match: matchJob(profile, { id: String(row.id), parsed, text: row.raw.text }, PACKS, shownRo),
@@ -217,7 +222,8 @@ export async function drawSource(userId: string, sourceId: string, scopeIn: JobS
   const rows = dedupeJobs(all.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)).map((r) => ({ ...r, location: r.location ?? "" })));
   const decided = new Set((await db.select({ jobId: schema.pipeline.jobId }).from(schema.pipeline).where(eq(schema.pipeline.userId, userId))).map((r) => r.jobId));
   const cards = rows
-    .filter((r) => r.parsed && !decided.has(r.id))
+    // D2: an ad past its own end date, or found closed, is not shown.
+    .filter((r) => r.parsed && !decided.has(r.id) && !r.closedAt && !isExpired(r.raw, new Date()))
     .map((r) => cardOf(r, p.profile, p.gate, sourceId === "ats" ? null : (by.get(r.id) ?? null)))
     .sort((a, b) => b.match.score - a.match.score);
   return { source: sourceId, cards: cards.filter((c) => !c.match.hidden), filtered: cards.filter((c) => c.match.hidden), error };
@@ -238,6 +244,7 @@ export async function pasteJob(userId: string, input: string): Promise<PasteOutc
     if (text.length < 40) return { state: "empty" };
     job = fromText(text);
   }
+  if (isExpired(job, new Date())) return { state: "blocked", reason: `Anunțul s-a închis pe ${fmtDate(job.validThrough!)}. Dacă știi că e încă deschis, lipește textul lui.` };
   const [row] = await upsertJobs([job]);
   return { state: "ok", card: cardOf(row, p.profile, p.gate) };
 }

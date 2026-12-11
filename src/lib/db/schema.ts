@@ -245,6 +245,10 @@ export const jobs = pgTable(
     raw: jsonb("raw").$type<SourcedJob>().notNull(),
     parsed: jsonb("parsed").$type<ParsedJob>(),
     fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+    /** D2: the last HEAD check of a saved or pasted ad's page (at most once a day). */
+    checkedAt: timestamp("checked_at", { withTimezone: true }),
+    /** D2: when that check found the ad gone (404 / 410, or sent to a job list). Kept, never deleted. */
+    closedAt: timestamp("closed_at", { withTimezone: true }),
   },
   (t) => [uniqueIndex("jobs_source_external_idx").on(t.source, t.externalId)],
 );

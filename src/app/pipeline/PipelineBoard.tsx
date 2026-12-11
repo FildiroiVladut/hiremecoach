@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { PipelineStatus } from "@/lib/db/schema";
 import type { AppCard } from "@/lib/jobs/applications";
 import { DAY, followUpOf, followUpText, fromBucharest, icsFor, STAGES, statsOf, toBucharest } from "@/lib/jobs/followup";
@@ -31,6 +31,13 @@ export function PipelineBoard({ initial, now: nowIso }: { initial: AppCard[]; no
   const [searching, setSearching] = useState(false);
   const [closed, setClosed] = useState(false);
   const now = useMemo(() => new Date(nowIso), [nowIso]);
+  // D2: once on screen, ask whether the saved ads' pages are still up (the server asks each at most once a day).
+  useEffect(() => {
+    fetch("/api/pipeline/check", { method: "POST" })
+      .then((r) => (r.ok ? (r.json() as Promise<{ closed: number[] }>) : { closed: [] }))
+      .then(({ closed: gone }) => gone.length && setCards((all) => all.map((c) => (gone.includes(c.jobId) ? { ...c, adClosed: true } : c))))
+      .catch(() => {});
+  }, []);
   const stats = useMemo(() => statsOf(cards, now), [cards, now]);
   const shown = useMemo(() => cards.filter((c) => closed || c.status !== "closed"), [cards, closed]);
   const rows = useMemo(() => rowsOf(shown, now, filter, query), [shown, now, filter, query]);
@@ -100,6 +107,7 @@ export function PipelineBoard({ initial, now: nowIso }: { initial: AppCard[]; no
                           {stageLabel(c.status)}
                         </span>
                         {c.outcome === "ghosted" && <span className="shrink-0 font-mono text-[9px] uppercase text-muted">fără răspuns</span>}
+                        {c.adClosed && <span data-ad-closed className="shrink-0 font-mono text-[9px] uppercase text-muted">anunț închis</span>}
                       </span>
                       <span className="text-right font-mono text-[11px] text-muted">{daysInStage(c, now)}z</span>
                     </button>
@@ -199,10 +207,15 @@ function Dossier({ c, now, onMove, onFollow, onGhost }: { c: AppCard; now: Date;
         <div className="flex min-w-0 flex-col gap-2">
           <p className="caption m-0 !text-[10px]">{[c.company, c.location, c.source].filter(Boolean).join(" · ")}</p>
           <h2 className="display t-page m-0 leading-none">{c.title}</h2>
-          {c.url && /^https?:/.test(c.url) && (
-            <a href={c.url} target="_blank" rel="noopener noreferrer" className="self-start font-mono text-[11px] text-muted hover:text-ink">
-              Anunțul ↗
-            </a>
+          {c.adClosed ? (
+            <p className="m-0 font-mono text-[11px] text-muted">Anunț închis: pagina lui nu mai există sau duce la lista de joburi.</p>
+          ) : (
+            c.url &&
+            /^https?:/.test(c.url) && (
+              <a href={c.url} target="_blank" rel="noopener noreferrer" className="self-start font-mono text-[11px] text-muted hover:text-ink">
+                Anunțul ↗
+              </a>
+            )
           )}
         </div>
         {c.score !== null && (

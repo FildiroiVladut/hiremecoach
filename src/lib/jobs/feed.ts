@@ -62,16 +62,18 @@ export function isTooFar(job: { source: string; packId: string; group: string | 
 }
 
 /**
- * The deck up front, everything else in the drawer. "Low" = the ad names
+ * The deck up front, everything else in the drawer. Older than 45 days ("vechi", D2) → the drawer. "Low" = the ad names
  * requirements and none is the person's: only counted. An ad too short to
  * name any (skills only inferred) is listed, not counted as low.
  */
-export function splitDeck<C extends { source: string; tooFar: boolean; stated: number; match: { score: number; parts: { skills: number } } }>(cards: readonly C[], lowSkills: number) {
+export function splitDeck<C extends { source: string; tooFar: boolean; stale?: boolean; stated: number; match: { score: number; parts: { skills: number } } }>(cards: readonly C[], lowSkills: number) {
   const main: C[] = [];
   const far: C[] = [];
   const low: C[] = [];
   for (const c of cards) {
-    if (c.source === "paste" || (c.match.score >= MAIN_MIN && !c.tooFar)) main.push(c);
+    if (c.source === "paste" || (c.match.score >= MAIN_MIN && !c.tooFar && !c.stale)) main.push(c);
+    // An old ad (D2) waits with the far ones, whatever its skills.
+    else if (c.stale) far.push(c);
     else if (c.stated > 0 && c.match.parts.skills < lowSkills) low.push(c);
     else far.push(c);
   }

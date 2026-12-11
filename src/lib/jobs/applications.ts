@@ -1,11 +1,13 @@
 import "server-only";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import type { Channel, PipelineStatus } from "@/lib/db/schema";
 import { roleOf } from "@/lib/tailor/cv";
 import { jobLang } from "@/lib/tailor/lang";
 import { decide } from "./board";
 import { SOURCES } from "./sources/index";
+import { headCheck } from "./adCheck";
+import { checkedRecently, isExpired } from "./freshness";
 import { DAY, FIRST_FOLLOW_UP, SECOND_FOLLOW_UP, todayOf, type Tracked } from "./followup";
 
 /** A card on /pipeline: the job, where it is, and what the follow-up needs. */
@@ -32,6 +34,8 @@ export interface AppCard extends Tracked {
   source: string;
   latestVersion: number | null;
   letterTone: "direct" | "cald" | "cifre" | null;
+  /** D2: the ad's page is gone (checked at most once a day). The card stays. */
+  adClosed: boolean;
 }
 
 const SOURCE_NAME = new Map(SOURCES.map((s) => [s.id, s.attribution]));
@@ -42,7 +46,7 @@ export async function listApplications(userId: string): Promise<AppCard[]> {
   const db = await getDb();
   const [rows, locked] = await Promise.all([
     db
-      .select({ p: schema.pipeline, title: schema.jobs.title, company: schema.jobs.company, location: schema.jobs.location, url: schema.jobs.url, raw: schema.jobs.raw, source: schema.jobs.source })
+      .select({ p: schema.pipeline, title: schema.jobs.title, company: schema.jobs.company, location: schema.jobs.location, url: schema.jobs.url, raw: schema.jobs.raw, source: schema.jobs.source, closedAt: schema.jobs.closedAt })
       .from(schema.pipeline)
       .innerJoin(schema.jobs, eq(schema.jobs.id, schema.pipeline.jobId))
       .where(eq(schema.pipeline.userId, userId))
@@ -53,7 +57,7 @@ export async function listApplications(userId: string): Promise<AppCard[]> {
   for (const t of locked) if (!latest.has(t.jobId)) latest.set(t.jobId, t);
   return rows
     .filter((r) => r.p.status !== "skipped")
-    .map(({ p, title, company, location, url, raw, source }) => {
+    .map(({ p, title, company, location, url, raw, source, closedAt }) => {
       const t = latest.get(p.jobId);
       const bullets = t?.cv.experiences.flatMap((e) => e.bullets) ?? [];
       const fact = (bullets.find((b) => b.hasFact && b.reqIds.length) ?? bullets.find((b) => b.hasFact) ?? bullets[0])?.text ?? "";
@@ -84,9 +88,35 @@ export async function listApplications(userId: string): Promise<AppCard[]> {
         source: source === "paste" ? "lipit de tine" : (SOURCE_NAME.get(source) ?? source),
         latestVersion: t?.version ?? null,
         letterTone: t?.letter.tone ?? null,
+        adClosed: !!closedAt || isExpired(raw, new Date()),
         sentVersion: p.tailoredId ? (locked.find((x) => x.id === p.tailoredId)?.version ?? null) : null,
       };
     });
+}
+
+/** Stages where the ad still matters: saved, tailored, applied, waiting. Not offers, not closed. */
+const WATCHED: PipelineStatus[] = ["saved", "tailored", "applied", "replied", "interview"];
+/** HEAD requests one visit to /pipeline may make. */
+const CHECKS_PER_VISIT = 10;
+
+/**
+ * D2: asks the pages of this person's saved ads whether they are still up,
+ * each at most once a day, 3 s each, all at once. /pipeline asks for it once
+ * it is on screen; returns the jobs found closed. A failed check changes nothing.
+ */
+export async function checkSavedAds(userId: string, now = new Date()): Promise<number[]> {
+  const db = await getDb();
+  const rows = await db
+    .select({ id: schema.jobs.id, url: schema.jobs.url, checkedAt: schema.jobs.checkedAt })
+    .from(schema.pipeline)
+    .innerJoin(schema.jobs, eq(schema.jobs.id, schema.pipeline.jobId))
+    .where(and(eq(schema.pipeline.userId, userId), inArray(schema.pipeline.status, WATCHED), isNull(schema.jobs.closedAt)));
+  const due = rows.filter((r) => /^https?:\/\//.test(r.url) && !checkedRecently(r.checkedAt, now)).slice(0, CHECKS_PER_VISIT);
+  const states = await Promise.all(due.map((r) => headCheck(r.url, { fetch })));
+  await Promise.all(
+    due.map((r, i) => db.update(schema.jobs).set({ checkedAt: now, ...(states[i] === "closed" ? { closedAt: now } : {}) }).where(eq(schema.jobs.id, r.id))),
+  );
+  return due.filter((_, i) => states[i] === "closed").map((r) => r.id);
 }
 
 export async function todayCount(userId: string): Promise<number> {

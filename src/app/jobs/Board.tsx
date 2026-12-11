@@ -5,6 +5,7 @@ import type { Board, Card, SourceDraw } from "@/lib/jobs/board";
 import type { JobScope } from "@/lib/jobs/sources/types";
 import { ScopeChips } from "@/components/ScopeChips";
 import { mergeCards, placeLine, splitDeck, statusLine, type SourceState } from "@/lib/jobs/feed";
+import { adAge } from "@/lib/jobs/freshness";
 import { confirmAction, decideAction, drawAction, pasteAction } from "./actions";
 import { FILTERS_KEY, hiddenBy, proposal, readJson, REASONS, SKIPS_KEY, type Filters, type Proposal, type Reason, type SkipLog } from "./filters";
 
@@ -306,14 +307,14 @@ export function JobBoard({ initial }: { initial: Board }) {
       {far.length + low.length > 0 && (
         <details className="border-t border-line pt-4" data-far>
           <summary className="label cursor-pointer">Prea departe ({far.length + (showLow ? low.length : 0)})</summary>
-          <p className="m-0 mt-2 text-sm text-muted">Joburi din alte domenii sau cu potrivire sub 50. Le ținem aici ca să nu-ți încurce lista.</p>
+          <p className="m-0 mt-2 text-sm text-muted">Joburi din alte domenii, mai vechi de 45 de zile sau cu potrivire sub 50. Le ținem aici ca să nu-ți încurce lista.</p>
           <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
             {[...far, ...(showLow ? low : [])].map((c) => (
               <li key={c.jobId} className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
                 <a href={c.url} target="_blank" rel="noopener noreferrer" className="min-w-0 text-body">
                   {c.title} · {c.company}
                 </a>
-                <span className="label !text-[9px] tabular-nums">{c.tooFar ? "alt domeniu · " : c.stated === 0 ? "anunț scurt · " : ""}{c.match.score}</span>
+                <span className="label !text-[9px] tabular-nums">{c.stale ? "vechi · " : c.tooFar ? "alt domeniu · " : c.stated === 0 ? "anunț scurt · " : ""}{c.match.score}</span>
               </li>
             ))}
           </ul>
@@ -500,6 +501,7 @@ function JobCard({ c, pasted, position, onSave, onSkip, onConfirm }: { c: Card; 
             ) : (
               "lipit de tine"
             )}
+            {c.credit ? ` · ${adAge(c.postedAt, new Date())}` : ""}
             {c.foundWith ? ` · găsit cu «${c.foundWith}»` : ""}
             {c.occupation ? ` · ${c.occupation}` : ""}
           </p>
