@@ -39,7 +39,7 @@ async function SourcesView() {
     <>
       <section className="flex max-w-[760px] flex-col gap-3">
         <p className="eyebrow">Pasul 3 · surse și permisiuni</p>
-        <h1 className="m-0 text-[38px] leading-[1.12]">Unde căutăm și ce avem voie să facem</h1>
+        <h1 className="t-page m-0">Unde căutăm și ce avem voie să facem</h1>
         <p className="m-0 text-[17px] leading-relaxed text-body">
           Ți-am propus site-urile potrivite pentru {placesText(readAbout(data.profile.quizAnswers))}. Acceptă-le pe cele
           pe care le vrei urmărite. Fiecare spune, după termenii site-ului, dacă aplicarea poate fi automată sau primești doar alerta.

@@ -11,7 +11,7 @@ export default function SettingsPage() {
     <main className="mx-auto flex max-w-[760px] flex-col gap-8 px-6 pt-10 pb-16">
       <section className="flex flex-col gap-3">
         <p className="eyebrow">Setări</p>
-        <h1 className="m-0 text-[38px] leading-[1.12]">Cum îți scriem</h1>
+        <h1 className="t-page m-0">Cum îți scriem</h1>
         <p className="m-0 text-[17px] leading-relaxed text-body">
           Setările nu fac parte din profil: nu schimbă scorurile, doar felul în care ți le scriem.
         </p>

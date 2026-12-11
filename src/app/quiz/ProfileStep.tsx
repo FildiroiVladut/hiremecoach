@@ -80,7 +80,7 @@ function StatTile({ value, label, decimals = 0, first, title }: { value: number;
       title={title}
       className={`w-[7.5rem] p-4 max-sm:w-auto max-sm:flex-1 max-sm:p-3 ${first ? "bg-bone" : "bg-[#1a1918]"} ${value !== initial ? "tl-flash" : ""}`}
     >
-      <p className={`display m-0 text-5xl tabular-nums max-sm:text-4xl ${first ? "!text-[#0a0a0a]" : ""}`}>{shown.toFixed(decimals).replace(".", ",")}</p>
+      <p className={`display t-num m-0 tabular-nums ${first ? "!text-[#0a0a0a]" : ""}`}>{shown.toFixed(decimals).replace(".", ",")}</p>
       <p className={`caption m-0 mt-1 !text-[9px] ${first ? "!text-[#0a0a0a]" : ""}`}>{label}</p>
     </div>
   );
@@ -356,7 +356,7 @@ export function ProfileStep({
                   key={e.id}
                   type="button"
                   aria-pressed={selected === e.id}
-                  className={`chip normal-case outline-dashed outline-1 outline-bone ${dropping.has(e.id) ? "tl-drop" : ""}`}
+                  className={`chip normal-case outline-dashed outline-1 outline-bone ${selected === e.id ? "sel-line" : ""} ${dropping.has(e.id) ? "tl-drop" : ""}`}
                   onClick={() => {
                     setSelected(e.id);
                     setEditing(false);

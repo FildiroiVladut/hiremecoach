@@ -149,7 +149,7 @@ export function SpecSheet({
                   role="radio"
                   aria-checked={exp.kind === k}
                   onClick={() => onChange({ kind: k })}
-                  className={`display min-h-11 cursor-pointer border-0 px-2 text-lg ${exp.kind === k ? "bg-bone text-[#0a0a0a]" : "bg-[#2b2a27] text-bone hover:bg-[#34332f]"}`}
+                  className={`display min-h-11 cursor-pointer border-0 px-2 text-lg ${exp.kind === k ? "bg-bone text-[#0a0a0a] sel-line" : "bg-[#2b2a27] text-bone hover:bg-[#34332f]"}`}
                 >
                   {label}
                 </button>

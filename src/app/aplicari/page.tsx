@@ -45,7 +45,7 @@ async function DashboardView() {
     <>
       <section className="flex max-w-[720px] flex-col gap-3">
         <p className="eyebrow">Pasul 5 · aplicare și urmărire</p>
-        <h1 className="m-0 text-[38px] leading-[1.12]">Aplicările tale</h1>
+        <h1 className="t-page m-0">Aplicările tale</h1>
         <p className="m-0 text-[17px] leading-relaxed text-body">
           Fiecare aplicare ține minte versiunea de profil și CV-ul trimis. Până conectăm Gmail, muți tu aplicarea când primești un răspuns.
         </p>

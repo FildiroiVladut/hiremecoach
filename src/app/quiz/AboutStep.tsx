@@ -250,7 +250,7 @@ function PlacePicker({ value, onChange }: { value: Place[]; onChange: (v: Place[
                 id={`${id}-${i}`}
                 role="option"
                 aria-selected={i === active}
-                className={`flex min-h-11 cursor-pointer items-center justify-between gap-3 px-3 text-sm ${i === active ? "bg-accent-soft text-ink" : "text-body"}`}
+                className={`flex min-h-11 cursor-pointer items-center justify-between gap-3 px-3 text-sm ${i === active ? "sel-row bg-accent-soft text-ink" : "text-body"}`}
                 onMouseDown={(e) => e.preventDefault()}
                 onMouseEnter={() => setActive(i)}
                 onClick={() => pick(p)}
@@ -361,7 +361,7 @@ function SalaryField({ value, onChange }: { value: Salary; onChange: (s: Salary)
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <output className="display text-[40px] leading-none" aria-live="polite">
+        <output className="display t-num" aria-live="polite">
           {value.amount ? `${fmt(value.amount)} ${value.currency}` : "Fără minim"}
           {value.amount > 0 && <span className="caption ml-2 align-middle">{value.period === "ora" ? "/ oră" : "/ lună"}</span>}
         </output>

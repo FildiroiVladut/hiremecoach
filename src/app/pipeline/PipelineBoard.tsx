@@ -211,7 +211,7 @@ function Header({ stats }: { stats: ReturnType<typeof statsOf> }) {
     <section aria-label="Statistici" className="grid grid-cols-2 gap-4 lg:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.6fr)]">
       {items.map((s) => (
         <div key={s.label} className="flex flex-col gap-1">
-          <span className="display text-4xl tabular-nums sm:text-5xl">{s.n}</span>
+          <span className="display t-num tabular-nums">{s.n}</span>
           <span className="label">{s.label}</span>
         </div>
       ))}

@@ -25,7 +25,7 @@ export function Pills<T extends string>({
             aria-checked={on}
             onClick={() => onChange(o.value)}
             className={`min-h-11 cursor-pointer rounded-none border-0 px-4 text-[13px] ${
-              on ? "neu-in font-semibold text-accent-ink" : "neu-sm text-body"
+              on ? "sel-line bg-[rgb(255_255_255/0.04)] font-semibold text-accent-ink" : "neu-sm text-body"
             }`}
           >
             {o.label}

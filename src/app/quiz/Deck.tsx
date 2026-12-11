@@ -191,7 +191,7 @@ export function Deck({
                       role="radio"
                       aria-checked={exp.kind === k}
                       onClick={() => (patch({ kind: k }), next())}
-                      className={`display flex min-h-24 cursor-pointer items-end justify-between border-0 p-4 text-left text-3xl ${exp.kind === k ? "bg-bone text-[#0a0a0a]" : "bg-[#2b2a27] text-bone hover:bg-[#34332f]"}`}
+                      className={`display flex min-h-24 cursor-pointer items-end justify-between border-0 p-4 text-left text-3xl ${exp.kind === k ? "bg-bone text-[#0a0a0a] sel-line" : "bg-[#2b2a27] text-bone hover:bg-[#34332f]"}`}
                     >
                       {label}
                       <span className="label !text-[10px] opacity-60">{i + 1}</span>

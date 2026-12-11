@@ -51,7 +51,7 @@ export function PlayerCard({ r, previousStrength }: { r: Results; previousStreng
           <div className="mt-6 flex items-end justify-between border-t border-[#0a0a0a]/20 pt-4">
             <div>
               <p className="label m-0 !text-[9px] !text-[#0a0a0a]" title="Cât de complet e profilul: rol, tip, firmă, perioadă, ce ai făcut, cât ți-a plăcut">Profil complet</p>
-              <p className="display m-0 text-6xl !text-[#0a0a0a]">
+              <p className="display t-num m-0 !text-[#0a0a0a]">
                 <StrengthCount to={r.strength} from={previousStrength} />%
               </p>
             </div>
@@ -91,7 +91,7 @@ export function HonestPicture({ r }: { r: Results }) {
   return (
     <section aria-label="Imaginea sinceră">
       <p className="label m-0 mb-4">Imaginea sinceră</p>
-      <p className="display m-0 text-[clamp(2.6rem,4.6vw,4.4rem)] leading-[0.95]">
+      <p className="display t-page m-0">
         {lead} {muted && <span className="!text-muted">{muted}</span>} {tail}
       </p>
     </section>

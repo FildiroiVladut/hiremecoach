@@ -35,7 +35,7 @@ function H({ n, title, note }: { n: string; title: string; note?: string }) {
       <div>
         <p className="label m-0 mb-2">{n}</p>
         {/* Room under the line for the comma of Ț/Ș (it sits ~0.4em below the baseline), and above the plot that follows. */}
-        <h2 className="relative z-[1] m-0 pb-[0.22em] text-[clamp(2.4rem,4vw,3.8rem)] leading-[0.95]">{title}</h2>
+        <h2 className="t-page relative z-[1] m-0 pb-[0.22em]">{title}</h2>
       </div>
       {note && <p className="label m-0 max-w-xs text-right !text-[9px]">{note}</p>}
     </div>
@@ -380,8 +380,8 @@ export function Chances({ roles: initial, jobs = [] }: { roles: Role[]; jobs?: M
             Selectat · #{rank(current.id)} din {roles.length}
           </p>
           <div className="mt-2 flex flex-wrap items-baseline gap-x-6 gap-y-1">
-            <p className="display m-0 text-[clamp(2.2rem,4vw,3rem)]">{current.role}</p>
-            <p className="display m-0 text-[clamp(2.2rem,4vw,3rem)] !text-muted tabular-nums">{current.fit}</p>
+            <p className="display t-page m-0">{current.role}</p>
+            <p className="display t-page m-0 !text-muted tabular-nums">{current.fit}</p>
           </div>
           <p className="m-0 mt-3 text-lg">{current.why}</p>
           <p className="label m-0 mt-3">Lipsește: {current.gap}</p>
@@ -474,10 +474,10 @@ function Standings({
               onClick={(e) => !(e.target as HTMLElement).closest("button") && onSelect(r.id)}
               className={`grid cursor-pointer grid-cols-[3rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 px-4 transition-[filter] md:gap-6 ${COLS} ${
                 top ? "bg-bone py-6 text-[#0a0a0a]" : "bg-[#1a1918] py-4"
-              } ${on ? "outline-2 -outline-offset-2 outline-bone" : ""} ${lit && !on ? "brightness-125" : ""} ${lit ? "translate-x-1" : ""} ${top && on ? "!outline-[#0a0a0a]" : ""} scroll-mt-24 transition-[filter,translate] duration-200`}
+              } ${on ? "sel-row" : ""} ${lit && !on ? "brightness-125" : ""} ${lit ? "translate-x-1" : ""} scroll-mt-24 transition-[filter,translate] duration-200`}
             >
               <span
-                className={`display tabular-nums ${top ? "text-5xl !text-[#0a0a0a] md:text-7xl" : "text-4xl !text-transparent md:text-6xl"}`}
+                className={`display t-num tabular-nums ${top ? "!text-[#0a0a0a]" : "!text-transparent"}`}
                 style={top ? undefined : { WebkitTextStroke: "1px var(--color-bone)" }}
               >
                 {String(i + 1).padStart(2, "0")}
@@ -487,7 +487,7 @@ function Standings({
                   <button
                     type="button"
                     onClick={() => onSelect(r.id)}
-                    className={`display min-w-0 cursor-pointer truncate border-0 bg-transparent p-0 text-left ${top ? "text-3xl !text-[#0a0a0a] md:text-5xl" : "text-2xl md:text-3xl"}`}
+                    className={`display min-w-0 cursor-pointer truncate border-0 bg-transparent p-0 text-left ${top ? "text-2xl !text-[#0a0a0a] md:text-[30px]" : "text-xl md:text-2xl"}`}
                   >
                     {r.role}
                   </button>
@@ -513,7 +513,7 @@ function Standings({
                     />
                   ))}
                 </div>
-                <span className={`display tabular-nums ${top ? "text-5xl !text-[#0a0a0a] md:text-6xl" : "text-4xl"}`} aria-label={`Potrivire ${r.fit}`}>
+                <span className={`display t-num tabular-nums ${top ? "!text-[#0a0a0a]" : ""}`} aria-label={`Potrivire ${r.fit}`}>
                   {r.fit}
                 </span>
               </div>

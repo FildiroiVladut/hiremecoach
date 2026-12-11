@@ -23,7 +23,7 @@ export default function Home() {
     <main className="mx-auto flex max-w-[1200px] flex-col gap-20 px-7 py-20 sm:py-32">
       <section className="flex max-w-[900px] flex-col gap-8">
         <p className="eyebrow">Coach de carieră, onest</p>
-        <h1 className="m-0 text-[clamp(52px,9vw,132px)] leading-[0.95] [text-shadow:0_2px_50px_rgb(0_0_0/0.55)]">
+        <h1 className="t-hero m-0 [text-shadow:0_2px_50px_rgb(0_0_0/0.55)]">
           Tot ce ai făcut, transformat în locul unde ai șanse reale.
         </h1>
         <p className="m-0 max-w-[560px] text-lg leading-relaxed text-muted">

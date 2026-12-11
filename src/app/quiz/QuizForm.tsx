@@ -156,7 +156,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
             onClick={() => goTo(i)}
             aria-current={i === step ? "step" : undefined}
             className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-none border-0 bg-transparent px-3 text-left text-sm max-md:hidden ${
-              i === step ? "neu-in font-semibold text-ink" : i < step ? "text-body" : "text-muted"
+              i === step ? "sel-line-framed bg-[rgb(255_255_255/0.04)] font-semibold text-ink" : i < step ? "text-body" : "text-muted"
             }`}
           >
             <span

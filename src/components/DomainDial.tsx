@@ -104,6 +104,17 @@ export function DomainDial({ selected, onToggle }: { selected: string[]; onToggl
                 style={{ transition: "fill 0.2s" }}
               />
               {on && <path d={slicePath(a0 + 0.6, a1 - 0.6, BEZEL_IN, BEZEL_OUT)} fill="var(--color-bone)" aria-hidden="true" />}
+              {/* Selection accent (F0): an inner stroke, kept clear of the seams. */}
+              {on && (
+                <path
+                  d={slicePath(a0 + 1, a1 - 1, R_IN + 4, R_OUT - 4)}
+                  fill="none"
+                  stroke="var(--acc)"
+                  strokeWidth={3}
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                />
+              )}
               <text
                 transform={`rotate(${mid - 90 + (flip ? 180 : 0)}) translate(${flip ? -LABEL_R : LABEL_R} 0)`}
                 textAnchor="middle"

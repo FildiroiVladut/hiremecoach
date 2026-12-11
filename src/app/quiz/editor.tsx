@@ -88,7 +88,7 @@ export function ActivityChips({ exp, onChange }: { exp: DraftExperience; lang?: 
               type="button"
               aria-pressed={on}
               onClick={() => toggle(a)}
-              className={`display min-h-14 cursor-pointer border-0 px-3 py-2 text-left text-[clamp(1rem,1.6vw,1.35rem)] leading-tight ${on ? "bg-bone text-[#0a0a0a]" : "bg-[#2b2a27] text-bone hover:bg-[#34332f]"}`}
+              className={`display min-h-14 cursor-pointer border-0 px-3 py-2 text-left text-[clamp(1rem,1.6vw,1.35rem)] leading-tight ${on ? "bg-bone text-[#0a0a0a] sel-line" : "bg-[#2b2a27] text-bone hover:bg-[#34332f]"}`}
             >
               <span aria-hidden="true">{on ? "✓ " : "+ "}</span>
               {a}
@@ -170,7 +170,7 @@ export function LikedBars({
               aria-label={`${n} din 5: ${name}`}
               tabIndex={-1}
               onClick={() => onChange(n)}
-              className={`flex-1 cursor-pointer transition-colors ${on ? "border-0 bg-bone" : shade ? "border border-dashed border-bone/60 bg-[#2b2a27]" : "border-0 bg-[#2b2a27] hover:bg-[#34332f]"} ${value === n ? "outline-2 outline-offset-4 outline-bone" : ""}`}
+              className={`flex-1 cursor-pointer transition-colors ${on ? "border-0 bg-bone" : shade ? "border border-dashed border-bone/60 bg-[#2b2a27]" : "border-0 bg-[#2b2a27] hover:bg-[#34332f]"} ${value === n ? "sel-card" : ""}`}
               style={{ height: `${(base + step * i) * 100}%` }}
             />
           );

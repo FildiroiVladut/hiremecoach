@@ -295,7 +295,7 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
         <section className="flex min-w-0 flex-col gap-3">
           <div role="tablist" aria-label="Document" className="no-print flex gap-1">
             {(["cv", "letter"] as const).map((k) => (
-              <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`btn ${tab === k ? "bg-[rgb(235_232_225/0.1)] text-bone" : "text-muted"}`}>
+              <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`btn ${tab === k ? "sel-line-framed bg-[rgb(235_232_225/0.1)] text-bone" : "text-muted"}`}>
                 {k === "cv" ? "CV" : `Scrisoare · ${countWords({ ...letter, name })} cuvinte`}
               </button>
             ))}
@@ -314,7 +314,7 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
                   key={l}
                   href={`?lang=${l}`}
                   aria-current={view.draft.cv.lang === l ? "true" : undefined}
-                  className={`px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] no-underline ${view.draft.cv.lang === l ? "bg-bone text-[#0a0a0a]" : "border border-line text-body"}`}
+                  className={`px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] no-underline ${view.draft.cv.lang === l ? "bg-bone text-[#0a0a0a] sel-line" : "border border-line text-body"}`}
                 >
                   {l === "ro" ? "Română" : "English"}
                 </a>

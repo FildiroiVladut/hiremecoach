@@ -254,7 +254,7 @@ export function JobBoard({ initial }: { initial: Board }) {
         </p>
         <div className="flex shrink-0 gap-1" role="group" aria-label="Vizualizare">
           {(["deck", "list"] as const).map((v) => (
-            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={`min-h-9 px-3 font-mono text-[11px] uppercase tracking-[0.14em] ${view === v ? "bg-bone text-[#0a0a0a]" : "text-muted"}`}>
+            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={`min-h-9 px-3 font-mono text-[11px] uppercase tracking-[0.14em] ${view === v ? "bg-bone text-[#0a0a0a] sel-line" : "text-muted"}`}>
               {v === "deck" ? "Pe rând" : "Listă"}
             </button>
           ))}
@@ -367,7 +367,7 @@ export function Skeletons() {
 function Empty({ roles, searched, ejobs, onPaste }: { roles: string[]; searched: string; ejobs?: { label: string; url: string }; onPaste: () => void }) {
   return (
     <div className="flex min-h-64 flex-col items-start justify-center gap-4 bg-[#1a1918] p-8" data-empty>
-      <p className="display m-0 text-4xl sm:text-5xl">Încă nimic aproape de tine.</p>
+      <p className="display t-page m-0">Încă nimic aproape de tine.</p>
       {roles.length > 0 && (
         <p className="m-0 text-body">
           Am căutat: {roles.join(", ")}
@@ -456,7 +456,7 @@ function JobCard({ c, pasted, position, onSave, onSkip, onConfirm }: { c: Card; 
           {position}
           {pasted && <span className="ml-2 bg-bone px-1.5 py-0.5 text-[#0a0a0a]">Lipit acum</span>}
         </span>
-        <p className="display m-0 text-7xl leading-none tabular-nums">
+        <p className="display t-num m-0 tabular-nums">
           <CountUp to={m.score} />
         </p>
         <Meter score={m.score} />
