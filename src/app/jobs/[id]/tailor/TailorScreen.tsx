@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import type { CvDraft } from "@/lib/tailor/cv";
 import { coverageOf, coverCount, liveScore, type CoverCount } from "@/lib/tailor/coverage";
 import type { Letter, LetterParagraph } from "@/lib/tailor/letter";
+import { LETTER_TONES, withTone, type LetterTone } from "@/lib/tailor/letterTone";
 import { STUDENT_LABELS, STUDENT_STATUS, type StudentStatus } from "@/lib/quiz/about";
 import type { TailorView } from "@/lib/tailor/store";
 import { colorsOf, DEFAULT_STYLE, FONTS, LAYOUTS, parseStyle, PHOTO_SHAPES, PROFILES, SECTIONS, moveSection, toggleSection, type CvStyle, type SectionId } from "@/lib/tailor/style";
@@ -169,6 +170,13 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
   const setPara = (i: number, f: (p: LetterParagraph) => LetterParagraph) => {
     const paragraphs = letter.paragraphs.map((p, k) => (k === i ? f(p) : p));
     commit({ cv, letter: { ...letter, paragraphs, words: countWords({ ...letter, paragraphs }) } });
+  };
+
+  // F6: another tone; a letter saved before tones existed keeps its text as "Cald" and borrows the draft's other two.
+  const pickTone = (t: LetterTone) => {
+    const base: Letter = letter.tones ? letter : { ...letter, tone: "cald", tones: { ...view.draft.letter.tones, cald: letter.paragraphs } };
+    const next = withTone(base, t);
+    if (next !== base) commit({ cv, letter: next });
   };
 
   const goTo = (id: string) => {
@@ -390,6 +398,7 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
               ))}
             </div>
           )}
+          {tab === "letter" && <TonePicker letter={letter} fallback={view.draft.letter} onPick={pickTone} />}
           <div className="cv-stage border border-[#2c2c30] bg-[#0d0d0e] p-3 sm:p-8 lg:p-12">
             {tab === "cv" ? (
               <CvEditor
@@ -856,7 +865,7 @@ function LetterView({ letter, name, setName, setPara }: { letter: Letter; name: 
         editing === i ? (
           <EditBox key={p.id} value={p.text} onCancel={() => setEditing(null)} onSave={(v) => (setPara(i, (x) => ({ ...x, text: v, state: "confirmed" })), setEditing(null))} />
         ) : (
-          <p key={p.id} className={`group m-0 ${p.state === "proposed" ? "text-[#5b5e66]" : ""}`}>
+          <p key={p.id} className={`group m-0 whitespace-pre-line ${p.state === "proposed" ? "text-[#5b5e66]" : ""}`}>
             {p.text}
             <Controls
               state={p.state}
@@ -873,6 +882,41 @@ function LetterView({ letter, name, setName, setPara }: { letter: Letter; name: 
         <br />
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Numele tău" aria-label="Numele tău" className="border-0 border-b border-dashed border-[#d3d8e0] bg-transparent p-0 text-[#15171c] outline-none placeholder:text-[#9a9ca3] focus:border-[#15171c] print:border-0" />
       </p>
+    </div>
+  );
+}
+
+const TONE_CARDS: Record<LetterTone, { name: string; hint: string }> = {
+  direct: { name: "Direct", hint: "Scurt, pentru recrutori grăbiți: ce cer ei → ce ai făcut." },
+  cald: { name: "Cald", hint: "Personal: povestea ta, cu două rezultate." },
+  cifre: { name: "Cu cifre", hint: "Pentru firme mari: rezultatele tale, rând cu rând." },
+};
+
+/** F6: the three tones as cards; the chosen one carries the accent. The text under them stays editable. */
+function TonePicker({ letter, fallback, onPick }: { letter: Letter; fallback: Letter; onPick: (t: LetterTone) => void }) {
+  const tone = letter.tone ?? "cald";
+  const tones = letter.tones ?? fallback.tones ?? {};
+  return (
+    <div role="radiogroup" aria-label="Tonul scrisorii" className="no-print grid grid-cols-1 gap-2 sm:grid-cols-3">
+      {LETTER_TONES.map((t) => {
+        const ps = t === tone ? letter.paragraphs : tones[t];
+        const off = !ps;
+        return (
+          <button
+            key={t}
+            type="button"
+            role="radio"
+            aria-checked={t === tone}
+            disabled={off}
+            onClick={() => onPick(t)}
+            className={`flex cursor-pointer flex-col gap-1.5 border p-3 text-left disabled:cursor-not-allowed disabled:opacity-50 ${t === tone ? "sel-card border-transparent bg-[#161617]" : "border-[#2c2c30] bg-[#111112] hover:border-line"}`}
+          >
+            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink">{TONE_CARDS[t].name}</span>
+            <span className="text-[12px] leading-snug text-muted">{off ? "Nu ai cifre în CV: scrie una la o experiență și apare aici." : TONE_CARDS[t].hint}</span>
+            {ps && <span className="line-clamp-2 text-[12px] leading-snug text-body">{ps[0]?.text}</span>}
+          </button>
+        );
+      })}
     </div>
   );
 }

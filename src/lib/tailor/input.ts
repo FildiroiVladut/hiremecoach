@@ -62,10 +62,13 @@ export const CvS = z.object({
     .optional(),
   contact: z.object({ city: z.string().max(120), phone: z.string().max(60), email: z.string().max(200) }).optional(),
 });
+const ParagraphS = z.object({ id: z.enum(["opener", "proof", "gap", "close"]), text: z.string().max(1500), alternatives: z.array(z.string().max(1500)).max(5), variant: z.number().int().min(0).max(10), state: z.enum(["proposed", "confirmed"]) });
 export const LetterS = z.object({
   lang: z.enum(["ro", "en"]),
   salutation: z.string().max(200),
-  paragraphs: z.array(z.object({ id: z.enum(["opener", "proof", "gap", "close"]), text: z.string().max(1500), alternatives: z.array(z.string().max(1500)).max(5), variant: z.number().int().min(0).max(10), state: z.enum(["proposed", "confirmed"]) })).max(6),
+  paragraphs: z.array(ParagraphS).max(6),
+  tone: z.enum(["direct", "cald", "cifre"]).optional(),
+  tones: z.object({ direct: z.array(ParagraphS).max(6).optional(), cald: z.array(ParagraphS).max(6).optional(), cifre: z.array(ParagraphS).max(6).optional() }).optional(),
   signoff: z.string().max(80),
   name: z.string().max(120),
   words: z.number().int().min(0).max(2000),

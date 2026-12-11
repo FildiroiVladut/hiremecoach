@@ -57,5 +57,31 @@
    "Kind regards,",
    "Best regards,"
   ]
- }
+ },
+  "tones": {
+    "ro": {
+      "direct": {
+        "opener": "Aplic pentru postul de {role} la {company}. Pe scurt: {years} de experiență în {domain}.",
+        "list": "Ce cereți, am făcut deja:",
+        "listOwn": "Pe scurt, ce am făcut:",
+        "close": "Aș fi bucuros să vin la o discuție despre cifrele voastre. Pot începe {availability} și {place}. CV-ul e atașat."
+      },
+      "cifre": {
+        "opener": "Vă propun câteva cifre din ce aș aduce la {company}:",
+        "close": "În total, {years} de experiență în {domain}. Pot începe {availability} și {place}; sunt disponibil pentru o discuție despre cifrele voastre oricând vă convine."
+      }
+    },
+    "en": {
+      "direct": {
+        "opener": "I am applying for the {role} position at {company}. In short: {years} of experience in {domain}.",
+        "list": "What you ask for, I have already done:",
+        "listOwn": "In short, what I have done:",
+        "close": "I would be glad to come in for a conversation about your numbers. I can start {availability} and {place}. My CV is attached."
+      },
+      "cifre": {
+        "opener": "A few numbers from what I would bring to {company}:",
+        "close": "In all, {years} of experience in {domain}. I can start {availability} and {place}, and I am available for a conversation about your numbers whenever suits you."
+      }
+    }
+  }
 }
