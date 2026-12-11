@@ -23,4 +23,8 @@ describe("B4: Romanian labels", () => {
     expect(reqRo({ skillId: "alias:event catering", label: "event catering" }, PACKS, esco)).toBe("catering pentru evenimente");
     expect(reqRo({ skillId: "alias:kubernetes", label: "Kubernetes" }, PACKS, esco)).toBe("Kubernetes");
   });
+  it("a compound whose parts share a Romanian name says it once", () => {
+    const name = skillRo("Fine dining & tasting menus", PACKS);
+    expect(name).toBe("Fine dining");
+  });
 });

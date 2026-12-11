@@ -75,12 +75,15 @@
     text-transform: uppercase;
     line-height: 0.9;
     letter-spacing: -0.01em;
+    /* The condensed face at 62% stretch nearly closes its spaces (B7). */
+    word-spacing: 0.18em;
     color: var(--color-bone);
   }
   h3 {
     font-family: var(--font-display);
     font-weight: 700;
     letter-spacing: -0.01em;
+    word-spacing: 0.18em;
     color: var(--color-bone);
   }
   a {
@@ -126,7 +129,12 @@
     text-transform: uppercase;
     line-height: 0.85;
     letter-spacing: -0.01em;
+    word-spacing: 0.18em;
     color: var(--color-bone);
+  }
+  /* Anything else set in the condensed face keeps its word spaces too. */
+  .font-display {
+    word-spacing: 0.18em;
   }
   /* Small mono caption. */
   .caption {

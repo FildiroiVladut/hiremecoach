@@ -74,7 +74,10 @@ export function skillRo(name: string, packs: readonly Pack[]): string {
   const parts = name.split(/\s*(?:&|,|\/|\+|\band\b)\s*/i).map((p) => p.trim()).filter(Boolean);
   if (parts.length < 2) return name;
   const ro = parts.map((p) => one(p, packs));
-  return ro.every(Boolean) ? capital(ro.map((r, i) => (i ? r!.charAt(0).toLocaleLowerCase("ro-RO") + r!.slice(1) : r!)).join(" și ")) : name;
+  if (!ro.every(Boolean)) return name;
+  // "Fine dining & fine-dining service" → one "Fine dining", not "Fine dining și fine dining".
+  const distinct = ro.filter((r, i) => ro.findIndex((x) => x!.toLocaleLowerCase("ro-RO") === r!.toLocaleLowerCase("ro-RO")) === i) as string[];
+  return capital(distinct.map((r, i) => (i ? r.charAt(0).toLocaleLowerCase("ro-RO") + r.slice(1) : r)).join(" și "));
 }
 
 /** A job's requirement: the ESCO Romanian label for an ESCO skill, else the pack's Romanian name, else as written. */
