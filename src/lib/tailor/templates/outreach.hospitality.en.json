@@ -1,0 +1,14 @@
+{
+ "subject": "Open application: {role}",
+ "body": [
+  "Hello,",
+  "",
+  "I am {a} {role} with {years} in professional kitchens.",
+  "{numbers}",
+  "I know {company} often hires for its kitchens, and I would like to meet you even if there is no open ad right now.",
+  "I can start {availability} and I am happy to come in for a cooking trial whenever suits you.",
+  "",
+  "Thank you,"
+ ],
+ "numbers": "A few numbers from my kitchens: {facts}."
+}

@@ -1,0 +1,14 @@
+{
+ "subject": "Candidatură spontană: {role}",
+ "body": [
+  "Bună ziua,",
+  "",
+  "Sunt {role} cu {years} de experiență.",
+  "{numbers}",
+  "Aș vrea să lucrez la {company} și vă scriu chiar dacă acum nu aveți un anunț deschis pentru rolul meu.",
+  "Pot începe {availability}. Vă pot trimite CV-ul sau putem vorbi 15 minute când vă convine.",
+  "",
+  "Mulțumesc,"
+ ],
+ "numbers": "Câteva cifre din ce am făcut: {facts}."
+}

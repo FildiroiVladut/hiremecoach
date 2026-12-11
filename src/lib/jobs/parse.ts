@@ -1,4 +1,5 @@
 import { fold } from "@/lib/cv/rules/text";
+import { normSalary, type SalaryNorm } from "./salary";
 import { jaroWinkler } from "@/lib/cv/merge";
 import PLACES from "@/lib/cv/rules/dictionaries/places.json";
 import SYNONYMS from "@/lib/cv/dictionaries/title-synonyms.json";
@@ -41,6 +42,8 @@ export interface ParsedJob {
   languages: { lang: string; level?: string; must: boolean }[];
   place: { city?: string; country?: string; remote: "yes" | "hybrid" | "no" | null };
   salary?: { min?: number; max?: number; currency: string; period: "month" | "year" | "hour"; net?: boolean };
+  /** D3: the salary as EUR net per month (RO brut converted, RO unstated taken as net). Missing on jobs parsed before D3. */
+  salaryNorm?: SalaryNorm;
   certificates: string[];
   reqs: Req[];
 }
@@ -49,6 +52,8 @@ export interface RawJob {
   title: string;
   text: string;
   location?: string;
+  /** A source's own salary field (Jooble's `salary`): read before the text. */
+  salaryText?: string;
 }
 
 export interface ParseOptions {
@@ -290,7 +295,7 @@ function languagesOf(lines: { line: string; section: Section }[]) {
 const CURRENCY: [RegExp, string][] = [[/\b(?:ron|lei|leu)\b/, "RON"], [/(?:\beur\b|€|euro)/, "EUR"], [/(?:\bgbp\b|£)/, "GBP"], [/(?:\busd\b|\$)/, "USD"]];
 const amount = (s: string) => Number(s.replace(/[.,\s](?=\d{3}\b)/g, "").replace(",", "."));
 
-function salaryOf(text: string): ParsedJob["salary"] {
+export function salaryOf(text: string): ParsedJob["salary"] {
   for (const raw of text.split(/\n+/)) {
     const l = fold(raw);
     const currency = CURRENCY.find(([re]) => re.test(l))?.[1];
@@ -366,6 +371,9 @@ export function parseJob(job: RawJob, packs: readonly Pack[], esco: Esco, opts: 
     }
   }
   const minYears = minYearsOf(lines);
+  const place = placeOf(job);
+  const salary = salaryOf([job.salaryText, job.text].filter(Boolean).join("\n"));
+  const salaryNorm = normSalary(salary, place.country === "RO" || salary?.currency === "RON");
   return {
     occupation: best && best.confidence >= 0.6 ? best : null,
     alternatives: best && best.confidence >= 0.6 ? [] : alternatives,
@@ -373,8 +381,9 @@ export function parseJob(job: RawJob, packs: readonly Pack[], esco: Esco, opts: 
     seniority: seniorityOf(job.title, pack, minYears),
     minYears,
     languages: languagesOf(lines),
-    place: placeOf(job),
-    salary: salaryOf(job.text),
+    place,
+    salary,
+    ...(salaryNorm ? { salaryNorm } : {}),
     certificates: certificatesOf(`${job.title}\n${job.text}`, packs),
     reqs,
   };

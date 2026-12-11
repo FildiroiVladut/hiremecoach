@@ -31,6 +31,8 @@ export interface SourcedJob extends RawJob {
   postedAt?: string;
   remote?: boolean;
   salaryText?: string;
+  /** JSON-LD `validThrough`: the ad's own end date (D2). Past it, the ad is dropped. */
+  validThrough?: string;
 }
 
 export interface Ctx {

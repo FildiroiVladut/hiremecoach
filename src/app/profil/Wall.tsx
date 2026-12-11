@@ -11,7 +11,7 @@ export function Wall({ skills }: { skills: Results["skills"] }) {
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="label m-0 mb-2">02 — Skilluri, notate pe dovezi</p>
-          <h2 className="m-0 text-[clamp(2.4rem,4vw,3.8rem)]">Zidul.</h2>
+          <h2 className="t-page m-0">Zidul.</h2>
         </div>
         <p className="label m-0 max-w-xs text-right !text-[9px]">
           Umplerea = nivelul pe dovezi, 1-10. Un colț deschis: tu te-ai notat mai jos decât arată dovezile.
@@ -30,7 +30,7 @@ export function Wall({ skills }: { skills: Results["skills"] }) {
               <div className="wall-fill absolute inset-x-0 bottom-0 bg-[#2b2a27]" style={{ height: `${s.level * 10}%`, animationDelay: `${i * 40}ms` }}>
                 <span className="absolute inset-x-0 top-0 h-[3px] bg-bone" />
               </div>
-              <span className="display relative block p-4 pb-0 text-5xl tabular-nums">{s.level}</span>
+              <span className="display t-num relative block p-4 pb-0 tabular-nums">{s.level}</span>
             </div>
             {s.tag === "Subevaluat" && <span aria-hidden="true" className="absolute top-0 right-0 size-0 border-t-[22px] border-l-[22px] border-t-bone border-l-transparent" />}
             <div className="relative min-w-0 border-t border-[#2b2a27] px-4 pt-2 pb-4">

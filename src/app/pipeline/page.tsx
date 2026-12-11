@@ -9,8 +9,8 @@ export const metadata: Metadata = { title: "Aplicări" };
 
 export default function PipelinePage() {
   return (
-    <main className="mx-auto max-w-[1600px] px-4 pt-4 pb-24 sm:px-10">
-      <h1 className="display m-0 mb-6 text-4xl sm:text-5xl">Aplicări</h1>
+    <main className="mx-auto max-w-[1440px] px-4 pt-4 pb-24 sm:px-10">
+      <h1 className="sr-only">Aplicări</h1>
       <Suspense fallback={<p className="label">Se încarcă…</p>}>
         <View />
       </Suspense>

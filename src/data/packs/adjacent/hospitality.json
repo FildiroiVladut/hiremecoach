@@ -1,0 +1,343 @@
+{
+ "pack": "hospitality",
+ "roles": [
+  {
+   "role": "Customer success în food-tech",
+   "domain": "Food-tech · software pentru restaurante",
+   "seniority": "mid",
+   "demand": "mare",
+   "requires": [
+    [
+     "c:kitchen-ops",
+     true,
+     5
+    ],
+    [
+     "c:customer",
+     true,
+     5
+    ],
+    [
+     "c:communication",
+     false,
+     4
+    ],
+    [
+     "Prezentări tehnice",
+     false,
+     3
+    ]
+   ],
+   "bonusFrom": [
+    "it"
+   ],
+   "titles": {
+    "ro": [
+     "customer success food tech"
+    ],
+    "en": [
+     "customer success restaurant software"
+    ]
+   },
+   "whyTemplate": "Firmele de software pentru restaurante (POS, livrări, stocuri) caută oameni care au condus o bucătărie și vorbesc limba clienților lor.",
+   "evidence": [
+    "team",
+    "brigad",
+    "echip",
+    "client",
+    "guest",
+    "covers",
+    "supplier",
+    "furniz"
+   ],
+   "missingHints": {
+    "Prezentări tehnice": "Filmează o demonstrație de 5 minute a unui POS pe care îl știi și pune-o în portofoliu."
+   }
+  },
+  {
+   "role": "Manager operațiuni bucătărie (lanțuri, dark kitchens)",
+   "domain": "HoReCa · operațiuni multi-locație",
+   "seniority": "senior",
+   "demand": "medie",
+   "requires": [
+    [
+     "c:kitchen-ops",
+     true,
+     6
+    ],
+    [
+     "c:kitchen-leadership",
+     true,
+     6
+    ],
+    [
+     "c:waste-cost",
+     false,
+     5
+    ],
+    [
+     "c:supply",
+     false,
+     5
+    ],
+    [
+     "c:hiring-training",
+     false,
+     4
+    ]
+   ],
+   "bonusFrom": [
+    "sales-pm"
+   ],
+   "titles": {
+    "ro": [
+     "manager operațiuni bucătărie"
+    ],
+    "en": [
+     "kitchen operations manager"
+    ]
+   },
+   "whyTemplate": "Lanțurile și dark kitchen-urile au nevoie de cineva care face mai multe bucătării să meargă la fel, cu aceleași fișe și aceleași costuri.",
+   "evidence": [
+    "dark kitchen",
+    "brand",
+    "brigad",
+    "team",
+    "echip",
+    "stock",
+    "stoc",
+    "supplier",
+    "furniz",
+    "covers"
+   ],
+   "missingHints": {
+    "Food cost și reducerea risipei": "Calculează food cost-ul a 3 feluri din meniul tău și pune tabelul în portofoliu.",
+    "Furnizori și stocuri": "Scrie lista de comandă săptămânală a ultimei bucătării: furnizori, cantități, zile."
+   }
+  },
+  {
+   "role": "Chef pre-opening pentru hoteluri",
+   "domain": "Hoteluri · deschideri",
+   "seniority": "senior",
+   "demand": "medie",
+   "requires": [
+    [
+     "c:kitchen-leadership",
+     true,
+     6
+    ],
+    [
+     "c:menu",
+     true,
+     5
+    ],
+    [
+     "c:hiring-training",
+     true,
+     5
+    ],
+    [
+     "c:supply",
+     false,
+     5
+    ],
+    [
+     "c:hygiene",
+     false,
+     4
+    ]
+   ],
+   "bonusFrom": [],
+   "titles": {
+    "ro": [
+     "chef pre-opening"
+    ],
+    "en": [
+     "pre-opening chef"
+    ]
+   },
+   "whyTemplate": "Un hotel nou are nevoie, cu luni înainte de deschidere, de cineva care face meniul, angajează brigada și alege furnizorii.",
+   "evidence": [
+    "menu",
+    "meniu",
+    "launch",
+    "lans",
+    "open",
+    "deschi",
+    "brigad",
+    "team",
+    "hired",
+    "angaj"
+   ],
+   "missingHints": {
+    "Recrutare și instruire": "Scrie în 5 rânduri cum ai instruit ultimul om nou din brigadă: ce, cât timp, cu ce rezultat.",
+    "Siguranță alimentară (HACCP)": "Pune certificatul HACCP (sau data cursului) în profil."
+   }
+  },
+  {
+   "role": "Consultant culinar la un furnizor de produse",
+   "domain": "Food service · vânzări tehnice",
+   "seniority": "mid",
+   "demand": "medie",
+   "requires": [
+    [
+     "c:cooking",
+     true,
+     6
+    ],
+    [
+     "c:customer",
+     true,
+     5
+    ],
+    [
+     "c:menu",
+     false,
+     5
+    ],
+    [
+     "Vânzări B2B",
+     false,
+     4
+    ],
+    [
+     "Prezentări tehnice",
+     false,
+     3
+    ]
+   ],
+   "bonusFrom": [
+    "sales-pm"
+   ],
+   "titles": {
+    "ro": [
+     "consultant culinar"
+    ],
+    "en": [
+     "culinary advisor",
+     "development chef"
+    ]
+   },
+   "whyTemplate": "Furnizorii de produse pentru HoReCa angajează bucătari care gătesc demonstrații pentru clienți și le arată cum folosesc produsul în meniu.",
+   "evidence": [
+    "menu",
+    "meniu",
+    "supplier",
+    "furniz",
+    "client",
+    "event",
+    "eveniment",
+    "tasting",
+    "degust"
+   ],
+   "missingHints": {
+    "Vânzări B2B": "Notează 3 comenzi pe care le-ai negociat cu un furnizor: ce ai cerut, ce ai obținut.",
+    "Prezentări tehnice": "Filmează o rețetă de 5 minute explicată pentru un client, nu pentru brigadă."
+   }
+  },
+  {
+   "role": "Private chef pe iaht sau în casă privată",
+   "domain": "Private dining · iahturi și case private",
+   "seniority": "senior",
+   "demand": "medie",
+   "requires": [
+    [
+     "c:cooking",
+     true,
+     7
+    ],
+    [
+     "c:private-dining",
+     true,
+     5
+    ],
+    [
+     "c:diets",
+     false,
+     5
+    ],
+    [
+     "c:fine-dining",
+     false,
+     4
+    ]
+   ],
+   "bonusFrom": [],
+   "titles": {
+    "ro": [
+     "chef privat iaht"
+    ],
+    "en": [
+     "yacht chef",
+     "household chef"
+    ]
+   },
+   "whyTemplate": "Familiile și iahturile caută bucătari care gătesc la nivel de restaurant pentru câțiva oameni, cu dietele lor, zi de zi.",
+   "evidence": [
+    "private",
+    "privat",
+    "dinner",
+    "cină",
+    "event",
+    "eveniment",
+    "client",
+    "fine"
+   ],
+   "missingHints": {
+    "Alergeni și diete speciale": "Scrie un meniu de 3 zile fără gluten și lactate și pune-l în portofoliu."
+   }
+  },
+  {
+   "role": "Chef instructor",
+   "domain": "Educație culinară",
+   "seniority": "mid",
+   "demand": "medie",
+   "requires": [
+    [
+     "c:cooking",
+     true,
+     6
+    ],
+    [
+     "c:hiring-training",
+     true,
+     5
+    ],
+    [
+     "c:communication",
+     true,
+     5
+    ],
+    [
+     "Prezentări tehnice",
+     false,
+     3
+    ]
+   ],
+   "bonusFrom": [],
+   "titles": {
+    "ro": [
+     "instructor culinar"
+    ],
+    "en": [
+     "chef instructor"
+    ]
+   },
+   "whyTemplate": "Școlile de bucătari și academiile culinare caută oameni din bucătării adevărate care știu să-i învețe pe alții.",
+   "evidence": [
+    "train",
+    "instru",
+    "taught",
+    "învăț",
+    "team",
+    "brigad",
+    "echip",
+    "led",
+    "condus"
+   ],
+   "missingHints": {
+    "Prezentări tehnice": "Filmează-te 5 minute explicând o tehnică (o emulsie, o pastă) cuiva care n-a gătit-o niciodată."
+   }
+  }
+ ]
+}

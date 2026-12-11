@@ -7,7 +7,7 @@ import { z } from "zod";
  * integer, and "Lock it in" looked like it did nothing).
  */
 export const Text = z.string().trim().min(1).max(600);
-const BulletS = z.object({ text: Text, reqIds: z.array(z.string().max(200)).max(40), hasFact: z.boolean(), alternatives: z.array(Text).max(20), altReqIds: z.array(z.array(z.string().max(200)).max(40)).max(10).optional(), state: z.enum(["proposed", "confirmed"]) });
+const BulletS = z.object({ text: Text, reqIds: z.array(z.string().max(200)).max(40), hasFact: z.boolean(), alternatives: z.array(Text).max(20), altReqIds: z.array(z.array(z.string().max(200)).max(40)).max(10).optional(), state: z.enum(["proposed", "confirmed"]), bold: z.boolean().optional(), italic: z.boolean().optional() });
 const Lines = z.array(z.string().max(300)).max(60);
 const Ids = z.array(z.string().max(200)).max(40);
 const Mode = z.enum(["full", "line", "hidden"]);
@@ -50,11 +50,25 @@ export const CvS = z.object({
   proposals: z.array(z.object({ reqId: z.string().max(200), expId: z.string().max(40), text: Text, reqIds: Ids, hasFact: z.boolean() })).max(40),
   pool: z.array(PoolS).max(200),
   notes: z.array(z.string().max(300)).max(10),
+  suggestions: z
+    .array(
+      z.object({
+        reqId: z.string().max(200),
+        items: z.array(z.object({ expId: z.string().max(40), source: z.string().max(1500), text: z.object({ exact: z.string().max(1600), avantajos: z.string().max(1600), indraznet: z.string().max(1600) }), onPage: z.boolean() })).max(2),
+        noNumber: z.boolean(),
+      }),
+    )
+    .max(40)
+    .optional(),
+  contact: z.object({ city: z.string().max(120), phone: z.string().max(60), email: z.string().max(200) }).optional(),
 });
+const ParagraphS = z.object({ id: z.enum(["opener", "proof", "gap", "close"]), text: z.string().max(1500), alternatives: z.array(z.string().max(1500)).max(5), variant: z.number().int().min(0).max(10), state: z.enum(["proposed", "confirmed"]) });
 export const LetterS = z.object({
   lang: z.enum(["ro", "en"]),
   salutation: z.string().max(200),
-  paragraphs: z.array(z.object({ id: z.enum(["opener", "proof", "gap", "close"]), text: z.string().max(1500), alternatives: z.array(z.string().max(1500)).max(5), variant: z.number().int().min(0).max(10), state: z.enum(["proposed", "confirmed"]) })).max(6),
+  paragraphs: z.array(ParagraphS).max(6),
+  tone: z.enum(["direct", "cald", "cifre"]).optional(),
+  tones: z.object({ direct: z.array(ParagraphS).max(6).optional(), cald: z.array(ParagraphS).max(6).optional(), cifre: z.array(ParagraphS).max(6).optional() }).optional(),
   signoff: z.string().max(80),
   name: z.string().max(120),
   words: z.number().int().min(0).max(2000),

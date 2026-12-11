@@ -542,5 +542,521 @@
   "UI design": "design UI",
   "UX design": "design UX",
   "REST APIs": "API-uri REST"
- }
+ },
+  "roles": {
+    "software-developer": {
+      "titles": {
+        "ro": [
+          "programator",
+          "dezvoltator software"
+        ],
+        "en": [
+          "software developer",
+          "software engineer"
+        ]
+      },
+      "neighbours": [
+        "web-developer",
+        "user-interface-developer"
+      ]
+    },
+    "web-developer": {
+      "titles": {
+        "ro": [
+          "programator web",
+          "dezvoltator web"
+        ],
+        "en": [
+          "web developer",
+          "wordpress developer"
+        ]
+      },
+      "neighbours": [
+        "user-interface-developer",
+        "software-developer"
+      ]
+    },
+    "user-interface-developer": {
+      "titles": {
+        "ro": [
+          "programator frontend"
+        ],
+        "en": [
+          "frontend developer"
+        ]
+      },
+      "neighbours": [
+        "web-developer"
+      ]
+    },
+    "mobile-application-developer": {
+      "titles": {
+        "ro": [
+          "programator mobile"
+        ],
+        "en": [
+          "mobile developer"
+        ]
+      },
+      "neighbours": [
+        "software-developer"
+      ]
+    },
+    "software-tester": {
+      "titles": {
+        "ro": [
+          "tester software"
+        ],
+        "en": [
+          "qa engineer"
+        ]
+      },
+      "neighbours": [
+        "software-developer"
+      ]
+    },
+    "data-analyst": {
+      "titles": {
+        "ro": [
+          "analist de date"
+        ],
+        "en": [
+          "data analyst"
+        ]
+      },
+      "neighbours": [
+        "business-analyst",
+        "data-scientist"
+      ]
+    },
+    "business-analyst": {
+      "titles": {
+        "ro": [
+          "analist business"
+        ],
+        "en": [
+          "business analyst"
+        ]
+      },
+      "neighbours": [
+        "data-analyst",
+        "product-manager"
+      ]
+    },
+    "data-scientist": {
+      "titles": {
+        "ro": [
+          "specialist știința datelor"
+        ],
+        "en": [
+          "data scientist"
+        ]
+      },
+      "neighbours": [
+        "data-analyst",
+        "machine-learning-engineer"
+      ]
+    },
+    "data-engineer": {
+      "titles": {
+        "ro": [
+          "inginer de date"
+        ],
+        "en": [
+          "data engineer"
+        ]
+      },
+      "neighbours": [
+        "data-analyst"
+      ]
+    },
+    "machine-learning-engineer": {
+      "titles": {
+        "ro": [
+          "inginer machine learning"
+        ],
+        "en": [
+          "machine learning engineer"
+        ]
+      },
+      "neighbours": [
+        "data-scientist"
+      ]
+    },
+    "devops-engineer": {
+      "titles": {
+        "ro": [
+          "inginer devops"
+        ],
+        "en": [
+          "devops engineer"
+        ]
+      },
+      "neighbours": [
+        "cloud-engineer",
+        "ict-system-administrator"
+      ]
+    },
+    "cloud-engineer": {
+      "titles": {
+        "ro": [
+          "inginer cloud"
+        ],
+        "en": [
+          "cloud engineer"
+        ]
+      },
+      "neighbours": [
+        "devops-engineer"
+      ]
+    },
+    "ict-system-administrator": {
+      "titles": {
+        "ro": [
+          "administrator de sistem"
+        ],
+        "en": [
+          "system administrator"
+        ]
+      },
+      "neighbours": [
+        "devops-engineer",
+        "network-engineer"
+      ]
+    },
+    "network-engineer": {
+      "titles": {
+        "ro": [
+          "inginer rețele"
+        ],
+        "en": [
+          "network engineer"
+        ]
+      },
+      "neighbours": [
+        "ict-system-administrator"
+      ]
+    },
+    "ict-security-engineer": {
+      "titles": {
+        "ro": [
+          "specialist securitate cibernetică"
+        ],
+        "en": [
+          "security engineer"
+        ]
+      },
+      "neighbours": [
+        "network-engineer"
+      ]
+    },
+    "ict-help-desk-agent": {
+      "titles": {
+        "ro": [
+          "suport it"
+        ],
+        "en": [
+          "it support",
+          "help desk"
+        ]
+      },
+      "neighbours": [
+        "ict-system-administrator"
+      ]
+    },
+    "software-architect": {
+      "titles": {
+        "ro": [
+          "arhitect software"
+        ],
+        "en": [
+          "software architect"
+        ]
+      },
+      "neighbours": [
+        "software-developer"
+      ]
+    },
+    "ict-system-architect": {
+      "titles": {
+        "ro": [
+          "arhitect de sistem"
+        ],
+        "en": [
+          "solutions architect"
+        ]
+      },
+      "neighbours": [
+        "software-architect"
+      ]
+    },
+    "product-manager": {
+      "titles": {
+        "ro": [
+          "manager de produs"
+        ],
+        "en": [
+          "product manager"
+        ]
+      },
+      "neighbours": [
+        "ict-product-manager",
+        "ict-project-manager"
+      ]
+    },
+    "ict-product-manager": {
+      "titles": {
+        "ro": [
+          "manager de produs it"
+        ],
+        "en": [
+          "product owner"
+        ]
+      },
+      "neighbours": [
+        "product-manager"
+      ]
+    },
+    "project-manager": {
+      "titles": {
+        "ro": [
+          "manager de proiect it"
+        ],
+        "en": [
+          "it project manager"
+        ]
+      },
+      "neighbours": [
+        "scrum-master",
+        "product-manager"
+      ]
+    },
+    "ict-project-manager": {
+      "titles": {
+        "ro": [
+          "manager de proiect it"
+        ],
+        "en": [
+          "it project manager"
+        ]
+      },
+      "neighbours": [
+        "scrum-master",
+        "ict-product-manager"
+      ]
+    },
+    "scrum-master": {
+      "titles": {
+        "ro": [
+          "scrum master"
+        ],
+        "en": [
+          "scrum master",
+          "agile coach"
+        ]
+      },
+      "neighbours": [
+        "ict-project-manager"
+      ]
+    },
+    "user-experience-designer": {
+      "titles": {
+        "ro": [
+          "designer ux"
+        ],
+        "en": [
+          "ux designer"
+        ]
+      },
+      "neighbours": [
+        "user-interface-designer"
+      ]
+    },
+    "user-interface-designer": {
+      "titles": {
+        "ro": [
+          "designer ui"
+        ],
+        "en": [
+          "ui designer"
+        ]
+      },
+      "neighbours": [
+        "user-experience-designer",
+        "web-developer"
+      ]
+    }
+  },
+  "salarySeed": {
+    "software-developer": {
+      "mare": [
+        8000,
+        14000
+      ],
+      "mic": [
+        6500,
+        11000
+      ]
+    },
+    "web-developer": {
+      "mare": [
+        6000,
+        11000
+      ],
+      "mic": [
+        5000,
+        9000
+      ]
+    },
+    "user-interface-developer": {
+      "mare": [
+        7000,
+        12000
+      ],
+      "mic": [
+        6000,
+        10000
+      ]
+    },
+    "mobile-application-developer": {
+      "mare": [
+        7500,
+        13000
+      ],
+      "mic": [
+        6000,
+        10500
+      ]
+    },
+    "software-tester": {
+      "mare": [
+        5500,
+        9000
+      ],
+      "mic": [
+        4500,
+        7500
+      ]
+    },
+    "data-analyst": {
+      "mare": [
+        6000,
+        10000
+      ],
+      "mic": [
+        5000,
+        8500
+      ]
+    },
+    "business-analyst": {
+      "mare": [
+        7000,
+        11000
+      ],
+      "mic": [
+        6000,
+        9000
+      ]
+    },
+    "data-engineer": {
+      "mare": [
+        9000,
+        15000
+      ],
+      "mic": [
+        7500,
+        12000
+      ]
+    },
+    "devops-engineer": {
+      "mare": [
+        10000,
+        16000
+      ],
+      "mic": [
+        8000,
+        13000
+      ]
+    },
+    "ict-system-administrator": {
+      "mare": [
+        5500,
+        9000
+      ],
+      "mic": [
+        4500,
+        7500
+      ]
+    },
+    "ict-help-desk-agent": {
+      "mare": [
+        3800,
+        5500
+      ],
+      "mic": [
+        3300,
+        4800
+      ]
+    },
+    "project-manager": {
+      "mare": [
+        8000,
+        13000
+      ],
+      "mic": [
+        6500,
+        10500
+      ]
+    },
+    "ict-project-manager": {
+      "mare": [
+        8000,
+        13000
+      ],
+      "mic": [
+        6500,
+        10500
+      ]
+    },
+    "product-manager": {
+      "mare": [
+        9000,
+        15000
+      ],
+      "mic": [
+        7000,
+        12000
+      ]
+    },
+    "scrum-master": {
+      "mare": [
+        8000,
+        12000
+      ],
+      "mic": [
+        6500,
+        10000
+      ]
+    },
+    "user-interface-designer": {
+      "mare": [
+        5500,
+        9000
+      ],
+      "mic": [
+        4500,
+        7500
+      ]
+    },
+    "user-experience-designer": {
+      "mare": [
+        6000,
+        10000
+      ],
+      "mic": [
+        5000,
+        8000
+      ]
+    }
+  }
 }

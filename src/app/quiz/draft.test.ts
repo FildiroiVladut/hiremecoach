@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseCvText, toCvImport } from "@/lib/cv/rules";
-import { emptyDraft, exampleDraft } from "./draft";
+import { emptyDraft, exampleDraft, withLandingDomain } from "./draft";
 import { applyCvImport } from "./master";
 
 const NOW = new Date(2026, 11, 10);
@@ -72,5 +72,23 @@ describe("applyCvImport", () => {
     expect(d.about.languages).toBe(before.about.languages);
     expect(d.skills.filter((s) => s.name === "Negociere")).toHaveLength(1);
     expect(d.cv.pdfName).toBe("cv.pdf");
+  });
+});
+
+describe("F1: arriving from the landing Dial", () => {
+  it("picks the field and opens the Domenii step", () => {
+    const r = withLandingDomain(emptyDraft(), "hospitality");
+    expect(r.draft.domains).toEqual(["hospitality"]);
+    expect(r.step).toBe("domenii");
+  });
+  it("keeps fields already picked and never adds one twice", () => {
+    const d = { ...emptyDraft(), domains: ["software" as const] };
+    expect(withLandingDomain(d, "hospitality").draft.domains).toEqual(["software", "hospitality"]);
+    expect(withLandingDomain(d, "software").draft.domains).toEqual(["software"]);
+  });
+  it("ignores a missing or unknown id", () => {
+    const d = emptyDraft();
+    expect(withLandingDomain(d, null)).toEqual({ draft: d, step: null });
+    expect(withLandingDomain(d, "astronaut")).toEqual({ draft: d, step: null });
   });
 });

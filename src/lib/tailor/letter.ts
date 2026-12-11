@@ -20,8 +20,13 @@ import { proves } from "./select";
  */
 
 type Part = "salutation" | "opener" | "proof" | "gap" | "close" | "signoff";
-type Templates = Record<Lang, Record<Part, string[]>>;
+/** r4 F6: the frames of the two list tones; "cald" is the letter above (hook, proofs in prose, honest gap). */
+type ToneFrames = { direct: { opener: string; list: string; listOwn: string; close: string }; cifre: { opener: string; close: string } };
+type Templates = Record<Lang, Record<Part, string[]>> & { tones: Record<Lang, ToneFrames> };
 const TEMPLATES: Record<string, Templates> = { generic: GENERIC as unknown as Templates, hospitality: HOSPITALITY as unknown as Templates, it: IT as unknown as Templates, "sales-pm": SALES as unknown as Templates };
+
+import type { LetterTone } from "./letterTone";
+export { LETTER_TONES, withTone, type LetterTone } from "./letterTone";
 
 export interface LetterParagraph {
   id: "opener" | "proof" | "gap" | "close";
@@ -39,6 +44,9 @@ export interface Letter {
   signoff: string;
   name: string;
   words: number;
+  /** r4 F6: the tone shown, and each tone's paragraphs (edits kept per tone). "cifre" is absent when the CV has no number. */
+  tone?: LetterTone;
+  tones?: Partial<Record<LetterTone, LetterParagraph[]>>;
 }
 
 export interface LetterOptions {
@@ -219,8 +227,45 @@ export function writeLetter(master: MasterProfile, cv: CvDraft, job: TailorJob, 
     letter.paragraphs[i] = { ...letter.paragraphs[i], text: letter.paragraphs[i].text + add, alternatives: letter.paragraphs[i].alternatives.map((a) => a + add) };
     letter = { ...letter, words: countWords(letter) };
   }
-  return letter;
+
+  // ---- r4 F6: the two list tones, from the same draft. Only the frames are the template's; every line is the person's. ----
+  const F = (TEMPLATES[job.parsed.packId] ?? TEMPLATES.generic).tones[lang];
+  const cap = (t: string) => (t ? t[0].toUpperCase() + t.slice(1) : t);
+  const where = (e: (typeof order)[number]) => (/^freelance$/i.test(e.org) || e.kind === "freelance" ? (lang === "ro" ? "pe cont propriu" : "freelance") : e.org);
+  const plain = (id: LetterParagraph["id"], text: string): LetterParagraph => ({ id, text, alternatives: [], variant: 0, state: "proposed" });
+  // Direct: each must-have a line on the page proves, in the letter's language (the panel's labels are Romanian).
+  const reqName = (reqId: string, ro: string) => (lang === "ro" ? ro : (job.parsed.reqs.find((r) => r.skillId === reqId)?.label ?? ro));
+  const usedLines = new Set<string>();
+  // The person's line when it can be said in the letter's language; else only where it was done (its numbers would prove something else).
+  const asRole = (e: (typeof order)[number]) => (lang === "ro" ? `ca ${e.title} ${at(e)}` : `as ${e.title} ${at(e)}`);
+  const directLines = cv.coverage
+    .flatMap((c) => {
+      const [expId, i] = c.coveredBy?.split(":") ?? [];
+      const e = cv.experiences.find((x) => x.expId === expId);
+      const b = e?.bullets[Number(i)];
+      if (!e || !b || usedLines.has(b.text)) return [];
+      usedLines.add(b.text);
+      const said = quotable(b.text, lang) ? `${lower(b.text).replace(/[.\s]+$/, "")} (${where(e)})` : asRole(e);
+      return [`- ${cap(reqName(c.reqId, c.label))}: ${said}.`];
+    })
+    .slice(0, 3);
+  // Nothing they ask is proven on the page: no "what you ask for", only what was done, from the letter's own proofs.
+  const own = picked.filter((p, k) => proofOf(p.b.text, lang) && picked.findIndex((x) => x.e.expId === p.e.expId) === k).map((p) => `- ${cap(proofOf(p.b.text, lang))} (${where(p.e)}).`);
+  const direct = [
+    plain("opener", fill(F.direct.opener, slots)),
+    plain("proof", directLines.length ? [F.direct.list, ...directLines].join("\n") : [F.direct.listOwn, ...own].join("\n")),
+    plain("close", fill(F.direct.close, slots)),
+  ];
+  // Cu cifre: up to four of the person's lines that carry a number, one per experience first.
+  const numbered = ranked.filter((r) => r.b.hasFact && proofOf(r.b.text, lang));
+  const firstPerExp = numbered.filter((r, k) => numbered.findIndex((x) => x.e.expId === r.e.expId) === k);
+  const figures = [...firstPerExp, ...numbered.filter((r) => !firstPerExp.includes(r))].slice(0, 4);
+  const cifre = figures.length
+    ? [plain("opener", fill(F.cifre.opener, slots)), plain("proof", figures.map((r) => `- ${cap(proofOf(r.b.text, lang))} (${where(r.e)}).`).join("\n")), plain("close", fill(F.cifre.close, slots))]
+    : undefined;
+  return { ...letter, tone: "cald", tones: { direct, cald: letter.paragraphs, ...(cifre ? { cifre } : {}) } };
 }
+
 
 export const countWords = (l: Pick<Letter, "salutation" | "paragraphs" | "signoff" | "name">) => words([l.salutation, ...l.paragraphs.map((p) => p.text), l.signoff, l.name].join(" "));
 

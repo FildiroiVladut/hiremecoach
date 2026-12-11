@@ -19,3 +19,29 @@ describe("UI copy", () => {
     expect(hits(/[pP]utere|PUTERE/)).toEqual([]);
   });
 });
+
+describe("Selection accent (F0)", () => {
+  // The Dial draws its selected stroke; the CV paper module (CvSheet) may use it from F3 on.
+  const allowed = ["src/components/DomainDial.tsx", "src/components/CvSheet.tsx"];
+  const orange = /--acc\b|#ff5a1f|255[ _,]+90[ _,]+31/i;
+
+  it("--acc and its orange appear in components only in the Dial and the CV paper", () => {
+    expect(hits(orange).filter((h) => !allowed.some((a) => h.startsWith(a)))).toEqual([]);
+  });
+  it("in globals.css the orange lives only in the token, the sel-* utilities and the edited field", () => {
+    const css = readFileSync("src/app/globals.css", "utf8");
+    // Walk the rules: every block whose body mentions the orange must be one of these.
+    const owners = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter(([, , body]) => orange.test(body))
+      .map(([, sel]) => sel.trim().split("\n").pop()!.trim());
+    expect(owners).toEqual([
+      ":root",
+      "@utility sel-line",
+      "@utility sel-line-framed",
+      "@utility sel-card",
+      "@utility sel-row",
+      "@utility sel-seg",
+      ".field:focus",
+    ]);
+  });
+});

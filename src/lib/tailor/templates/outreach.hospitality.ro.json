@@ -1,0 +1,14 @@
+{
+ "subject": "Candidatură spontană: {role}",
+ "body": [
+  "Bună ziua,",
+  "",
+  "Sunt {role} cu {years} în bucătării profesionale.",
+  "{numbers}",
+  "Știu că la {company} se angajează des pentru bucătărie și aș vrea să vă cunosc, chiar dacă acum nu aveți un anunț deschis.",
+  "Pot începe {availability} și pot veni la o probă de gătit oricând vă convine.",
+  "",
+  "Mulțumesc,"
+ ],
+ "numbers": "Câteva cifre din bucătăriile mele: {facts}."
+}

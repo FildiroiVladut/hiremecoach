@@ -12,7 +12,8 @@ type Search = Promise<{ lang?: string | string[] }>;
 
 export default function TailorPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Search }) {
   return (
-    <main className="mx-auto max-w-[1200px] px-4 pt-4 pb-24 sm:px-10">
+    // Print: nothing around the paper, so the A4 sheet starts at the page's corner.
+    <main className="mx-auto max-w-[1360px] px-4 pt-4 pb-24 sm:px-10 print:m-0 print:max-w-none print:p-0">
       <Suspense fallback={<p className="label">Pregătesc CV-ul…</p>}>
         <TailorView params={params} searchParams={searchParams} />
       </Suspense>

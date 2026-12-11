@@ -32,6 +32,40 @@
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/*
+ * Selection accent (r4 F0). Orange means one thing only: "this is what is
+ * selected or active". It never colours text, badges, buttons or backgrounds;
+ * the only other users are the Dial's selected stroke and the CV paper.
+ * Keep --acc out of every other file (src/app/copy.test.ts checks it).
+ */
+:root {
+  --acc: #ff5a1f;
+}
+/* Active tab, step or segmented option: a 2px line along the bottom. */
+@utility sel-line {
+  box-shadow: inset 0 -2px 0 var(--acc);
+}
+/* Same line on a control that also keeps its 1px frame (step bar, tabs). */
+@utility sel-line-framed {
+  box-shadow:
+    inset 0 -2px 0 var(--acc),
+    inset 0 0 0 1px rgb(235 232 225 / 0.2);
+}
+/* Selected card, or the field being edited. */
+@utility sel-card {
+  box-shadow:
+    inset 0 0 0 1px rgb(255 90 31 / 0.75),
+    0 0 0 3px rgb(255 90 31 / 0.1);
+}
+/* Active row in a list: a 2px bar on the left. */
+@utility sel-row {
+  box-shadow: inset 2px 0 0 var(--acc);
+}
+/* Current stage segment in a progress track. */
+@utility sel-seg {
+  background: var(--acc);
+}
+
 /* Glass card. */
 @utility neu {
   background: rgb(14 14 16 / 0.55);
@@ -132,6 +166,22 @@
     word-spacing: 0.18em;
     color: var(--color-bone);
   }
+  /*
+   * Type scale (r4 F0), one step down from the first design. Only the landing
+   * H1 and the quiz step titles stay big; everything else uses these sizes.
+   */
+  .t-hero {
+    font-size: clamp(40px, 5vw, 64px);
+    line-height: 0.95;
+  }
+  .t-page {
+    font-size: clamp(30px, 2.4vw, 34px);
+    line-height: 1;
+  }
+  .t-num {
+    font-size: 30px;
+    line-height: 1;
+  }
   /* Anything else set in the condensed face keeps its word spaces too. */
   .font-display {
     word-spacing: 0.18em;
@@ -151,10 +201,13 @@
       box-shadow 0.25s,
       background 0.25s;
   }
+  /* The field being edited is a selection: accent outline (F0). */
   .field:focus {
     outline: none;
     background: rgb(255 255 255 / 0.07);
-    box-shadow: inset 0 0 0 1px var(--color-bone);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 90 31 / 0.75),
+      0 0 0 3px rgb(255 90 31 / 0.1);
   }
   .label {
     @apply flex flex-col gap-2 font-mono text-[11px] font-normal uppercase text-muted;
@@ -485,25 +538,81 @@
   .map-marker.ghost-drag, [data-intro] .map-marker.ghost-drag { animation: none; }
 }
 
-/* ---------- Tailor screen: one clean, ATS-friendly column on paper ---------- */
+/* ---------- CV Atelier: the paper (r4 F3) ----------
+ * One A4 sheet, coloured only by its own --cv-* variables (set on .cv-paper
+ * from the chosen profile), so switching a profile never touches the app.
+ * Printing uses the same element at 1:1: the PDF is the preview.
+ */
+.cv-paper {
+  font-family: var(--cv-font);
+  font-size: var(--cv-size);
+  line-height: var(--cv-lh);
+  color: #1d1d1d;
+  background: #fff;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.cv-paper .cv-side {
+  background: var(--cv-side);
+}
+.cv-paper .cv-acc {
+  color: var(--cv-acc);
+}
+.cv-paper .cv-name {
+  font-family: var(--cv-head);
+  font-stretch: var(--cv-head-stretch);
+  font-weight: 800;
+  font-size: 3.2em;
+  line-height: 1.02;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  word-spacing: normal;
+  color: var(--cv-acc);
+}
+.cv-paper .cv-h {
+  margin: var(--cv-gap) 0 0.45em;
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid var(--cv-line);
+  font-family: var(--cv-head);
+  font-stretch: var(--cv-head-stretch);
+  font-size: 0.86em;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.14em;
+  word-spacing: normal;
+  text-transform: uppercase;
+  color: var(--cv-acc);
+}
+.cv-paper .cv-block + .cv-block {
+  margin-top: calc(var(--cv-gap) * 0.6);
+}
+.cv-paper [contenteditable="true"] {
+  outline: none;
+  cursor: text;
+}
+.cv-paper [contenteditable="true"]:hover {
+  background: rgb(0 0 0 / 0.035);
+}
+.cv-paper [contenteditable="true"]:empty::before {
+  content: attr(data-placeholder);
+  color: #9a9ca3;
+}
 @media print {
-  .print-ats {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  .cv-stage {
     padding: 0 !important;
-    background: #fff !important;
-    font-family: Arial, Helvetica, sans-serif !important;
-    font-size: 11pt;
-    color: #000 !important;
-  }
-  .print-ats * {
-    color: #000 !important;
-    background: transparent !important;
-    font-family: Arial, Helvetica, sans-serif !important;
-  }
-  .print-ats input {
+    background: none !important;
     border: 0 !important;
   }
-  .print-ats ~ *,
-  main > div > div.grid {
-    display: block !important;
+  .cv-fit {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  .cv-scale {
+    transform: none !important;
+    box-shadow: none !important;
   }
 }

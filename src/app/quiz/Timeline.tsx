@@ -107,7 +107,7 @@ function Block({
         isNew
           ? "bg-[rgb(235_232_225/0.04)] text-bone outline-2 -outline-offset-2 outline-dashed outline-bone"
           : `bg-bone text-[#0a0a0a] ${vertical ? "border-b-[3px]" : "border-r-[3px]"} border-[#121211]`
-      } ${selected ? "!outline-2 !outline-offset-[3px] !outline-solid !outline-bone" : ""} ${delay !== undefined ? "tl-drop" : ""} ${
+      } ${selected ? "sel-card" : ""} ${delay !== undefined ? "tl-drop" : ""} ${
         props.absorbing.has(e.id) ? "tl-absorb" : ""
       }`}
       style={{
@@ -493,7 +493,7 @@ export function TimelineTall(props: TimelineProps) {
                     document.getElementById(`tl-tab-${tabs[j]}`)?.focus();
                   }
                 }}
-                className={`min-h-11 cursor-pointer border-0 px-3 font-mono text-[11px] uppercase tracking-[0.12em] ${l === lane ? "bg-bone text-[#0a0a0a]" : "bg-[#1a1918] text-body"}`}
+                className={`min-h-11 cursor-pointer border-0 px-3 font-mono text-[11px] uppercase tracking-[0.12em] ${l === lane ? "bg-bone text-[#0a0a0a] sel-line" : "bg-[#1a1918] text-body"}`}
               >
                 {laneName(l)} {n}
               </button>

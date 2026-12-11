@@ -45,7 +45,7 @@ async function JobView({ params }: { params: Promise<{ id: string }> }) {
           </p>
         </div>
         <div className="neu flex min-w-40 flex-col items-center rounded-none px-6 py-4">
-          <span className="font-display text-[40px] font-bold text-accent-ink">{match.score}</span>
+          <span className="font-display t-num font-bold text-accent-ink">{match.score}</span>
           <span className="text-xs text-muted">potrivire din 100</span>
         </div>
       </section>

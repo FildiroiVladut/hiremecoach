@@ -1,4 +1,5 @@
 import { jobLang, type Lang } from "./lang";
+import { detectApplyEmail } from "@/lib/jobs/extract";
 import "server-only";
 import { and, desc, eq } from "drizzle-orm";
 import { PACKS } from "@/data/packs";
@@ -12,15 +13,19 @@ import type { StudentStatus } from "@/lib/quiz/about";
 import { applyLearned, editsOf } from "./learn";
 import { writeLetter, type Letter } from "./letter";
 import { studentJob } from "./student";
+import { parseStyle, type CvStyle } from "./style";
 
 /** What the tailor page needs: the job, the match, a fresh draft and the newest locked version, if any. */
 export interface TailorView {
-  job: { id: number; title: string; company: string; location: string; url: string };
+  /** applyEmail: the address the ad asks for, when it names one (F5 prefills "Către"). */
+  job: { id: number; title: string; company: string; location: string; url: string; applyEmail: string | null };
+  /** The profile's city: the paper's first contact line until the person types another. */
+  city: string | null;
   match: JobMatch;
   /** The ad's language: the CV's unless the person chose another. */
   adLang: Lang;
   draft: { cv: CvDraft; letter: Letter };
-  locked: { version: number; cv: CvDraft; letter: Letter; lockedAt: string } | null;
+  locked: { version: number; cv: CvDraft; letter: Letter; style: CvStyle; photo: string | null; lockedAt: string } | null;
   status: string | null;
   /** A student-only ad: what gave it away, and the person's status (null = never said). */
   student: { why: string; status: StudentStatus | null } | null;
@@ -63,11 +68,12 @@ export async function loadTailor(userId: string, jobId: number, lang?: Lang): Pr
   });
   const l = lockedRow[0];
   return {
-    job: { id: row.id, title: row.title, company: row.company, location: row.location, url: row.url },
+    job: { id: row.id, title: row.title, company: row.company, location: row.location, url: row.url, applyEmail: detectApplyEmail(row.raw.text) },
+    city: master.city ?? null,
     match,
     adLang: jobLang(`${row.title}\n${row.raw.text}`),
     draft: { cv, letter },
-    locked: l ? { version: l.version, cv: l.cv, letter: l.letter, lockedAt: l.lockedAt.toISOString() } : null,
+    locked: l ? { version: l.version, cv: l.cv, letter: l.letter, style: parseStyle(l.style), photo: l.photo ?? null, lockedAt: l.lockedAt.toISOString() } : null,
     status: pipe[0]?.status ?? null,
     student: (() => {
       const s = studentJob(row.title, row.raw.text);
@@ -77,7 +83,7 @@ export async function loadTailor(userId: string, jobId: number, lang?: Lang): Pr
 }
 
 /** "Lock it in": a new version, and the application moves to Tailored (never backwards from Applied or later). */
-export async function lockTailored(userId: string, jobId: number, cv: CvDraft, letter: Letter, suggested: CvDraft) {
+export async function lockTailored(userId: string, jobId: number, cv: CvDraft, letter: Letter, suggested: CvDraft, style: CvStyle | null = null, photo: string | null = null) {
   const db = await getDb();
   const [prev] = await db
     .select({ version: schema.tailored.version })
@@ -88,7 +94,7 @@ export async function lockTailored(userId: string, jobId: number, cv: CvDraft, l
   const [row] = await db
     .insert(schema.tailored)
     // The edits against the suggestion travel with the CV: the next draft for a similar job learns from them.
-    .values({ userId, jobId, version: (prev?.version ?? 0) + 1, cv: { ...cv, edits: editsOf(suggested, cv) }, letter })
+    .values({ userId, jobId, version: (prev?.version ?? 0) + 1, cv: { ...cv, edits: editsOf(suggested, cv) }, letter, style, photo })
     .returning();
   const [pipe] = await db.select({ status: schema.pipeline.status }).from(schema.pipeline).where(and(eq(schema.pipeline.userId, userId), eq(schema.pipeline.jobId, jobId)));
   if (!pipe || pipe.status === "saved" || pipe.status === "skipped") await decide(userId, jobId, { status: "tailored" });

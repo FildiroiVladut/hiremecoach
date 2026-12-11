@@ -69,7 +69,8 @@ export function withActivities(exp: DraftExperience, activities: string[], lang:
   return own ? { activities } : { activities, description: summaryFrom(activities, lang), descriptionAuto: true };
 }
 
-export function ActivityChips({ exp, onChange }: { exp: DraftExperience; lang?: Lang; onChange: (p: Partial<DraftExperience>) => void }) {
+/** `compact`: the Spec sheet's scale (F2), 14 px chips; the Deck keeps the big ones. */
+export function ActivityChips({ exp, onChange, compact = false }: { exp: DraftExperience; lang?: Lang; onChange: (p: Partial<DraftExperience>) => void; compact?: boolean }) {
   // The chips speak the UI's language (Romanian), whatever the CV's (B4).
   const lang: Lang = "ro";
   const picked = exp.activities ?? [];
@@ -78,8 +79,8 @@ export function ActivityChips({ exp, onChange }: { exp: DraftExperience; lang?: 
   const hits = activityHits({ ...exp, sector });
   const toggle = (a: string) => onChange(withActivities(exp, picked.includes(a) ? picked.filter((x) => x !== a) : [...picked, a], lang));
   return (
-    <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-1 gap-[3px] sm:grid-cols-3">
+    <div className={`flex flex-col ${compact ? "gap-2" : "gap-3"}`}>
+      <div className={`grid grid-cols-1 sm:grid-cols-3 ${compact ? "gap-1" : "gap-[3px]"}`}>
         {[...picked, ...offered].map((a) => {
           const on = picked.includes(a);
           return (
@@ -88,7 +89,7 @@ export function ActivityChips({ exp, onChange }: { exp: DraftExperience; lang?: 
               type="button"
               aria-pressed={on}
               onClick={() => toggle(a)}
-              className={`display min-h-14 cursor-pointer border-0 px-3 py-2 text-left text-[clamp(1rem,1.6vw,1.35rem)] leading-tight ${on ? "bg-bone text-[#0a0a0a]" : "bg-[#2b2a27] text-bone hover:bg-[#34332f]"}`}
+              className={`display cursor-pointer border-0 text-left leading-tight ${compact ? "min-h-10 px-2.5 py-1.5 text-[14px]" : "min-h-14 px-3 py-2 text-[clamp(1rem,1.6vw,1.35rem)]"} ${on ? "bg-bone text-[#0a0a0a] sel-line" : "bg-[#2b2a27] text-bone hover:bg-[#34332f]"}`}
             >
               <span aria-hidden="true">{on ? "✓ " : "+ "}</span>
               {a}
@@ -97,12 +98,12 @@ export function ActivityChips({ exp, onChange }: { exp: DraftExperience; lang?: 
         })}
       </div>
       {hits.length > 0 && (
-        <p className="caption m-0">
+        <p className={`caption m-0 ${compact ? "!text-[9px]" : ""}`}>
           Sugerate din {hits.map((h) => `„${h}”`).join(hits.length > 1 ? ", " : "").replace(/, („[^”]+”)$/, " și $1")}
         </p>
       )}
       <input
-        className="field"
+        className={`field ${compact ? "!py-2 !text-[13px]" : ""}`}
         placeholder="+ cu cuvintele tale… (Enter)"
         aria-label="Adaugă o activitate cu cuvintele tale"
         onKeyDown={(e) => {
@@ -170,7 +171,7 @@ export function LikedBars({
               aria-label={`${n} din 5: ${name}`}
               tabIndex={-1}
               onClick={() => onChange(n)}
-              className={`flex-1 cursor-pointer transition-colors ${on ? "border-0 bg-bone" : shade ? "border border-dashed border-bone/60 bg-[#2b2a27]" : "border-0 bg-[#2b2a27] hover:bg-[#34332f]"} ${value === n ? "outline-2 outline-offset-4 outline-bone" : ""}`}
+              className={`flex-1 cursor-pointer transition-colors ${on ? "border-0 bg-bone" : shade ? "border border-dashed border-bone/60 bg-[#2b2a27]" : "border-0 bg-[#2b2a27] hover:bg-[#34332f]"} ${value === n ? "sel-card" : ""}`}
               style={{ height: `${(base + step * i) * 100}%` }}
             />
           );
@@ -193,7 +194,7 @@ export const durationLabel = durationText;
  * The period as a track with two handles. Handles snap to months; arrows move
  * the focused one by a month, Shift+arrows by a year; "Încă acolo" ends it now.
  */
-export function RangeTrack({ exp, from, onChange, name, now = new Date() }: { exp: DraftExperience; from: number; onChange: (p: Partial<DraftExperience>) => void; name?: string; now?: Date }) {
+export function RangeTrack({ exp, from, onChange, name, now = new Date(), compact = false }: { exp: DraftExperience; from: number; onChange: (p: Partial<DraftExperience>) => void; name?: string; now?: Date; compact?: boolean }) {
   const track = useRef<HTMLDivElement>(null);
   const lo = from * 12;
   const hi = now.getFullYear() * 12 + now.getMonth();
@@ -236,10 +237,10 @@ export function RangeTrack({ exp, from, onChange, name, now = new Date() }: { ex
 
   return (
     <div className="flex flex-col gap-2">
-      <div ref={track} className="relative h-14 bg-[#121211]">
+      <div ref={track} className={`relative bg-[#121211] ${compact ? "h-8" : "h-14"}`}>
         {has && (
           <div className="absolute inset-y-0 flex items-center overflow-hidden bg-bone px-3" style={{ left: `${pct(start)}%`, width: `${Math.max(pct(end + 1) - pct(start), 1)}%` }}>
-            <span className="display truncate text-[15px] text-[#0a0a0a]">{name}</span>
+            <span className={`display truncate text-[#0a0a0a] ${compact ? "text-[12px]" : "text-[15px]"}`}>{name}</span>
           </div>
         )}
         {(["start", "end"] as const).map((w) => (
@@ -260,7 +261,7 @@ export function RangeTrack({ exp, from, onChange, name, now = new Date() }: { ex
             <span className="block h-2 w-0.5 bg-bone" />
             {(y === from || y === now.getFullYear() || years.length < 14 || y % 2 === 0) && (
               // On a phone only every other year has room for its label.
-              <span className={`label pl-1 !text-[10px] ${y !== from && y !== now.getFullYear() && y % 2 !== 0 ? "max-md:hidden" : ""} ${y === now.getFullYear() - 1 ? "max-md:hidden" : ""}`}>{y}</span>
+              <span className={`label pl-1 ${compact ? "!text-[8px]" : "!text-[10px]"} ${y !== from && y !== now.getFullYear() && y % 2 !== 0 ? "max-md:hidden" : ""} ${y === now.getFullYear() - 1 ? "max-md:hidden" : ""}`}>{y}</span>
             )}
           </span>
         ))}

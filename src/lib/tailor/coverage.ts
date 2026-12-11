@@ -39,3 +39,20 @@ export function coverCount(cover: readonly Cover[]): CoverCount {
   const line = `${covered} din ${total} acoperite${covered ? ` · ${confirmed} ${confirmed === 1 ? "confirmat" : "confirmate"}` : ""}`;
   return { total, covered, confirmed, line };
 }
+
+/**
+ * "Potrivire 72 → 91", live (r4 F3/F4). The match score was computed on the
+ * suggestion; every requirement the page covers on top of it closes part of
+ * the gap to 100, every one it loses takes back its share. Unchanged
+ * coverage gives the score back as it was.
+ */
+export function liveScore(base: number, before: Pick<CoverCount, "total" | "covered">, now: Pick<CoverCount, "covered">): number {
+  if (!before.total) return base;
+  const delta = now.covered - before.covered;
+  if (delta > 0) {
+    const open = before.total - before.covered;
+    return Math.min(100, Math.round(base + ((100 - base) * delta) / Math.max(open, 1)));
+  }
+  if (delta < 0) return Math.max(0, Math.round(base + (base * delta) / Math.max(before.covered, 1)));
+  return base;
+}

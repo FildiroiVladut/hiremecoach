@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { decodeEntities, toText } from "./html";
 import { iso, type Ctx, type SourcedJob } from "./types";
+import { classifyHead } from "../freshness";
 
 /**
  * A job the person brings: pasted text, or the one URL they gave (eJobs,
@@ -107,6 +108,7 @@ export function readPage(html: string, url: string): SourcedJob | null {
       text: toText(str(p.description)),
       postedAt: iso(str(p.datePosted)),
       remote: str(p.jobLocationType) === "TELECOMMUTE",
+      ...(iso(str(p.validThrough)) ? { validThrough: iso(str(p.validThrough)) } : {}),
       ...(salaryOf(p.baseSalary) ? { salaryText: salaryOf(p.baseSalary) } : {}),
     };
   }
@@ -129,10 +131,11 @@ export const isPrivateAddress = (ip: string) => {
 };
 
 export type Lookup = (host: string) => Promise<string[]>;
-const dnsLookup: Lookup = async (host) => (await (await import("node:dns/promises")).lookup(host, { all: true })).map((a) => a.address);
+export const dnsLookup: Lookup = async (host) => (await (await import("node:dns/promises")).lookup(host, { all: true })).map((a) => a.address);
 
 const MAX_BYTES = 1_000_000;
 const BLOCKED = "This site doesn't let us read it. Paste the text instead.";
+const CLOSED = "Anunțul pare închis: pagina lui nu mai există sau te trimite la lista de joburi.";
 
 /** Fetches the one page the person gave. Only public http(s) hosts; redirects are checked one by one. */
 export async function fetchPage(raw: string, ctx: Ctx, lookup: Lookup = dnsLookup): Promise<PasteResult> {
@@ -153,6 +156,8 @@ export async function fetchPage(raw: string, ctx: Ctx, lookup: Lookup = dnsLooku
         headers: { "user-agent": "Mozilla/5.0 (compatible; HireMeCoach; one page the user pasted)", accept: "text/html" },
         cache: "no-store",
       });
+      // D2: a page that is gone, or now sends you to the job list, is a closed ad.
+      if (classifyHead(res.status, res.headers.get("location"), url.toString()) === "closed") return { state: "blocked", reason: CLOSED };
       if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
         url = new URL(res.headers.get("location")!, url);
         continue;

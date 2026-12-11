@@ -1,0 +1,39 @@
+{
+ "_todo": "TODO(Vladimir): replace the 3 placeholders with ~20 real București employers (public company sites only: no personal names, no scraped emails), set checkedAt to the day you checked each site, and drop \"placeholder\".",
+ "pack": "hospitality",
+ "types": {
+  "grup-premium": "Grup de restaurante premium",
+  "lant": "Lanț cu bucătărie centrală / dark kitchens",
+  "hotel": "Hotel sau resort",
+  "catering": "Catering și evenimente"
+ },
+ "employers": [
+  {
+   "name": "Exemplu · grup de restaurante premium",
+   "type": "grup-premium",
+   "city": "București",
+   "url": "",
+   "why": "Grupurile cu mai multe restaurante își mută oamenii între locații și angajează șefi de bucătărie fără anunț public.",
+   "checkedAt": null,
+   "placeholder": true
+  },
+  {
+   "name": "Exemplu · hotel care deschide curând",
+   "type": "hotel",
+   "city": "București",
+   "url": "",
+   "why": "Un hotel nou își face brigada cu luni înainte de deschidere: un chef pre-opening e căutat înainte să existe anunțul.",
+   "checkedAt": null,
+   "placeholder": true
+  },
+  {
+   "name": "Exemplu · firmă de catering",
+   "type": "catering",
+   "city": "București",
+   "url": "",
+   "why": "Cateringul angajează pe sezon de evenimente, prin recomandări și mesaje directe mai des decât prin anunțuri.",
+   "checkedAt": null,
+   "placeholder": true
+  }
+ ]
+}

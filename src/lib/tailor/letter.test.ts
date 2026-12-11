@@ -7,7 +7,7 @@ import JOBS from "@/lib/jobs/__fixtures__/jobs.json";
 import MASTER from "@/lib/jobs/__fixtures__/master-chef-pm.json";
 import PROFILE from "@/lib/jobs/__fixtures__/profile-chef-pm.json";
 import { tailorCv, withIsco, type MasterProfile } from "./cv";
-import { hookOf, letterText, MAX_WORDS, MIN_WORDS, writeLetter } from "./letter";
+import { hookOf, letterText, MAX_WORDS, MIN_WORDS, withTone, writeLetter } from "./letter";
 
 const esco = loadEsco();
 const now = new Date("2026-12-10");
@@ -108,5 +108,56 @@ describe("A4: a CV switched away from the ad's language", () => {
     const cv = tailorCv(base.master, base.resolved, job, match, { packs: PACKS, esco, now, lang: "en" });
     expect(cv.headline).not.toMatch(/Bucătar/);
     expect(letterText(writeLetter(base.master, cv, job, match, {}, now))).not.toMatch(/Bucătar-șef restaurant/);
+  });
+});
+
+describe("F6: three tones", () => {
+  const chef = JOBS.find((j) => j.id === "chef-ro-1")!;
+  const nums = (t: string) => t.match(/\d+(?:[.,]\d+)?/g) ?? [];
+  it.each(JOBS.map((j) => [j.id, j] as const))("%s: direct and cald always, every tone filled, no empty slot", (_, j) => {
+    const { l } = letter(j);
+    expect(l.tone).toBe("cald");
+    expect(l.tones?.direct?.length).toBe(3);
+    expect(l.tones?.cald).toEqual(l.paragraphs);
+    for (const t of ["direct", "cifre"] as const) {
+      const ps = l.tones?.[t];
+      if (!ps) continue;
+      const text = letterText({ ...l, paragraphs: ps });
+      expect(text).not.toMatch(/\{\w+\}|undefined|null|[ \t]{2,}| ,| \.|: \./);
+    }
+  });
+  it("truth rule: every number in Direct and Cu cifre is one the CV draft already says", () => {
+    for (const j of JOBS) {
+      const { l, cv } = letter(j);
+      const own = new Set(nums([cv.summary, ...cv.experiences.flatMap((e) => e.bullets.map((b) => b.text)), cv.years ? String(cv.years) : ""].join(" ") + " " + letterText(l)));
+      for (const t of ["direct", "cifre"] as const) for (const n of nums(letterText({ ...l, paragraphs: l.tones?.[t] ?? [] }))) expect(own.has(n)).toBe(true);
+    }
+  });
+  it("chef ad: Direct names what they ask, with where; Cu cifre lists 2–4 numbers", () => {
+    const { l } = letter(chef);
+    const direct = l.tones!.direct!.map((p) => p.text).join("\n");
+    expect(direct).toMatch(/^Aplic pentru postul de Bucătar-șef/);
+    expect(direct).toMatch(/Ce cereți, am făcut deja:\n- /);
+    // Each line says where: the line quoted with (Org), or, when it can't be said in Romanian, "ca <rol> la <Org>".
+    expect(direct).toMatch(/\n- [^\n]+(?:\(Organizația [A-Z]\)| la Organizația [A-Z])/);
+    expect(direct).not.toMatch(/Bucătărie italiană: am lucrat cu/);
+    expect(direct).toMatch(/probă de gătit/);
+    const lines = l.tones!.cifre![1].text.split("\n");
+    expect(lines.length).toBeGreaterThanOrEqual(2);
+    expect(lines.length).toBeLessThanOrEqual(4);
+    lines.forEach((x) => expect(x).toMatch(/^- .*\d.* \(.+\)\.$/));
+  });
+  it("nothing they ask proven on the page: no 'what you ask for' header", () => {
+    const { l } = letter(JOBS.find((j) => j.id === "it-en-1")!);
+    const d = l.tones!.direct!.map((p) => p.text).join("\n");
+    if (!/What you ask for/.test(d)) expect(d).toMatch(/In short, what I have done:/);
+  });
+  it("switching tone keeps the edits of the one left", () => {
+    const { l } = letter(chef);
+    const edited = { ...l, paragraphs: l.paragraphs.map((p, i) => (i === 0 ? { ...p, text: "Textul meu." } : p)) };
+    const d = withTone(edited, "direct");
+    expect(d.tone).toBe("direct");
+    expect(d.paragraphs[0].text).toMatch(/^Aplic/);
+    expect(withTone(d, "cald").paragraphs[0].text).toBe("Textul meu.");
   });
 });

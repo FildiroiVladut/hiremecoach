@@ -10,6 +10,7 @@ import { STUDENT_STATUS } from "@/lib/quiz/about";
 import { lockTailored, saveLineToProfile, saveStudentStatus } from "@/lib/tailor/store";
 import { markApplied } from "@/lib/jobs/applications";
 import { CvS, LetterS, Text } from "@/lib/tailor/input";
+import { PhotoS, StyleS, type CvStyle } from "@/lib/tailor/style";
 
 async function requireUser() {
   const id = await getUserId();
@@ -17,9 +18,10 @@ async function requireUser() {
   return id;
 }
 
-export async function lockAction(jobId: number, cv: CvDraft, letter: Letter, suggested: CvDraft) {
+/** "Salvează versiunea": the CV, letter, how the paper looks and the photo, as one new version. */
+export async function lockAction(jobId: number, cv: CvDraft, letter: Letter, suggested: CvDraft, style?: CvStyle, photo?: string | null) {
   const userId = await requireUser();
-  return lockTailored(userId, z.number().int().positive().parse(jobId), CvS.parse(cv), LetterS.parse(letter), CvS.parse(suggested));
+  return lockTailored(userId, z.number().int().positive().parse(jobId), CvS.parse(cv), LetterS.parse(letter), CvS.parse(suggested), StyleS.parse(style ?? {}), PhotoS.nullable().parse(photo ?? null));
 }
 
 /** "Ești student?" from the tailor page's warning. */

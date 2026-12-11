@@ -23,6 +23,22 @@ export const moveExperience = (cv: CvDraft, from: number, to: number): CvDraft =
 
 export const moveBullet = (cv: CvDraft, expId: string, from: number, to: number): CvDraft => mapExp(cv, expId, (e) => ({ ...e, bullets: move(e.bullets, from, to) }));
 
+/**
+ * "⇄ Mută" on the paper (r4 F3): the line leaves its experience and joins the
+ * end of another, shown in full. What it proves travels with it; the person
+ * chose the move, so it counts as confirmed.
+ */
+export function moveBulletTo(cv: CvDraft, fromExp: string, i: number, toExp: string): CvDraft {
+  const b = cv.experiences.find((e) => e.expId === fromExp)?.bullets[i];
+  if (!b || fromExp === toExp || !cv.experiences.some((e) => e.expId === toExp)) return cv;
+  const out = mapExp(cv, fromExp, (e) => ({ ...e, bullets: e.bullets.filter((_, k) => k !== i) }));
+  return mapExp(out, toExp, (e) => ({ ...e, mode: "full", collapsed: false, bullets: [...e.bullets, { ...b, state: "confirmed" }] }));
+}
+
+/** B / I on a whole line. */
+export const toggleEmphasis = (cv: CvDraft, expId: string, i: number, which: "bold" | "italic"): CvDraft =>
+  mapExp(cv, expId, (e) => ({ ...e, bullets: e.bullets.map((b, k) => (k === i ? { ...b, [which]: !b[which] } : b)) }));
+
 export const setMode = (cv: CvDraft, expId: string, mode: ExpMode): CvDraft => mapExp(cv, expId, (e) => ({ ...e, mode, collapsed: mode !== "full" }));
 
 /** A line or fact from the profile: it joins its own experience (never another), shown in full. */

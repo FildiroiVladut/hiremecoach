@@ -8,7 +8,7 @@ function H({ n, title, line }: { n: string; title: string; line?: string }) {
   return (
     <div className="mb-5">
       <p className="label m-0 mb-2">{n}</p>
-      <h2 className="m-0 text-[clamp(2.4rem,4vw,3.8rem)]">{title}</h2>
+      <h2 className="t-page m-0">{title}</h2>
       {line && <p className="m-0 mt-2 text-sm text-body">{line}</p>}
     </div>
   );

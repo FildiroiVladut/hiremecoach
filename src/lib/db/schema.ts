@@ -1,5 +1,6 @@
 import type { CvDraft } from "@/lib/tailor/cv";
 import type { Letter } from "@/lib/tailor/letter";
+import type { CvStyle } from "@/lib/tailor/style";
 import {
   boolean,
   index,
@@ -244,6 +245,10 @@ export const jobs = pgTable(
     raw: jsonb("raw").$type<SourcedJob>().notNull(),
     parsed: jsonb("parsed").$type<ParsedJob>(),
     fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+    /** D2: the last HEAD check of a saved or pasted ad's page (at most once a day). */
+    checkedAt: timestamp("checked_at", { withTimezone: true }),
+    /** D2: when that check found the ad gone (404 / 410, or sent to a job list). Kept, never deleted. */
+    closedAt: timestamp("closed_at", { withTimezone: true }),
   },
   (t) => [uniqueIndex("jobs_source_external_idx").on(t.source, t.externalId)],
 );
@@ -336,6 +341,10 @@ export const tailored = pgTable(
     version: integer("version").notNull(),
     cv: jsonb("cv").$type<CvDraft>().notNull(),
     letter: jsonb("letter").$type<Letter>().notNull(),
+    /** How the paper looked (r4 F3 Aspect + Secțiuni); null on versions saved before it. */
+    style: jsonb("style").$type<CvStyle>(),
+    /** The photo as it was at save time (square JPEG data URL), or null. */
+    photo: text("photo"),
     lockedAt: timestamp("locked_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("tailored_user_job_version_idx").on(t.userId, t.jobId, t.version), index("tailored_user_locked_idx").on(t.userId, t.lockedAt)],

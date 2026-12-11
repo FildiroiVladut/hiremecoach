@@ -13,6 +13,7 @@ import { FixList, PlayAndClose } from "./Closing";
 import { Intro } from "./motion";
 import { RedoAnalysis } from "./RedoAnalysis";
 import { fmtDate } from "@/lib/dates";
+import { benchmarkLines, currencyOf, salaryAds } from "@/lib/jobs/benchmarkDb";
 
 export const metadata: Metadata = { title: "Profilul tău" };
 
@@ -50,7 +51,9 @@ async function ProfileView() {
   // Analysed before every source was merged: the same job counted two or three times.
   const repeated = repeatedJobs(profile.quizAnswers.experiences);
   const r = buildResults(data);
-  const [before, saved] = await Promise.all([previousStrength(profile.userId, profile.version), savedForMap(profile.userId)]);
+  const [before, saved, ads] = await Promise.all([previousStrength(profile.userId, profile.version), savedForMap(profile.userId), salaryAds()]);
+  // D3: what each direction pays near the person, one mono line under its row.
+  const salaries = Object.fromEntries(benchmarkLines(ads, r.roles.map((x) => x.role), r.city || null, currencyOf(profile.quizAnswers.about.minSalary)));
 
   return (
     <div className="grid gap-10 lg:grid-cols-[22rem_minmax(0,1fr)]">
@@ -64,7 +67,7 @@ async function ProfileView() {
       {repeated.length > 0 && <RedoAnalysis entries={profile.quizAnswers.experiences.length} repeated={repeated} />}
       <HonestPicture r={r} />
 
-      <Chances roles={r.roles} jobs={saved} />
+      <Chances roles={r.roles} jobs={saved} salaries={salaries} />
 
       <Wall skills={r.skills} />
 

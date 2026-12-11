@@ -342,3 +342,14 @@ export const isBlank = (e: DraftExperience) => !e.role.trim() && !e.description.
 
 /** True when the draft already has filled-in experiences, so importing should ask before replacing them. */
 export const hasExperiences = (d: Draft) => d.experiences.some((e) => !isBlank(e));
+
+/**
+ * Arriving from the landing Dial (`/quiz?domeniu=<id>`): that field is picked
+ * and the quiz opens on its first step so more can be added. An unknown id
+ * changes nothing, and a field already picked is not added twice.
+ */
+export function withLandingDomain(draft: Draft, id: string | null): { draft: Draft; step: StepKey | null } {
+  if (!id || !DOMAINS.some((d) => d.id === id)) return { draft, step: null };
+  const domains = draft.domains.includes(id as DomainId) ? draft.domains : [...draft.domains, id as DomainId];
+  return { draft: { ...draft, domains }, step: "domenii" };
+}

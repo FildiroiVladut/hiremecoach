@@ -85,7 +85,7 @@ describe("B8: feed helpers", () => {
     expect(placeLine("Romania, Germany", true)).toEqual({ text: "Romania, Germany" });
   });
   it("cards from each source join once, best first", () => {
-    const c = (jobId: number, score: number) => ({ jobId, match: { score } });
+    const c = (jobId: number, score: number) => ({ jobId, title: `Job ${jobId}`, company: "Firma", location: "Cluj", match: { score } });
     expect(mergeCards([c(1, 40), c(2, 70)], [c(3, 90), c(1, 55)]).map((x) => [x.jobId, x.match.score])).toEqual([[3, 90], [2, 70], [1, 55]]);
   });
   it("the status line and the sources asked", () => {

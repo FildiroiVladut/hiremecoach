@@ -280,5 +280,425 @@
   "tender management": "gestionarea licitațiilor",
   "upselling": "upselling",
   "waterfall project management": "management de proiect waterfall"
- }
+ },
+  "near": {
+    "key account management": [
+      "clients",
+      "clienți",
+      "accounts",
+      "conturi",
+      "contact",
+      "relationship",
+      "relație"
+    ],
+    "client relations": [
+      "clients",
+      "clienți",
+      "contact",
+      "customers",
+      "needs",
+      "nevoi"
+    ],
+    "project management": [
+      "projects",
+      "proiecte",
+      "tasks",
+      "deadlines",
+      "termene",
+      "track",
+      "coordinated",
+      "coordonat",
+      "plan"
+    ],
+    "project planning": [
+      "plan",
+      "tasks",
+      "deadlines",
+      "termene",
+      "schedule",
+      "milestones"
+    ],
+    "budget management": [
+      "budget",
+      "buget",
+      "costs",
+      "costuri",
+      "suppliers",
+      "stock",
+      "spending"
+    ],
+    "negotiation": [
+      "suppliers",
+      "furnizori",
+      "contracts",
+      "contracte",
+      "prices",
+      "prețuri",
+      "offers",
+      "oferte"
+    ],
+    "lead generation": [
+      "prospecting",
+      "prospectare",
+      "leads",
+      "outreach",
+      "calls",
+      "apeluri"
+    ],
+    "reporting": [
+      "reports",
+      "rapoarte",
+      "kpi",
+      "dashboard",
+      "tracking"
+    ],
+    "communication": [
+      "clients",
+      "team",
+      "echipă",
+      "presented",
+      "prezentat",
+      "contact"
+    ],
+    "customer onboarding": [
+      "onboarding",
+      "clients",
+      "clienți",
+      "setup",
+      "training"
+    ]
+  },
+  "roles": {
+    "sales-account-manager": {
+      "titles": {
+        "ro": [
+          "manager de cont",
+          "key account manager"
+        ],
+        "en": [
+          "account manager",
+          "key account manager"
+        ]
+      },
+      "neighbours": [
+        "sales-manager",
+        "business-development-manager"
+      ]
+    },
+    "business-development-manager": {
+      "titles": {
+        "ro": [
+          "manager dezvoltare afaceri"
+        ],
+        "en": [
+          "business development manager"
+        ]
+      },
+      "neighbours": [
+        "sales-account-manager",
+        "sales-manager"
+      ]
+    },
+    "business-development-representative": {
+      "titles": {
+        "ro": [
+          "reprezentant dezvoltare afaceri"
+        ],
+        "en": [
+          "business development representative"
+        ]
+      },
+      "neighbours": [
+        "commercial-sales-representative"
+      ]
+    },
+    "commercial-sales-representative": {
+      "titles": {
+        "ro": [
+          "agent comercial"
+        ],
+        "en": [
+          "sales development representative"
+        ]
+      },
+      "neighbours": [
+        "sales-representative"
+      ]
+    },
+    "sales-representative": {
+      "titles": {
+        "ro": [
+          "agent vânzări",
+          "reprezentant vânzări"
+        ],
+        "en": [
+          "sales representative"
+        ]
+      },
+      "neighbours": [
+        "sales-consultant",
+        "commercial-sales-representative"
+      ]
+    },
+    "sales-consultant": {
+      "titles": {
+        "ro": [
+          "consultant vânzări"
+        ],
+        "en": [
+          "sales consultant"
+        ]
+      },
+      "neighbours": [
+        "sales-representative"
+      ]
+    },
+    "sales-manager": {
+      "titles": {
+        "ro": [
+          "manager vânzări"
+        ],
+        "en": [
+          "sales manager"
+        ]
+      },
+      "neighbours": [
+        "sales-director",
+        "sales-account-manager"
+      ]
+    },
+    "sales-director": {
+      "titles": {
+        "ro": [
+          "director vânzări"
+        ],
+        "en": [
+          "sales director",
+          "head of sales"
+        ]
+      },
+      "neighbours": [
+        "sales-manager"
+      ]
+    },
+    "sales-engineer": {
+      "titles": {
+        "ro": [
+          "inginer vânzări"
+        ],
+        "en": [
+          "sales engineer",
+          "presales engineer"
+        ]
+      },
+      "neighbours": [
+        "sales-account-manager"
+      ]
+    },
+    "ict-account-manager": {
+      "titles": {
+        "ro": [
+          "customer success manager"
+        ],
+        "en": [
+          "customer success manager"
+        ]
+      },
+      "neighbours": [
+        "sales-account-manager"
+      ]
+    },
+    "project-manager": {
+      "titles": {
+        "ro": [
+          "manager de proiect"
+        ],
+        "en": [
+          "project manager"
+        ]
+      },
+      "neighbours": [
+        "project-coordinator",
+        "programme-manager"
+      ]
+    },
+    "project-coordinator": {
+      "titles": {
+        "ro": [
+          "coordonator proiect"
+        ],
+        "en": [
+          "project coordinator"
+        ]
+      },
+      "neighbours": [
+        "project-manager",
+        "project-support-officer"
+      ]
+    },
+    "programme-manager": {
+      "titles": {
+        "ro": [
+          "manager de program"
+        ],
+        "en": [
+          "program manager"
+        ]
+      },
+      "neighbours": [
+        "project-manager"
+      ]
+    },
+    "project-support-officer": {
+      "titles": {
+        "ro": [
+          "asistent manager proiect"
+        ],
+        "en": [
+          "pmo analyst"
+        ]
+      },
+      "neighbours": [
+        "project-coordinator"
+      ]
+    },
+    "marketing-manager": {
+      "titles": {
+        "ro": [
+          "manager marketing"
+        ],
+        "en": [
+          "marketing manager"
+        ]
+      },
+      "neighbours": [
+        "marketing-specialist"
+      ]
+    },
+    "marketing-specialist": {
+      "titles": {
+        "ro": [
+          "specialist marketing"
+        ],
+        "en": [
+          "marketing specialist"
+        ]
+      },
+      "neighbours": [
+        "marketing-manager"
+      ]
+    }
+  },
+  "salarySeed": {
+    "sales-representative": {
+      "mare": [
+        3500,
+        6000
+      ],
+      "mic": [
+        3000,
+        5000
+      ]
+    },
+    "commercial-sales-representative": {
+      "mare": [
+        3500,
+        6000
+      ],
+      "mic": [
+        3000,
+        5000
+      ]
+    },
+    "sales-consultant": {
+      "mare": [
+        3500,
+        6000
+      ],
+      "mic": [
+        3000,
+        5000
+      ]
+    },
+    "sales-account-manager": {
+      "mare": [
+        6000,
+        10000
+      ],
+      "mic": [
+        5000,
+        8000
+      ]
+    },
+    "sales-manager": {
+      "mare": [
+        8000,
+        13000
+      ],
+      "mic": [
+        6500,
+        10000
+      ]
+    },
+    "business-development-manager": {
+      "mare": [
+        8000,
+        14000
+      ],
+      "mic": [
+        6500,
+        11000
+      ]
+    },
+    "ict-account-manager": {
+      "mare": [
+        6500,
+        10000
+      ],
+      "mic": [
+        5500,
+        8500
+      ]
+    },
+    "project-manager": {
+      "mare": [
+        7000,
+        12000
+      ],
+      "mic": [
+        5500,
+        9500
+      ]
+    },
+    "project-coordinator": {
+      "mare": [
+        5000,
+        7500
+      ],
+      "mic": [
+        4200,
+        6500
+      ]
+    },
+    "marketing-specialist": {
+      "mare": [
+        4500,
+        7000
+      ],
+      "mic": [
+        3800,
+        6000
+      ]
+    },
+    "marketing-manager": {
+      "mare": [
+        7500,
+        12000
+      ],
+      "mic": [
+        6000,
+        9500
+      ]
+    }
+  }
 }

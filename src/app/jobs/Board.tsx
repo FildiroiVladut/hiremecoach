@@ -5,7 +5,10 @@ import type { Board, Card, SourceDraw } from "@/lib/jobs/board";
 import type { JobScope } from "@/lib/jobs/sources/types";
 import { ScopeChips } from "@/components/ScopeChips";
 import { mergeCards, placeLine, splitDeck, statusLine, type SourceState } from "@/lib/jobs/feed";
-import { confirmAction, decideAction, drawAction, pasteAction } from "./actions";
+import { adAge } from "@/lib/jobs/freshness";
+import { confirmAction, decideAction, drawAction, pasteAction, saveOutreachAction } from "./actions";
+import { forCompany, THIN_DECK, type Employer } from "@/lib/jobs/outreach";
+import type { HiddenMarket } from "@/lib/jobs/board";
 import { FILTERS_KEY, hiddenBy, proposal, readJson, REASONS, SKIPS_KEY, type Filters, type Proposal, type Reason, type SkipLog } from "./filters";
 
 /**
@@ -237,6 +240,20 @@ export function JobBoard({ initial }: { initial: Board }) {
         <p className="label m-0 min-w-0 flex-1 basis-64">
           {!visible.length && loading ? "Caut joburi" : `${visible.length} ${visible.length === 1 ? "job" : "joburi"}`}
           {board.roles.length > 0 ? ` pentru ${board.roles.join(", ")}` : ""}
+          {board.narrowed && <span className="mt-1 block !text-[9px]">Căutare restrânsă azi: limită Jooble</span>}
+          {board.floorNote && (
+            <span className="mt-1 block !text-[9px]" data-floor-note>
+              {board.floorNote}{" "}
+              <a href="#piata-ascunsa" className="underline">
+                Vezi angajatorii ↓
+              </a>
+            </span>
+          )}
+          {board.salary && (
+            <span className="mt-1 block !text-[9px]" data-salary title="Din anunțurile cu salariu din ultimele 90 de zile. Brutul e trecut în net (× 0,585); unde anunțul nu spune, îl luăm ca net.">
+              {board.salary}
+            </span>
+          )}
           {board.sources.length > 0 && (
             <span className="mt-1 block !text-[9px]" aria-live="polite" data-feed-status>
               {statusLine(board.sources.map((s) => ({ name: s.name, state: states[s.id] ?? "wait" })))}
@@ -254,7 +271,7 @@ export function JobBoard({ initial }: { initial: Board }) {
         </p>
         <div className="flex shrink-0 gap-1" role="group" aria-label="Vizualizare">
           {(["deck", "list"] as const).map((v) => (
-            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={`min-h-9 px-3 font-mono text-[11px] uppercase tracking-[0.14em] ${view === v ? "bg-bone text-[#0a0a0a]" : "text-muted"}`}>
+            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={`min-h-9 px-3 font-mono text-[11px] uppercase tracking-[0.14em] ${view === v ? "bg-bone text-[#0a0a0a] sel-line" : "text-muted"}`}>
               {v === "deck" ? "Pe rând" : "Listă"}
             </button>
           ))}
@@ -302,17 +319,19 @@ export function JobBoard({ initial }: { initial: Board }) {
         )}
       </div>
 
+      {board.hidden && <HiddenMarketSection hidden={board.hidden} thin={!loading && visible.length < THIN_DECK} />}
+
       {far.length + low.length > 0 && (
         <details className="border-t border-line pt-4" data-far>
           <summary className="label cursor-pointer">Prea departe ({far.length + (showLow ? low.length : 0)})</summary>
-          <p className="m-0 mt-2 text-sm text-muted">Joburi din alte domenii sau cu potrivire sub 50. Le ținem aici ca să nu-ți încurce lista.</p>
+          <p className="m-0 mt-2 text-sm text-muted">Joburi din alte domenii, mai vechi de 45 de zile, cu salariu sub minimul tău sau cu potrivire sub 50. Le ținem aici ca să nu-ți încurce lista.</p>
           <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
             {[...far, ...(showLow ? low : [])].map((c) => (
               <li key={c.jobId} className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
                 <a href={c.url} target="_blank" rel="noopener noreferrer" className="min-w-0 text-body">
                   {c.title} · {c.company}
                 </a>
-                <span className="label !text-[9px] tabular-nums">{c.tooFar ? "alt domeniu · " : c.stated === 0 ? "anunț scurt · " : ""}{c.match.score}</span>
+                <span className="label !text-[9px] tabular-nums">{c.floor === "below" ? "salariu sub minimul tău · " : c.stale ? "vechi · " : c.tooFar ? "alt domeniu · " : c.stated === 0 ? "anunț scurt · " : ""}{c.match.score}</span>
               </li>
             ))}
           </ul>
@@ -367,7 +386,7 @@ export function Skeletons() {
 function Empty({ roles, searched, ejobs, onPaste }: { roles: string[]; searched: string; ejobs?: { label: string; url: string }; onPaste: () => void }) {
   return (
     <div className="flex min-h-64 flex-col items-start justify-center gap-4 bg-[#1a1918] p-8" data-empty>
-      <p className="display m-0 text-4xl sm:text-5xl">Încă nimic aproape de tine.</p>
+      <p className="display t-page m-0">Încă nimic aproape de tine.</p>
       {roles.length > 0 && (
         <p className="m-0 text-body">
           Am căutat: {roles.join(", ")}
@@ -456,7 +475,7 @@ function JobCard({ c, pasted, position, onSave, onSkip, onConfirm }: { c: Card; 
           {position}
           {pasted && <span className="ml-2 bg-bone px-1.5 py-0.5 text-[#0a0a0a]">Lipit acum</span>}
         </span>
-        <p className="display m-0 text-7xl leading-none tabular-nums">
+        <p className="display t-num m-0 tabular-nums">
           <CountUp to={m.score} />
         </p>
         <Meter score={m.score} />
@@ -483,6 +502,17 @@ function JobCard({ c, pasted, position, onSave, onSkip, onConfirm }: { c: Card; 
                 {t}
               </span>
             ))}
+            {!c.salary && c.salaryEst && (
+              <span data-salary-est className="text-muted" title={c.salaryEst.title}>
+                {c.company || place.text ? " · " : ""}
+                {c.salaryEst.text}
+              </span>
+            )}
+            {c.floor === "near" && (
+              <span data-floor-near className="ml-2 inline-block border border-line px-1.5 py-0.5 align-middle font-mono text-[9px] uppercase tracking-[0.12em] text-muted">
+                puțin sub minimul tău
+              </span>
+            )}
           </p>
           <p className="label m-0 mt-1 !text-[9px]">
             {c.credit ? (
@@ -499,6 +529,8 @@ function JobCard({ c, pasted, position, onSave, onSkip, onConfirm }: { c: Card; 
             ) : (
               "lipit de tine"
             )}
+            {c.credit ? ` · ${adAge(c.postedAt, new Date())}` : ""}
+            {c.foundWith ? ` · găsit cu «${c.foundWith}»` : ""}
             {c.occupation ? ` · ${c.occupation}` : ""}
           </p>
         </div>
@@ -583,5 +615,114 @@ function JobList({ cards, onPick }: { cards: Card[]; onPick: (i: number) => void
         </li>
       ))}
     </ol>
+  );
+}
+
+const NAME_KEY = "hmc:name";
+
+/**
+ * D6 "Piața ascunsă": employers who hire often for the person's role without
+ * ads. Open on its own when the deck is thin, or from the D4 note's link.
+ */
+function HiddenMarketSection({ hidden, thin }: { hidden: HiddenMarket; thin: boolean }) {
+  const [asked, setAsked] = useState(false);
+  useEffect(() => {
+    const check = () => window.location.hash === "#piata-ascunsa" && setAsked(true);
+    check();
+    window.addEventListener("hashchange", check);
+    return () => window.removeEventListener("hashchange", check);
+  }, []);
+  const open = thin || asked;
+  return (
+    <section id="piata-ascunsa" className="scroll-mt-20 border-t border-line pt-4" data-hidden-market>
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h2 className="label m-0">Piața ascunsă ({hidden.employers.length})</h2>
+        {!thin && (
+          <button type="button" className="label !text-[9px] underline" aria-expanded={open} onClick={() => setAsked((v) => !v)}>
+            {open ? "ascunde" : "arată angajatorii"}
+          </button>
+        )}
+      </div>
+      {open && (
+        <>
+          <p className="m-0 mt-2 text-sm text-body">Multe posturi de {hidden.role} nu se publică. Firmele astea angajează des pentru rolul tău.</p>
+          <ul className="m-0 mt-4 grid list-none grid-cols-1 gap-[3px] p-0 md:grid-cols-2">
+            {hidden.employers.map((e) => (
+              <EmployerCard key={e.name} employer={e} hidden={hidden} />
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+function EmployerCard({ employer: e, hidden }: { employer: Employer; hidden: HiddenMarket }) {
+  const [writing, setWriting] = useState(false);
+  const [lang, setLang] = useState<"ro" | "en">("ro");
+  const name = useSyncExternalStore(
+    () => () => {},
+    () => localStorage.getItem(NAME_KEY) ?? "",
+    () => "",
+  );
+  const draft = (l: "ro" | "en") => {
+    const m = forCompany(hidden.messages[l], e.placeholder ? (l === "ro" ? "firma voastră" : "your company") : e.name);
+    return { subject: m.subject, body: name ? `${m.body}\n${name}` : m.body };
+  };
+  const [msg, setMsg] = useState(() => draft("ro"));
+  const [state, setState] = useState<"idle" | "copied" | "saved" | "error">("idle");
+  const [pending, start] = useTransition();
+  const pick = (l: "ro" | "en") => (setLang(l), setMsg(draft(l)), setState("idle"));
+  return (
+    <li className="flex flex-col gap-3 bg-[#161617] p-5" data-employer>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <span className="display text-xl leading-tight text-ink">{e.name}</span>
+        {e.placeholder && <span className="border border-line px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-muted">exemplu</span>}
+      </div>
+      <p className="label m-0 !text-[9px]">
+        {e.typeLabel} · {e.city}
+      </p>
+      <p className="m-0 text-sm text-body">{e.why}</p>
+      <div className="flex flex-wrap gap-2">
+        {e.url && (
+          <a href={e.url} target="_blank" rel="noopener noreferrer" className="btn no-underline">
+            Site ↗
+          </a>
+        )}
+        <button type="button" className="btn" aria-expanded={writing} onClick={() => setWriting((v) => !v)}>
+          Scrie-le
+        </button>
+      </div>
+      {writing && (
+        <div className="flex flex-col gap-2" data-outreach>
+          <div className="flex gap-3" role="radiogroup" aria-label="Limba mesajului">
+            {(["ro", "en"] as const).map((l) => (
+              <button key={l} type="button" role="radio" aria-checked={lang === l} className={`label cursor-pointer border-0 bg-transparent px-1 pb-1 ${lang === l ? "sel-line text-ink" : "text-muted"}`} onClick={() => pick(l)}>
+                {l === "ro" ? "Română" : "English"}
+              </button>
+            ))}
+          </div>
+          <input className="field" aria-label="Subiect" value={msg.subject} onChange={(ev) => (setMsg({ ...msg, subject: ev.target.value }), setState("idle"))} />
+          <textarea className="field min-h-56 font-sans text-sm" aria-label="Mesaj" value={msg.body} onChange={(ev) => (setMsg({ ...msg, body: ev.target.value }), setState("idle"))} />
+          <p className="m-0 font-mono text-[10px] text-muted">Nu trimitem nimic de aici: copiază mesajul în emailul tău sau pe formularul de pe site.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn" onClick={() => navigator.clipboard.writeText(`${msg.subject}\n\n${msg.body}`).then(() => setState("copied"), () => setState("error"))}>
+              {state === "copied" ? "Copiat ✓" : "Copiază"}
+            </button>
+            {!e.placeholder && (
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={pending || state === "saved"}
+                onClick={() => start(async () => setState((await saveOutreachAction(e.name, `${msg.subject}\n\n${msg.body}`)) ? "saved" : "error"))}
+              >
+                {state === "saved" ? "Salvat în Aplicări ✓" : "Salvează în Aplicări"}
+              </button>
+            )}
+            {state === "error" && <span className="font-mono text-[10px] text-muted">Nu a mers. Încearcă din nou.</span>}
+          </div>
+        </div>
+      )}
+    </li>
   );
 }

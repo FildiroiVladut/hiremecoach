@@ -37,7 +37,8 @@ function slicePath(a0: number, a1: number, rIn: number, rOut: number) {
   ].join(" ");
 }
 
-export function DomainDial({ selected, onToggle }: { selected: string[]; onToggle: (id: string) => void }) {
+/** `className` sizes the dial (default: as big as the quiz step allows). */
+export function DomainDial({ selected, onToggle, className = "max-w-[min(640px,calc(100vh-180px))]" }: { selected: string[]; onToggle: (id: string) => void; className?: string }) {
   const [active, setActive] = useState<string | null>(null);
   const step = 360 / DOMAINS.length;
   const activeDomain = DOMAINS.find((d) => d.id === active);
@@ -46,7 +47,7 @@ export function DomainDial({ selected, onToggle }: { selected: string[]; onToggl
   const leave = (id: string) => setActive((a) => (a === id ? null : a));
 
   return (
-    <div className="relative mx-auto aspect-square w-full max-w-[min(640px,calc(100vh-180px))] select-none">
+    <div className={`@container relative mx-auto aspect-square w-full select-none ${className}`}>
       <svg viewBox="-320 -320 640 640" className="h-full w-full overflow-visible" role="group" aria-label="Domenii de lucru">
         <g aria-hidden="true">
           <circle r={302} fill="none" stroke="var(--color-line)" strokeWidth={22} />
@@ -104,6 +105,17 @@ export function DomainDial({ selected, onToggle }: { selected: string[]; onToggl
                 style={{ transition: "fill 0.2s" }}
               />
               {on && <path d={slicePath(a0 + 0.6, a1 - 0.6, BEZEL_IN, BEZEL_OUT)} fill="var(--color-bone)" aria-hidden="true" />}
+              {/* Selection accent (F0): an inner stroke, kept clear of the seams. */}
+              {on && (
+                <path
+                  d={slicePath(a0 + 1, a1 - 1, R_IN + 4, R_OUT - 4)}
+                  fill="none"
+                  stroke="var(--acc)"
+                  strokeWidth={3}
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                />
+              )}
               <text
                 transform={`rotate(${mid - 90 + (flip ? 180 : 0)}) translate(${flip ? -LABEL_R : LABEL_R} 0)`}
                 textAnchor="middle"
@@ -129,12 +141,12 @@ export function DomainDial({ selected, onToggle }: { selected: string[]; onToggl
         <div className="flex flex-col items-center text-center" style={{ width: holeShare }} aria-live="polite">
           {activeDomain ? (
             <>
-              <span className="display text-[clamp(1.3rem,3.4vw,2.3rem)]">{activeDomain.name}</span>
+              <span className="display text-[5.6cqw]">{activeDomain.name}</span>
               <span className="caption mt-2 text-[9px]! leading-relaxed">{activeDomain.roles}</span>
             </>
           ) : (
             <>
-              <span className="display text-[clamp(3.5rem,9vw,6.5rem)] tabular-nums">{String(count).padStart(2, "0")}</span>
+              <span className="display text-[16cqw] tabular-nums">{String(count).padStart(2, "0")}</span>
               <span className="caption mt-1">{count === 1 ? "domeniu" : "domenii"}</span>
             </>
           )}

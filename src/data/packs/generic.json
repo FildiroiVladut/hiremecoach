@@ -77,5 +77,297 @@
    "url": "https://europa.eu/eures/portal/jv-se/search?keywordsEverywhere={q}",
    "scope": "abroad"
   }
- ]
+ ],
+  "roles": {
+    "lorry-driver": {
+      "titles": {
+        "ro": [
+          "șofer camion",
+          "șofer tir"
+        ],
+        "en": [
+          "truck driver"
+        ]
+      },
+      "neighbours": [
+        "car-and-van-delivery-driver"
+      ]
+    },
+    "car-and-van-delivery-driver": {
+      "titles": {
+        "ro": [
+          "șofer livrator",
+          "curier"
+        ],
+        "en": [
+          "delivery driver"
+        ]
+      },
+      "neighbours": [
+        "lorry-driver",
+        "warehouse-worker"
+      ]
+    },
+    "forklift-operator": {
+      "titles": {
+        "ro": [
+          "stivuitorist"
+        ],
+        "en": [
+          "forklift operator"
+        ]
+      },
+      "neighbours": [
+        "warehouse-worker"
+      ]
+    },
+    "warehouse-worker": {
+      "titles": {
+        "ro": [
+          "lucrător depozit",
+          "manipulant marfă"
+        ],
+        "en": [
+          "warehouse worker"
+        ]
+      },
+      "neighbours": [
+        "forklift-operator"
+      ]
+    },
+    "shop-assistant": {
+      "titles": {
+        "ro": [
+          "lucrător comercial",
+          "vânzător"
+        ],
+        "en": [
+          "shop assistant"
+        ]
+      },
+      "neighbours": [
+        "cashier"
+      ]
+    },
+    "cashier": {
+      "titles": {
+        "ro": [
+          "casier"
+        ],
+        "en": [
+          "cashier"
+        ]
+      },
+      "neighbours": [
+        "shop-assistant"
+      ]
+    },
+    "security-guard": {
+      "titles": {
+        "ro": [
+          "agent de pază"
+        ],
+        "en": [
+          "security guard"
+        ]
+      },
+      "neighbours": []
+    },
+    "building-cleaner": {
+      "titles": {
+        "ro": [
+          "femeie de serviciu",
+          "îngrijitor"
+        ],
+        "en": [
+          "cleaner"
+        ]
+      },
+      "neighbours": []
+    },
+    "welder": {
+      "titles": {
+        "ro": [
+          "sudor"
+        ],
+        "en": [
+          "welder"
+        ]
+      },
+      "neighbours": []
+    },
+    "electrician": {
+      "titles": {
+        "ro": [
+          "electrician"
+        ],
+        "en": [
+          "electrician"
+        ]
+      },
+      "neighbours": [
+        "plumber"
+      ]
+    },
+    "plumber": {
+      "titles": {
+        "ro": [
+          "instalator"
+        ],
+        "en": [
+          "plumber"
+        ]
+      },
+      "neighbours": [
+        "electrician"
+      ]
+    },
+    "bricklayer": {
+      "titles": {
+        "ro": [
+          "zidar"
+        ],
+        "en": [
+          "bricklayer"
+        ]
+      },
+      "neighbours": []
+    },
+    "motor-vehicle-technician": {
+      "titles": {
+        "ro": [
+          "mecanic auto"
+        ],
+        "en": [
+          "car mechanic"
+        ]
+      },
+      "neighbours": []
+    },
+    "automated-assembly-line-operator": {
+      "titles": {
+        "ro": [
+          "operator producție"
+        ],
+        "en": [
+          "production operator"
+        ]
+      },
+      "neighbours": [
+        "warehouse-worker"
+      ]
+    }
+  },
+  "salarySeed": {
+    "lorry-driver": {
+      "mare": [
+        5000,
+        7500
+      ],
+      "mic": [
+        4500,
+        6500
+      ]
+    },
+    "car-and-van-delivery-driver": {
+      "mare": [
+        3500,
+        5000
+      ],
+      "mic": [
+        3000,
+        4300
+      ]
+    },
+    "forklift-operator": {
+      "mare": [
+        3500,
+        4800
+      ],
+      "mic": [
+        3100,
+        4200
+      ]
+    },
+    "warehouse-worker": {
+      "mare": [
+        3000,
+        4000
+      ],
+      "mic": [
+        2700,
+        3600
+      ]
+    },
+    "shop-assistant": {
+      "mare": [
+        2800,
+        3600
+      ],
+      "mic": [
+        2600,
+        3200
+      ]
+    },
+    "cashier": {
+      "mare": [
+        2800,
+        3500
+      ],
+      "mic": [
+        2600,
+        3100
+      ]
+    },
+    "security-guard": {
+      "mare": [
+        2800,
+        3800
+      ],
+      "mic": [
+        2600,
+        3300
+      ]
+    },
+    "electrician": {
+      "mare": [
+        4000,
+        6500
+      ],
+      "mic": [
+        3500,
+        5500
+      ]
+    },
+    "welder": {
+      "mare": [
+        4000,
+        6500
+      ],
+      "mic": [
+        3500,
+        5500
+      ]
+    },
+    "plumber": {
+      "mare": [
+        4000,
+        6000
+      ],
+      "mic": [
+        3500,
+        5200
+      ]
+    },
+    "motor-vehicle-technician": {
+      "mare": [
+        4000,
+        6500
+      ],
+      "mic": [
+        3500,
+        5500
+      ]
+    }
+  }
 }

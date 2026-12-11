@@ -56,7 +56,7 @@ async function JobsView() {
           <p className="eyebrow">
             Pasul 4 · căutare și pregătire · {followed.length} {followed.length === 1 ? "direcție urmărită" : "direcții urmărite"} · {accepted.length} surse acceptate
           </p>
-          <h1 className="m-0 text-[38px] leading-[1.12]">Joburi pentru tine</h1>
+          <h1 className="t-page m-0">Joburi pentru tine</h1>
           <p className="m-0 text-[17px] leading-relaxed text-body">
             Fiecare job e notat față de profil cu aceeași formulă ca direcțiile. De la {thresholds.alert} în sus primești alertă cu CV-ul și scrisoarea gata;
             între 60 și {thresholds.alert - 1} intră în rezumatul zilnic.

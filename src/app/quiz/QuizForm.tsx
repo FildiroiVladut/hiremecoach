@@ -11,7 +11,7 @@ import { ProfileStep } from "./ProfileStep";
 import { adoptSaved, answerAsk, confirmBlock, editedBy, markParallel, newBlock, overlapsFor, resolveConflict } from "./master";
 import { AskCards, FollowUp, OverlapCard } from "./AskCards";
 import { ExperienceRow, HistoryIssues } from "./ExperienceRow";
-import { SpecSheet } from "./SpecSheet";
+import { SpecSheet, type SheetNav } from "./SpecSheet";
 import { Deck } from "./Deck";
 import { DEFAULT_SCOPE } from "@/lib/jobs/sources/types";
 import { langOf } from "@/lib/cv/activities";
@@ -24,6 +24,7 @@ import {
   stepError,
   STEPS,
   STORAGE_KEY,
+  withLandingDomain,
   toAnswers,
   type Draft,
   type DraftExperience,
@@ -35,23 +36,30 @@ import {
 
 export { loadDraft } from "./load";
 
-export function QuizForm({ initial }: { initial: Draft | null }) {
-  const [draft, setDraft] = useState<Draft>(() => initial ?? emptyDraft());
-  // Links from the results page: ?edit=<block> opens its Spec sheet, ?pas=profil the master profile.
+export function QuizForm({ initial, domain = null, step: stepParam = null }: { initial: Draft | null; domain?: string | null; step?: string | null }) {
+  // Links from the results page: ?edit=<block> opens its Spec sheet, ?pas=profil the master profile;
+  // from the landing: ?domeniu=<id> arrives with that field picked on the Dial.
   const [link] = useState(() => {
     const q = new URLSearchParams(window.location.search);
     const e = (initial?.experiences ?? []).find((x) => x.id === q.get("edit"));
-    return { exp: e ?? null, profil: q.get("pas") === "profil" };
+    const landing = withLandingDomain(initial ?? emptyDraft(), domain);
+    return { exp: e ?? null, profil: (stepParam ?? q.get("pas")) === "profil", landing };
   });
+  const [draft, setDraft] = useState<Draft>(() => link.landing.draft);
   // A link names its step; otherwise the step the person left off on (C1).
   const [step, setStep] = useState(() => {
-    const key = link.exp ? "experiente" : link.profil ? "profil" : (initial?.step ?? STEPS[0].key);
+    const key = link.exp ? "experiente" : link.profil ? "profil" : (link.landing.step ?? initial?.step ?? STEPS[0].key);
     return Math.max(0, STEPS.findIndex((x) => x.key === key));
   });
   const [openExp, setOpenExp] = useState(() => link.exp?.id ?? (initial ?? emptyDraft()).experiences[0]?.id ?? "");
   const [openDone, setOpenDone] = useState<string | null>(() => (link.exp && link.exp.state !== "new" && link.exp.state !== "check" && link.exp.startYear && link.exp.role.trim() ? link.exp.id : null));
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  // The landing's field is read once: a reload must not pick it again after the person removed it.
+  useEffect(() => {
+    if (link.landing.step) window.history.replaceState(null, "", window.location.pathname);
+  }, [link]);
 
   // A block opened from a link: bring its Spec sheet into view once.
   useEffect(() => {
@@ -156,7 +164,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
             onClick={() => goTo(i)}
             aria-current={i === step ? "step" : undefined}
             className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-none border-0 bg-transparent px-3 text-left text-sm max-md:hidden ${
-              i === step ? "neu-in font-semibold text-ink" : i < step ? "text-body" : "text-muted"
+              i === step ? "sel-line-framed bg-[rgb(255_255_255/0.04)] font-semibold text-ink" : i < step ? "text-body" : "text-muted"
             }`}
           >
             <span
@@ -248,9 +256,6 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
             />
             {current ? (
               <section aria-label="De confirmat" className="flex flex-col gap-3">
-                <p className="caption m-0 !text-bone">
-                  {queue.length === 1 ? "Ultimul de confirmat" : `De confirmat · ${queue.indexOf(current) + 1} din ${queue.length}`}
-                </p>
                 <FollowUp exp={current} onPatch={(p) => setExp(current.id, p)} />
                 <AskCards
                   exp={current}
@@ -276,6 +281,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
                   draft={draft}
                   exp={current}
                   lang={lang}
+                  nav={sheetNav(queue, current.id, queue.length === 1 ? "Ultima de confirmat" : "De confirmat", setOpenExp)}
                   onChange={(patch) => setExp(current.id, patch)}
                   onLock={() => {
                     setDraft(confirmBlock(draft, current.id));
@@ -318,6 +324,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
                         draft={draft}
                         exp={e}
                         lang={lang}
+                        nav={sheetNav(done, e.id, "Confirmată", setOpenDone)}
                         onChange={(patch) => setExp(e.id, patch)}
                         onLock={() => {
                           setDraft(confirmBlock(draft, e.id));
@@ -473,4 +480,11 @@ function GoalField({
       <input className="field" value={draft.goals[k]} placeholder={placeholder} onChange={(e) => set("goals", { ...draft.goals, [k]: e.target.value })} />
     </label>
   );
+}
+
+/** "De confirmat · 2 din 5" and the cards on either side, by firm name (F2 header). */
+function sheetNav(list: DraftExperience[], id: string, what: string, open: (id: string) => void): SheetNav {
+  const i = list.findIndex((e) => e.id === id);
+  const at = (e: DraftExperience | undefined) => e && { name: e.organization.split(/\s*,\s*|\s+·\s+/)[0] || e.role || "Fără nume", go: () => open(e.id) };
+  return { label: list.length > 1 ? `${what} · ${i + 1} din ${list.length}` : what, prev: at(list[i - 1]), next: at(list[i + 1]) };
 }
