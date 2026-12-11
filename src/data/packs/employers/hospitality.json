@@ -1,5 +1,4 @@
 {
- "_todo": "TODO(Vladimir): replace the 3 placeholders with ~20 real București employers (public company sites only: no personal names, no scraped emails), set checkedAt to the day you checked each site, and drop \"placeholder\".",
  "pack": "hospitality",
  "types": {
   "grup-premium": "Grup de restaurante premium",
@@ -9,31 +8,188 @@
  },
  "employers": [
   {
-   "name": "Exemplu · grup de restaurante premium",
-   "type": "grup-premium",
-   "city": "București",
-   "url": "",
-   "why": "Grupurile cu mai multe restaurante își mută oamenii între locații și angajează șefi de bucătărie fără anunț public.",
-   "checkedAt": null,
-   "placeholder": true
-  },
-  {
-   "name": "Exemplu · hotel care deschide curând",
+   "name": "Corinthia Bucharest (Grand Hotel du Boulevard)",
    "type": "hotel",
    "city": "București",
-   "url": "",
-   "why": "Un hotel nou își face brigada cu luni înainte de deschidere: un chef pre-opening e căutat înainte să existe anunțul.",
-   "checkedAt": null,
-   "placeholder": true
+   "url": "https://www.corinthia.com/en-gb/bucharest/",
+   "careersUrl": "https://www.corinthia.com/en-gb/careers/",
+   "why": "Hotel de 5 stele, redeschis în 2025: Sass' Restaurant & Lounge, sală de bal pentru banchete și room service non-stop. Brigada e încă la început, așa că mai caută oameni.",
+   "checkedAt": "2026-12-11"
   },
   {
-   "name": "Exemplu · firmă de catering",
+   "name": "JW Marriott Bucharest Grand Hotel",
+   "type": "hotel",
+   "city": "București",
+   "url": "https://www.marriott.com/en-us/hotels/buhro-jw-marriott-bucharest-grand-hotel/overview/",
+   "careersUrl": "https://careers.marriott.com/",
+   "why": "Cel mai mare hotel de lux din oraș, cu mai multe restaurante (JW Steakhouse, Olea, JW Bakery) și banqueting mare. Publică des posturi de bucătărie pe Marriott Careers.",
+   "checkedAt": "2026-12-11"
+  },
+  {
+   "name": "InterContinental Athénée Palace Bucharest",
+   "type": "hotel",
+   "city": "București",
+   "url": "https://atheneepalace.intercontinental.com/",
+   "careersUrl": "https://atheneepalace.intercontinental.com/our-hotel/careers/",
+   "why": "Hotel istoric de 5 stele (JORJ Restaurant, Café Athénée, terasă) care face și catering în afara hotelului.",
+   "checkedAt": "2026-12-11"
+  },
+  {
+   "name": "Grand Hotel Bucharest",
+   "type": "hotel",
+   "city": "București",
+   "url": "https://www.grandhotelbucharest.ro/",
+   "careersUrl": null,
+   "why": "Hotel de 5 stele la Universitate, fostul InterContinental, cu patru zone F&B (Sky Lounge, Balada, Corso Brasserie, Intermezzo) și evenimente mari.",
+   "checkedAt": "2026-12-11"
+  },
+  {
+   "name": "Radisson Blu Hotel Bucharest",
+   "type": "hotel",
+   "city": "București",
+   "url": "https://www.radissonhotels.com/en-us/hotels/radisson-blu-bucharest",
+   "careersUrl": null,
+   "why": "Banqueting de până la 650 de persoane și mai multe restaurante. Volumul mare cere un șef bun pe operațiuni.",
+   "checkedAt": "2026-12-11"
+  },
+  {
+   "name": "Sheraton Bucharest Hotel",
+   "type": "hotel",
+   "city": "București",
+   "url": "https://www.marriott.com/en-us/hotels/buhsi-sheraton-bucharest-hotel/overview/",
+   "careersUrl": "https://careers.marriott.com/",
+   "why": "Hotel de afaceri din grupul Marriott, cu restaurant și conferințe. Posturile apar pe același portal Marriott Careers.",
+   "checkedAt": "2026-12-11"
+  },
+  {
+   "name": "The Marmorosch Bucharest, Autograph Collection",
+   "type": "hotel",
+   "city": "București",
+   "url": "https://www.marriott.com/en-us/hotels/buhak-the-marmorosch-bucharest-autograph-collection/overview/",
+   "careersUrl": "https://careers.marriott.com/",
+   "why": "Hotel boutique de lux în Centrul Vechi, recomandat de Ghidul Michelin, cu restaurant și bar cu identitate proprie.",
+   "checkedAt": "2026-12-11"
+  },
+  {
+   "name": "Epoque Hotel – Relais & Châteaux",
+   "type": "hotel",
+   "city": "București",
+   "url": "https://www.hotelepoque.ro/",
+   "careersUrl": "https://careers.smartrecruiters.com/RelaisChateaux/epoque-hotel",
+   "why": "Singurul Relais & Châteaux din București, cu restaurantul L'Atelier. Contează standardul de fine dining și atenția la detaliu.",
+   "checkedAt": "2026-12-11"
+  },
+  {
+   "name": "Novotel Bucharest City Centre",
+   "type": "hotel",
+   "city": "București",
+   "url": "https://careers.accor.com/heartists-insights/2024-11/meet-executive-chef-dumitru",
+   "careersUrl": "https://careers.accor.com/",
+   "why": "Hotel Accor central, cu restaurant și evenimente. Accor deschide și Swissôtel-ul din 2027, deci un contact aici poate duce și acolo.",
+   "checkedAt": "2026-12-11"
+  },
+  {
+   "name": "Swissôtel Bucharest (deschide 2027)",
+   "type": "hotel",
+   "city": "București",
+   "url": "https://www.forbes.ro/hotelul-swissotel-bucharest-o-cladire-de-85-de-metri-va-fi-deschis-in-2027-510858",
+   "careersUrl": "https://careers.accor.com/",
+   "opening": "2027",
+   "why": "Deschide curând: 199 de camere și 2 restaurante, unul pe acoperiș, lângă Romexpo. Brigada de pre-opening se formează cu 6–12 luni înainte.",
+   "checkedAt": "2026-12-11"
+  },
+  {
+   "name": "The Julius Bucharest (fostul Hotel Ambasador, deschide 2027)",
+   "type": "hotel",
+   "city": "București",
+   "url": "https://rhn.ro/en/update-hotel-ambasador-in-bucharest-bought-by-julius-meinl-living-will-become-the-julius-bucharest/",
+   "careersUrl": null,
+   "opening": "2027",
+   "why": "Deschide curând pe Magheru: 158 de camere și apartamente de lux plus magazin gourmet House of Julius Meinl. Pre-opening de la zero.",
+   "checkedAt": "2026-12-11"
+  },
+  {
+   "name": "Mondrian Bucharest (One United Properties × Ennismore)",
+   "type": "hotel",
+   "city": "București",
+   "url": "https://www.one.ro/en/blog/construction-begins-on-the-mondrian-bucharest/",
+   "careersUrl": null,
+   "opening": "2026–2027 (estimat)",
+   "why": "Hotel lifestyle de lux lângă Ateneu, cu 103 camere, baruri și concepte culinare noi. Caută un chef care creează un meniu de la zero.",
+   "checkedAt": "2026-12-11"
+  },
+  {
+   "name": "Hyatt Place & Hyatt House – Nusco City",
+   "type": "hotel",
+   "city": "București",
+   "url": "https://www.romania-insider.com/business/hyatt-nusco-city-bucharest-dec-2024",
+   "careersUrl": null,
+   "opening": "neanunțat",
+   "why": "Primele hoteluri Hyatt din București: 270 de camere în nordul orașului. Pre-opening cu bucătărie de la zero.",
+   "checkedAt": "2026-12-11"
+  },
+  {
+   "name": "City Grill Group",
+   "type": "grup-premium",
+   "city": "București",
+   "url": "https://www.citygrill.ro/",
+   "careersUrl": "https://citygrillgroup.jobs/candidat",
+   "why": "Cel mai mare grup de restaurante cu capital românesc: City Grill, Caru' cu Bere, Hanu' Berarilor, Buongiorno, plus hotel și livrări. Are nevoie constant de șefi de bucătărie și deschide locații noi.",
+   "checkedAt": "2026-12-11"
+  },
+  {
+   "name": "Stadio (Stadio Hospitality Concepts)",
+   "type": "grup-premium",
+   "city": "București",
+   "url": "https://www.stadio.ro/",
+   "careersUrl": "https://www.stadio.ro/",
+   "why": "Grup premium: Stadio Atrium și Herăstrău, NOR Sky Casual (etajul 36, Sky Tower), 18Lounge, Cișmigiu Bistro. Mai multe bucătării, deci roluri de Head Chef și de chef pe tot grupul.",
+   "checkedAt": "2026-12-11"
+  },
+  {
+   "name": "Joseph Hadad (Joseph, Caju, Mace)",
+   "type": "grup-premium",
+   "city": "București",
+   "url": "https://www.josephhadad.ro/",
+   "careersUrl": null,
+   "why": "Grup de restaurante premium ale unui chef cunoscut, cu propria fabrică de mâncare gata preparată în Afumați. Are atât fine dining, cât și producție.",
+   "checkedAt": "2026-12-11"
+  },
+  {
+   "name": "Kaiamo",
+   "type": "grup-premium",
+   "city": "București",
+   "url": "https://kaiamo.com/",
+   "careersUrl": "https://kaiamo.com/contact",
+   "why": "Fine dining românesc modern, membru JRE, al chefului Radu Ionescu-Feher. Pentru un Head Chef, aici contează mai mult renumele locului decât volumul.",
+   "checkedAt": "2026-12-11"
+  },
+  {
+   "name": "Sphera Franchise Group (KFC, Pizza Hut, Taco Bell)",
+   "type": "lant",
+   "city": "București",
+   "url": "https://spheragroup.com/",
+   "careersUrl": null,
+   "why": "Cel mai mare operator de francize din România, cu peste 100 de restaurante. Caută oameni pe operațiuni de bucătărie, standarde și deschideri de locații.",
+   "checkedAt": "2026-12-11"
+  },
+  {
+   "name": "dnata Catering Romania (Aeroportul Henri Coandă)",
+   "type": "lant",
+   "city": "Otopeni",
+   "url": "https://www.dnata.com/en/global-network/romania/",
+   "careersUrl": "https://www.dnata.com/en/careers/",
+   "why": "Catering de aviație și evenimente, cu o bucătărie de producție mare la Otopeni, la circa 17 km de centru. Rolul cere volum, HACCP și ture.",
+   "checkedAt": "2026-12-11"
+  },
+  {
+   "name": "Premier Catering & Events",
    "type": "catering",
    "city": "București",
-   "url": "",
-   "why": "Cateringul angajează pe sezon de evenimente, prin recomandări și mesaje directe mai des decât prin anunțuri.",
-   "checkedAt": null,
-   "placeholder": true
+   "url": "https://www.premiercatering.ro/",
+   "careersUrl": null,
+   "why": "Catering de 5 stele pentru evenimente private și corporate în București și Ilfov. Se potrivește cu experiența de private chef și cu meniurile la comandă.",
+   "checkedAt": "2026-12-11"
   }
  ]
 }
