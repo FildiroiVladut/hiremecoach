@@ -90,6 +90,12 @@ const QuizShape = z.object({
     jobScope: z
       .object({ ro: z.literal(true).default(true), remote: z.boolean().default(false), abroad: z.boolean().default(false), countries: z.array(z.string().regex(/^[a-z]{2}$/)).max(10).default([]) })
       .optional(),
+    /** G1: Plan A (`principal`, max 2) and Plan B (`deschis și la`, max 4); see lib/jobs/tiers.ts. Empty: the default from the directions. */
+    targetRoles: z
+      .array(z.object({ roleId: z.string().trim().min(1).max(80), tier: z.enum(["A", "B"]) }))
+      .max(6)
+      .refine((ts) => ts.filter((t) => t.tier === "A").length <= 2 && ts.filter((t) => t.tier === "B").length <= 4, { message: "Cel mult 2 roluri principale și 4 în Plan B." })
+      .optional(),
   }),
   /** /profil "Ce poți repara": a busy year's short roles grouped under one lead role, or left apart (B1). */
   groupings: z.array(z.object({ year, lead: z.string().min(1), members: z.array(z.string().min(1)).max(12), choice: z.enum(["group", "separate"]) })).max(20).optional(),

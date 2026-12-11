@@ -12,6 +12,7 @@ import type { Experience, QuizAnswers } from "@/lib/quiz/schema";
 import { withoutDurations } from "@/lib/scoring/evidence";
 import { packForDomain, yearsIn } from "@/lib/cv/years";
 import { PACKS } from "@/data/packs";
+import { tierOf, tiersFor, type TargetRole, type Tier } from "@/lib/jobs/tiers";
 import { findSkill, fitScore, type FitParts } from "@/lib/scoring/fit";
 import { catalogRole } from "@/lib/analysis/demo";
 import { areasFromTitle, estimatePull, SPREAD_WHY, spreadFlat } from "@/lib/scoring/pull";
@@ -75,6 +76,8 @@ export interface Results {
     why: string;
     gap: string;
     following: boolean;
+    /** G1: Plan A, Plan B, or neither (lib/jobs/tiers.ts). */
+    tier: Tier | null;
     /** Under 50% of what it asks: only intern and junior posts are searched for it. */
     explore: boolean;
     /** Everything but the pull, so the fit can follow a new pull the way the server computes it. */
@@ -367,6 +370,12 @@ function flatToRanks<R extends { id: number; pull: number; pullEstimated: boolea
 
 // ---------- all of it ----------
 
+/** G1: each direction's tier, the person's own or the default (top direction A, the next four B). */
+function withTiers<R extends { role: string; fit: number; following: boolean; unexpected: boolean }>(roles: R[], stored: readonly TargetRole[] | undefined): (R & { tier: Tier | null })[] {
+  const tiers = tiersFor(stored, roles, PACKS);
+  return roles.map((r) => ({ ...r, tier: tierOf(r.role, tiers, PACKS) }));
+}
+
 export function buildResults(input: ResultsInput, now = new Date()): Results {
   const { profile } = input;
   const q = profile.quizAnswers;
@@ -389,7 +398,7 @@ export function buildResults(input: ResultsInput, now = new Date()): Results {
     strength: q.strength ?? strengthFrom(q),
     honestPicture: honestPicture(exps, lanes, years, skills[0]?.name ?? null),
     recognitions: recognitionsOf(exps),
-    roles: flatToRanks(input.directions.map((d) => {
+    roles: withTiers(flatToRanks(input.directions.map((d) => {
       // Until the person sets it, the pull is estimated from the answers, in halves, with its reasons.
       const est = d.interest === null ? estimatePull({ role: d.role, ...(catalogRole(d.role) ?? { areas: areasFromTitle(d.role, d.domain) }) }, q, now.getFullYear()) : null;
       const pull = d.interest ?? est!.pull;
@@ -410,7 +419,7 @@ export function buildResults(input: ResultsInput, now = new Date()): Results {
       fitParts: d.fitParts,
       dialRank: dialRank(catalogRole(d.role)?.areas ?? areasFromTitle(d.role, d.domain), q.domains),
       };
-    })),
+    })), q.goals.targetRoles),
     skills: skills.map((s) => ({
       name: s.name,
       shown: skillRo(s.name, PACKS),

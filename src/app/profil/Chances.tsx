@@ -2,7 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, useTransition, type KeyboardEvent, type PointerEvent } from "react";
 import { useRouter } from "next/navigation";
-import { changeDirection } from "@/app/actions";
+import { changeDirection, changeTier } from "@/app/actions";
+import { MAX_TIER, type Tier } from "@/lib/jobs/tiers";
 import type { Results } from "@/lib/results";
 import { fitScore } from "@/lib/scoring/fit";
 import { isComboRole } from "@/lib/analysis/comboRoles";
@@ -113,6 +114,19 @@ export function Chances({ roles: initial, jobs = [], salaries = {} }: { roles: R
     if (!r) return;
     setRoles((rs) => rs.map((x) => (x.id === id ? { ...x, following: !x.following } : x)));
     start(() => changeDirection({ id, confirmed: !r.following }));
+  };
+  // G1: a direction to Plan A, Plan B or neither. A full plan refuses, with a note.
+  const [tierNote, setTierNote] = useState("");
+  const putTier = (id: number, tier: Tier | null) => {
+    const r = roles.find((x) => x.id === id);
+    if (!r || r.tier === tier) return;
+    if (tier && roles.filter((x) => x.tier === tier).length >= MAX_TIER[tier]) {
+      setTierNote(`Plan ${tier} e plin (max ${MAX_TIER[tier]}). Mută mai întâi un rol din el.`);
+      return;
+    }
+    setTierNote("");
+    setRoles((rs) => rs.map((x) => (x.id === id ? { ...x, tier } : x)));
+    start(() => changeTier({ role: r.role, tier }));
   };
   // "Caută joburi →": the role is followed (the feed searches followed roles), then /jobs opens with it first.
   const searchJobs = (id: number) => {
@@ -407,6 +421,25 @@ export function Chances({ roles: initial, jobs = [], salaries = {} }: { roles: R
             </div>
             <p className="label m-0 mt-2 !text-[9px]">{current.pullEstimated ? `estimat ${current.pull}/5` : `${current.pull}/5`}</p>
           </div>
+          <div>
+            <div className="grid grid-cols-3 gap-[3px]" role="radiogroup" aria-label={`Plan pentru ${current.role}`}>
+              {([["A", "Plan A"], ["B", "Plan B"], [null, "Niciunul"]] as const).map(([t, label]) => (
+                <button
+                  key={label}
+                  type="button"
+                  role="radio"
+                  aria-checked={current.tier === t}
+                  onClick={() => putTier(current.id, t)}
+                  className={`display min-h-9 cursor-pointer border-0 px-2 text-[14px] ${current.tier === t ? "sel-line bg-bone text-[#0a0a0a]" : "bg-[#2b2a27] text-bone hover:bg-[#34332f]"}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="label m-0 mt-2 !text-[9px]" role="status">
+              {tierNote || (current.tier === "A" ? "Principal: îl căutăm primul" : current.tier === "B" ? "Deschis și la: căutat când Plan A are puține joburi" : "Nu e în niciun plan")}
+            </p>
+          </div>
           <button type="button" onClick={() => searchJobs(current.id)} className="flex min-h-12 cursor-pointer items-center justify-between border-0 bg-bone px-4 text-[#0a0a0a]">
             <span className="display text-2xl !text-[#0a0a0a]">Caută joburi →</span>
           </button>
@@ -495,6 +528,7 @@ function Standings({
                   >
                     {r.role}
                   </button>
+                  {r.tier && <span className={`label shrink-0 border px-2 py-1 !text-[9px] ${top ? "border-[#0a0a0a] !text-[#0a0a0a]" : "border-bone"}`} title={r.tier === "A" ? "Principal" : "Deschis și la"}>Plan {r.tier}</span>}
                   {r.unexpected && <span className={`label shrink-0 px-2 py-1 !text-[9px] ${top ? "border border-[#0a0a0a] !text-[#0a0a0a]" : "bg-bone !text-[#0a0a0a]"}`}>{isAdjacentRole(r.role) ? "Direcție neașteptată" : isComboRole(r.role) ? "Wild card · combinație" : "Wild card"}</span>}
                   {r.explore && <span className={`label shrink-0 border px-2 py-1 !text-[9px] ${top ? "border-[#0a0a0a] !text-[#0a0a0a]" : "border-line"}`}>De explorat</span>}
                 </div>
