@@ -5,7 +5,8 @@ import { proofFor } from "@/lib/analysis/proof";
 import { coveredYears } from "@/lib/scoring/evidence";
 import { emptyDraft, toAnswers, type DraftSkill } from "./draft";
 import { addCv } from "./master";
-import { applyProposals, farFromEvidence, mergeSkills, skillEvidence, tidySkills } from "./skills";
+import { PACKS } from "@/data/packs";
+import { applyProposals, farFromEvidence, mergeSkills, skillEvidence, suggestSkills, tidySkills } from "./skills";
 import { checkSkills, FRAGMENTS } from "../../../test/skills-check";
 
 const NOW = new Date(2026, 11, 10);
@@ -76,5 +77,29 @@ describe("B3: the shelf", () => {
   });
   it("two steps apart is far", () => {
     expect([farFromEvidence(5, 3), farFromEvidence(4, 3), farFromEvidence(null, 3), farFromEvidence(1, null)]).toEqual([true, false, false, false]);
+  });
+});
+
+describe("E5: 'Poate și' suggestions", () => {
+  const chefAndIt = () => {
+    let d = addCv(emptyDraft(), fx("two-careers-old-anon.txt"), { label: "a", now: NOW }).draft;
+    d = addCv(d, fx("two-careers-anon.txt"), { label: "b", now: NOW }).draft;
+    return tidySkills({ ...d, domains: ["hospitality", "software"] }, 2026);
+  };
+  const horeca = new Set(Object.values(PACKS.find((p) => p.id === "hospitality")!.skillAliases));
+  it("a chef who also did IT: five, at least three from the kitchen, at most two from IT", () => {
+    const got = suggestSkills(chefAndIt(), PACKS, 2026);
+    expect(got).toHaveLength(5);
+    expect(got.filter((n) => horeca.has(n)).length).toBeGreaterThanOrEqual(3);
+  });
+  it("never one already on the list", () => {
+    const d = chefAndIt();
+    const got = suggestSkills(d, PACKS, 2026);
+    const withThem = { ...d, skills: [...d.skills, ...got.map((n) => skill(n))] };
+    const next = suggestSkills(withThem, PACKS, 2026);
+    expect(next.filter((n) => got.includes(n))).toEqual([]);
+  });
+  it("no Dial field with a pack: nothing to suggest", () => {
+    expect(suggestSkills({ ...chefAndIt(), domains: [] }, PACKS, 2026)).toEqual([]);
   });
 });

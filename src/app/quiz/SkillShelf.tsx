@@ -2,18 +2,19 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PACKS } from "@/data/packs";
-import { pickPacks } from "@/lib/jobs/pack";
 import { skillRo } from "@/lib/labels";
-import type { Draft, DraftSkill } from "./draft";
+import type { Draft, DraftExperience, DraftSkill } from "./draft";
 import { LikedBars } from "./editor";
-import { applyProposals, farFromEvidence, skillEvidence } from "./skills";
+import { applyProposals, farFromEvidence, skillEvidence, suggestSkills } from "./skills";
 
 /**
  * "Raftul" (B3): the skills step as a deck. One skill at a time, its evidence
  * under it and what the evidence says as a ghost bar; the person answers with
  * the same five bars as "Cât ți-a plăcut" (or keys 1–5). Each answer lands in a
  * small wall at the bottom. Del = not mine, → = skip. Years are not edited
- * here: they come from the experiences.
+ * here: they come from the experiences. A tile of the wall opens an editor in
+ * place (name, level, proof, delete); under the wall, "Poate și" offers up to
+ * five skills from the person's own fields (r4 E5).
  */
 
 const SELF = ["Abia am început", "Mă descurc", "Bun", "Foarte bun", "Printre cei mai buni"];
@@ -29,6 +30,7 @@ export function SkillShelf({ draft, onChange }: { draft: Draft; onChange: (d: Dr
   const [held, setHeld] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState("");
+  const [editing, setEditing] = useState<number | null>(null);
   const card = useRef<HTMLDivElement>(null);
   const i = Math.min(at, Math.max(0, skills.length - 1));
   const s = skills[i];
@@ -85,7 +87,7 @@ export function SkillShelf({ draft, onChange }: { draft: Draft; onChange: (d: Dr
   // 1–5 answer, Del removes, → skips; not while typing.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || !s || adding) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || !s || adding || editing !== null) return;
       if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable]")) return;
       const n = Number(e.key);
       if (n >= 1 && n <= 5) answer(n);
@@ -99,12 +101,10 @@ export function SkillShelf({ draft, onChange }: { draft: Draft; onChange: (d: Dr
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  // The pack's skills, for "+ Adaugă skill".
-  const suggestions = useMemo(() => {
-    const have = new Set(skills.map((x) => x.name.toLowerCase()));
-    const names = pickPacks({ domains: draft.domains }, PACKS).flatMap((p) => Object.values(p.skillAliases));
-    return [...new Set(names)].filter((n) => !have.has(n.toLowerCase())).slice(0, 80);
-  }, [skills, draft.domains]);
+  // "Poate și": from the person's own fields, weighted by their work there.
+  const suggestions = useMemo(() => suggestSkills(draft, PACKS), [draft]);
+  const suggest = (name: string) => onChange({ ...draft, skills: [...skills, { name, years: "", selfRating: null }] });
+  const proofs = draft.experiences.filter((e) => e.kind !== "curs" && (e.role.trim() || e.organization.trim()));
 
   return (
     <section className="flex flex-col gap-5" aria-label="Cât de bun ești">
@@ -204,12 +204,7 @@ export function SkillShelf({ draft, onChange }: { draft: Draft; onChange: (d: Dr
               add();
             }}
           >
-            <input className="field min-w-48 flex-1" list="shelf-skills" autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="ex. Negociere" aria-label="Skill nou" />
-            <datalist id="shelf-skills">
-              {suggestions.map((n) => (
-                <option key={n} value={n} />
-              ))}
-            </datalist>
+            <input className="field min-w-48 flex-1" autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="ex. Negociere" aria-label="Skill nou" />
             <button type="submit" className="btn min-h-11">
               Adaugă
             </button>
@@ -224,15 +219,32 @@ export function SkillShelf({ draft, onChange }: { draft: Draft; onChange: (d: Dr
         )}
       </div>
 
-      {/* The wall being built: one tile per skill, filled to the answer. A tap opens it again. Hidden on a phone: the strip above says the same. */}
+      {/* The wall being built: one tile per skill, filled to the answer. A click opens the tile's editor in place. */}
       {skills.length > 0 && (
-        <div className="hidden grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-[3px] sm:grid" aria-label="Zidul tău, pe măsură ce răspunzi">
-          {skills.map((x, j) => (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-[3px] sm:grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))]" aria-label="Zidul tău, pe măsură ce răspunzi">
+          {skills.map((x, j) =>
+            editing === j ? (
+              <SkillEditor
+                key={`${x.name}-${j}`}
+                skill={x}
+                proofs={proofs}
+                onSave={(p) => {
+                  patch(j, p);
+                  setEditing(null);
+                }}
+                onCancel={() => setEditing(null)}
+                onDelete={() => {
+                  onChange({ ...draft, skills: skills.filter((_, k) => k !== j) });
+                  setEditing(null);
+                  setAt((a) => Math.max(0, a > j ? a - 1 : a));
+                }}
+              />
+            ) : (
             <button
               key={`${x.name}-${j}`}
               type="button"
               onClick={() => {
-                setAt(j);
+                setEditing(j);
                 setHeld(null);
               }}
               aria-label={`${skillRo(x.name, PACKS)}: ${x.selfRating === null ? "fără răspuns" : `${x.selfRating} din 5${x.proposed ? ", propus" : ""}`}`}
@@ -246,9 +258,105 @@ export function SkillShelf({ draft, onChange }: { draft: Draft; onChange: (d: Dr
                 {x.selfRating !== null && <span className={`absolute inset-x-0 bottom-0 ${x.proposed ? "bg-bone/30" : "bg-bone"}`} style={{ height: `${x.selfRating * 20}%` }} />}
               </span>
             </button>
-          ))}
+            ),
+          )}
         </div>
       )}
+
+      {suggestions.length > 0 && (
+        <p className="m-0 text-sm text-muted">
+          Poate și:{" "}
+          {suggestions.map((n, k) => (
+            <span key={n}>
+              {k > 0 && <span aria-hidden="true"> · </span>}
+              <button type="button" onClick={() => suggest(n)} className="cursor-pointer border-0 bg-transparent p-0 text-sm text-muted underline-offset-4 hover:text-bone hover:underline focus-visible:text-bone focus-visible:underline" aria-label={`Adaugă ${skillRo(n, PACKS)}`}>
+                {skillRo(n, PACKS)}
+              </button>
+            </span>
+          ))}
+        </p>
+      )}
     </section>
+  );
+}
+
+/** One skill edited where its tile was: name, level 1–5, the experience that proves it, delete. Enter saves, Esc cancels. */
+function SkillEditor({
+  skill,
+  proofs,
+  onSave,
+  onCancel,
+  onDelete,
+}: {
+  skill: DraftSkill;
+  proofs: DraftExperience[];
+  onSave: (p: Partial<DraftSkill>) => void;
+  onCancel: () => void;
+  onDelete: () => void;
+}) {
+  const [name, setName] = useState(skillRo(skill.name, PACKS));
+  const [level, setLevel] = useState<number | null>(skill.proposed ? null : skill.selfRating);
+  const [from, setFrom] = useState(skill.from ?? "");
+  const save = () => {
+    const typed = name.trim();
+    // The Romanian label shown for a pack skill keeps the pack's own name underneath.
+    const kept = !typed || typed === skillRo(skill.name, PACKS) ? skill.name : typed;
+    onSave({ name: kept, selfRating: level, proposed: level === null ? skill.proposed : false, from: from || undefined });
+  };
+  return (
+    <form
+      className="col-span-full flex flex-col gap-3 bg-[#1a1918] p-3 outline-1 outline-bone sm:col-span-3"
+      aria-label={`Editezi ${skillRo(skill.name, PACKS)}`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          onCancel();
+        }
+      }}
+    >
+      <input className="field" autoFocus value={name} onChange={(e) => setName(e.target.value)} aria-label="Numele skillului" maxLength={80} />
+      <div role="radiogroup" aria-label="Nivel, 1–5" className="flex gap-[3px]">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button
+            key={n}
+            type="button"
+            role="radio"
+            aria-checked={level === n}
+            title={SELF[n - 1]}
+            onClick={() => setLevel(n)}
+            className={`min-h-11 flex-1 cursor-pointer border-0 font-mono text-sm ${level === n ? "bg-bone text-[#0a0a0a]" : "bg-[#2b2a27] text-bone hover:bg-[#34332f]"}`}
+          >
+            {n}
+          </button>
+        ))}
+      </div>
+      <label className="flex flex-col gap-1">
+        <span className="label !text-[9px]">Ce o dovedește</span>
+        <select className="field" value={from} onChange={(e) => setFrom(e.target.value)}>
+          <option value="">Din experiențe, automat</option>
+          {proofs.map((e) => (
+            <option key={e.id} value={e.id}>
+              {[e.role, e.organization.split(/\s*,\s*/)[0]].filter(Boolean).join(" · ")}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className="btn-primary min-h-11">
+          Salvează ↵
+        </button>
+        <button type="button" className="btn min-h-11" onClick={onCancel}>
+          Renunță
+        </button>
+        <button type="button" className="btn ml-auto min-h-11" onClick={onDelete}>
+          Șterge
+        </button>
+      </div>
+    </form>
   );
 }

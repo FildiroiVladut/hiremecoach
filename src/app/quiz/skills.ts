@@ -1,5 +1,7 @@
 import { ledOn, proofFor, provenBy, recognisedFor } from "@/lib/analysis/proof";
 import { LEADERSHIP_TITLE } from "@/lib/analysis/synonyms";
+import { laneFor } from "@/lib/cv/lanes";
+import { pickPacks, type Pack } from "@/lib/jobs/pack";
 import type { Experience } from "@/lib/quiz/schema";
 import { collectFacts, coveredYears, evidenceBand, evidenceLevel } from "@/lib/scoring/evidence";
 import { cleanSkills } from "@/lib/skills/valid";
@@ -102,7 +104,9 @@ const yearsWord = (y: number) => `${String(y).replace(".", ",")} ${y === 1 ? "an
 export function skillEvidence(skill: DraftSkill, d: Draft, year = now()): SkillEvidence {
   const exps = practice(d);
   const proof = proofFor(skill.name);
-  const linked = provenBy(proof, exps).sort((a, b) => (b.endYear ?? year + 1) - (a.endYear ?? year + 1) || b.startYear - a.startYear);
+  // The experience the person picked as proof counts even when its text doesn't name the skill.
+  const picked = skill.from ? exps.find((e) => e.id === skill.from) : undefined;
+  const linked = [...new Set([...(picked ? [picked] : []), ...provenBy(proof, exps)])].sort((a, b) => (b.endYear ?? year + 1) - (a.endYear ?? year + 1) || b.startYear - a.startYear);
   if (!linked.length) return { line: "", proposed: null };
   const facts = collectFacts(linked, ledOn(proof, linked), year, LEADERSHIP_TITLE.test(skill.name) || /lead|conduc|team|echip|train|instru/i.test(skill.name), recognisedFor(proof, linked));
   const level = evidenceLevel(evidenceBand(facts)[0], facts, year);
@@ -126,3 +130,53 @@ export function applyProposals(d: Draft, year = now()): Draft {
 
 /** Self-rating and evidence two steps apart or more: worth an example. */
 export const farFromEvidence = (self: number | null, proposed: number | null) => self !== null && proposed !== null && Math.abs(self - proposed) >= 2;
+
+/** How many "Poate și" suggestions the shelf shows (r4 E5). */
+export const SUGGESTIONS = 5;
+/** Suggestions from fields other than the one with the most work: at most this many. */
+const OTHER_FIELDS_MAX = 2;
+
+/**
+ * "Poate și: Food cost · HACCP · …" under the shelf: skills from the packs of
+ * the person's Dial fields, the field with the most paid work first, each
+ * ranked by how many of their experiences already show it. A chef who also
+ * did IT gets mostly kitchen skills and at most two IT ones. Skills already
+ * on the list, by name or by main concept, are left out. Names stay as the
+ * packs write them (the matcher's words); the shelf shows them in Romanian.
+ */
+export function suggestSkills(d: Draft, packs: readonly Pack[], year = now(), n = SUGGESTIONS): string[] {
+  const exps = practice(d);
+  const span = (e: Experience) => Math.max(1, (e.endYear ?? year) - e.startYear + 1);
+  const inField = (p: Pack) => exps.filter((e) => (p.domains as readonly string[]).includes(laneFor(e)));
+  const ranked = pickPacks({ domains: d.domains }, packs)
+    .map((p) => ({ p, mine: inField(p), work: inField(p).reduce((t, e) => t + span(e), 0) }))
+    .sort((a, b) => b.work - a.work);
+  if (!ranked.length) return [];
+  const main = ranked[0].p.id;
+  const total = ranked.reduce((t, r) => t + r.work, 0) || 1;
+
+  const taken = new Set(d.skills.flatMap((s) => [s.name.toLowerCase(), mainConcept(s.name)]).filter(Boolean));
+  const scored: { name: string; pack: string; score: number }[] = [];
+  for (const { p, mine, work } of ranked) {
+    for (const name of new Set(Object.values(p.skillAliases))) {
+      // Proof only from work in the pack's own fields: a kitchen line never proves "R".
+      const evidence = provenBy(proofFor(name), mine).length;
+      scored.push({ name, pack: p.id, score: evidence * 3 + (work / total) * 2 + (p.weightBoost?.[name] ? 0.5 : 0) });
+    }
+  }
+  scored.sort((a, b) => b.score - a.score);
+
+  const out: string[] = [];
+  let others = 0;
+  for (const c of scored) {
+    if (out.length >= n) break;
+    const concept = mainConcept(c.name);
+    if (taken.has(c.name.toLowerCase()) || (concept && taken.has(concept))) continue;
+    if (c.pack !== main && others >= OTHER_FIELDS_MAX) continue;
+    if (c.pack !== main) others++;
+    out.push(c.name);
+    taken.add(c.name.toLowerCase());
+    if (concept) taken.add(concept);
+  }
+  return out;
+}
