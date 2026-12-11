@@ -9,6 +9,7 @@ import { factPhrases } from "./factPhrase";
 import { reqRo, skillRo } from "@/lib/labels";
 import { jobLang, LABELS, languageLine, mostLang, type Lang } from "./lang";
 import { byPeriod, candidatesOf, isPaid, proves, relevance, termsFor, type Candidate, type MasterExperience } from "./select";
+import { suggestFor, type ReqSuggestions } from "./suggest";
 
 /**
  * A first CV for one job, from the master profile. Truth only: every line is
@@ -65,6 +66,8 @@ export interface CvDraft {
   notes: string[];
   /** Filled on Lock it in: what the person changed from the suggestion, to learn from. */
   edits?: CvEdits;
+  /** "Ce cer ei" (r4 F4): for each requirement no line on the page proves, up to two of the person's sentences closest to it, in three tones. */
+  suggestions?: ReqSuggestions[];
   /** The paper's contact lines (r4 F3), copied in when a version is saved; typed on the page, kept in this browser. */
   contact?: { city: string; phone: string; email: string };
 }
@@ -418,6 +421,10 @@ export function tailorCv(master: MasterProfile, resolved: ResolvedProfile, job: 
     coverage,
     proposals,
     pool,
+    // Built for every requirement without a line on the page: the panel shows them on click.
+    suggestions: coverage
+      .filter((c) => !c.coveredBy?.includes(":"))
+      .map((c) => suggestFor(musts.find((r) => r.skillId === c.reqId)!, c.label, paid, terms.get(c.reqId) ?? [], ctx.packs, experiences.flatMap((x) => x.bullets.map((b) => b.text)))),
     notes: [],
   };
 }

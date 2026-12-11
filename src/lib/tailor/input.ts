@@ -50,6 +50,16 @@ export const CvS = z.object({
   proposals: z.array(z.object({ reqId: z.string().max(200), expId: z.string().max(40), text: Text, reqIds: Ids, hasFact: z.boolean() })).max(40),
   pool: z.array(PoolS).max(200),
   notes: z.array(z.string().max(300)).max(10),
+  suggestions: z
+    .array(
+      z.object({
+        reqId: z.string().max(200),
+        items: z.array(z.object({ expId: z.string().max(40), source: z.string().max(1500), text: z.object({ exact: z.string().max(1600), avantajos: z.string().max(1600), indraznet: z.string().max(1600) }), onPage: z.boolean() })).max(2),
+        noNumber: z.boolean(),
+      }),
+    )
+    .max(40)
+    .optional(),
   contact: z.object({ city: z.string().max(120), phone: z.string().max(60), email: z.string().max(200) }).optional(),
 });
 export const LetterS = z.object({

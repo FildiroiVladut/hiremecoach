@@ -30,6 +30,12 @@ export const PackSchema = z
     skillRo: z.record(z.string(), z.string()).optional(),
     /** "You may have this": suggestions only, never added on their own. */
     adjacent: z.record(z.string(), z.array(z.string())).optional(),
+    /**
+     * Words that come close to a skill without proving it (r4 F4): "food cost" ← suppliers,
+     * stock, waste, menu pricing. They only pick which of the person's sentences to offer
+     * under "Ce cer ei"; they never count as coverage. Canonical skill name → words (any language).
+     */
+    near: z.record(z.string(), z.array(z.string())).optional(),
     sources: z.object({
       feeds: z.array(z.object({ id: z.enum(FEEDS), scope: z.enum(["ro", "remote", "abroad"]) })),
       atsBoards: z.array(z.object({ kind: z.enum(ATS), slug: z.string().min(1) })).optional(),

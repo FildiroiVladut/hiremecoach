@@ -280,5 +280,92 @@
   "tender management": "gestionarea licitațiilor",
   "upselling": "upselling",
   "waterfall project management": "management de proiect waterfall"
- }
+ },
+  "near": {
+    "key account management": [
+      "clients",
+      "clienți",
+      "accounts",
+      "conturi",
+      "contact",
+      "relationship",
+      "relație"
+    ],
+    "client relations": [
+      "clients",
+      "clienți",
+      "contact",
+      "customers",
+      "needs",
+      "nevoi"
+    ],
+    "project management": [
+      "projects",
+      "proiecte",
+      "tasks",
+      "deadlines",
+      "termene",
+      "track",
+      "coordinated",
+      "coordonat",
+      "plan"
+    ],
+    "project planning": [
+      "plan",
+      "tasks",
+      "deadlines",
+      "termene",
+      "schedule",
+      "milestones"
+    ],
+    "budget management": [
+      "budget",
+      "buget",
+      "costs",
+      "costuri",
+      "suppliers",
+      "stock",
+      "spending"
+    ],
+    "negotiation": [
+      "suppliers",
+      "furnizori",
+      "contracts",
+      "contracte",
+      "prices",
+      "prețuri",
+      "offers",
+      "oferte"
+    ],
+    "lead generation": [
+      "prospecting",
+      "prospectare",
+      "leads",
+      "outreach",
+      "calls",
+      "apeluri"
+    ],
+    "reporting": [
+      "reports",
+      "rapoarte",
+      "kpi",
+      "dashboard",
+      "tracking"
+    ],
+    "communication": [
+      "clients",
+      "team",
+      "echipă",
+      "presented",
+      "prezentat",
+      "contact"
+    ],
+    "customer onboarding": [
+      "onboarding",
+      "clients",
+      "clienți",
+      "setup",
+      "training"
+    ]
+  }
 }

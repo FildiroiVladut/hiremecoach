@@ -315,5 +315,201 @@
   "vegan cooking": "gătit vegan",
   "waste reduction": "reducerea risipei",
   "wine knowledge": "cunoștințe de vinuri"
- }
+ },
+  "near": {
+    "Italian cuisine": ["italian", "italiană", "italiana", "pasta", "paste", "risotto", "trattoria", "apulian", "pizza"],
+    "fresh pasta": ["pasta", "paste", "pasta station", "ravioli", "gnocchi"],
+    "French cuisine": ["french", "franceză", "bistro", "sauces", "sosuri"],
+    "Asian cuisine": ["asian", "asiatică", "fusion", "wok", "sushi", "ramen"],
+    "control of food costs": [
+      "supplier",
+      "suppliers",
+      "furnizori",
+      "stock",
+      "stoc",
+      "waste",
+      "risipa",
+      "menu pricing",
+      "pricing",
+      "prețuri",
+      "ingredients",
+      "ingrediente",
+      "portion",
+      "porții",
+      "cost",
+      "costuri",
+      "margin",
+      "marjă",
+      "revenue"
+    ],
+    "supplier management": [
+      "suppliers",
+      "furnizori",
+      "sourcing",
+      "ordering",
+      "comenzi",
+      "farm",
+      "producers",
+      "producători",
+      "stock"
+    ],
+    "stock control": [
+      "stock",
+      "stoc",
+      "inventory",
+      "inventar",
+      "ordering",
+      "comenzi",
+      "suppliers",
+      "furnizori",
+      "waste"
+    ],
+    "purchasing": [
+      "suppliers",
+      "furnizori",
+      "sourcing",
+      "ordering",
+      "comenzi",
+      "stock",
+      "stoc"
+    ],
+    "waste reduction": [
+      "waste",
+      "risipa",
+      "risipă",
+      "ingredients",
+      "ingrediente",
+      "cross-use",
+      "leftovers",
+      "stock"
+    ],
+    "menu development": [
+      "menu",
+      "menus",
+      "meniu",
+      "meniuri",
+      "specials",
+      "tasting",
+      "dishes",
+      "preparate",
+      "brand"
+    ],
+    "leading a kitchen team": [
+      "brigade",
+      "brigadă",
+      "team",
+      "echipă",
+      "staff",
+      "personal",
+      "led",
+      "condus",
+      "kitchen",
+      "bucătărie",
+      "trained"
+    ],
+    "staff training": [
+      "trained",
+      "training",
+      "instruit",
+      "hired",
+      "angajat",
+      "staff",
+      "team",
+      "echipă"
+    ],
+    "staff scheduling": [
+      "rota",
+      "rotas",
+      "shifts",
+      "ture",
+      "schedule",
+      "program",
+      "staff"
+    ],
+    "kitchen operations": [
+      "operations",
+      "operațiuni",
+      "service",
+      "serviciu",
+      "pass",
+      "prep",
+      "kitchen flow"
+    ],
+    "kitchen organisation": [
+      "prep",
+      "mise en place",
+      "stations",
+      "stații",
+      "flow",
+      "organised",
+      "organizat"
+    ],
+    "event catering": [
+      "events",
+      "evenimente",
+      "guests",
+      "invitați",
+      "parties",
+      "petreceri",
+      "banquet",
+      "catering"
+    ],
+    "banqueting": [
+      "events",
+      "evenimente",
+      "guests",
+      "invitați",
+      "banquet",
+      "weddings",
+      "nunți"
+    ],
+    "private dining": [
+      "private",
+      "privat",
+      "family",
+      "familie",
+      "client",
+      "guests",
+      "home"
+    ],
+    "special diets": [
+      "diets",
+      "diete",
+      "allergies",
+      "alergii",
+      "vegan",
+      "wellness",
+      "gluten"
+    ],
+    "allergen management": [
+      "allergies",
+      "alergii",
+      "allergens",
+      "alergeni",
+      "diets",
+      "diete"
+    ],
+    "food safety": [
+      "hygiene",
+      "igienă",
+      "haccp",
+      "temperature",
+      "clean",
+      "curățenie"
+    ],
+    "fine dining": [
+      "michelin",
+      "tasting",
+      "degustare",
+      "precision",
+      "precizie",
+      "fine"
+    ],
+    "wine knowledge": [
+      "wine",
+      "vin",
+      "pairing",
+      "sommelier"
+    ]
+  }
 }

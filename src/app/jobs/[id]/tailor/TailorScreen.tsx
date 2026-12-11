@@ -9,6 +9,8 @@ import { STUDENT_LABELS, STUDENT_STATUS, type StudentStatus } from "@/lib/quiz/a
 import type { TailorView } from "@/lib/tailor/store";
 import { colorsOf, DEFAULT_STYLE, FONTS, LAYOUTS, parseStyle, PHOTO_SHAPES, PROFILES, SECTIONS, moveSection, toggleSection, type CvStyle, type SectionId } from "@/lib/tailor/style";
 import { sameVersion, type VersionDoc } from "@/lib/tailor/version";
+import type { ReqSuggestions, SuggestionItem, Tone } from "@/lib/tailor/suggest";
+import { sameLine } from "@/lib/tailor/lineKey";
 import { CvPaper } from "@/components/CvSheet";
 import { appliedAction, lockAction, saveLineAction, studentAction } from "./actions";
 import { CvEditor, EditBox, ProfileDrawer, type Contact } from "./CvEditor";
@@ -82,6 +84,8 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
   const [canUndo, setCanUndo] = useState(false);
   const [tab, setTab] = useState<Tab>("cv");
   const [panel, setPanel] = useState<Panel>("cer");
+  // The requirement picked under "Ce cer ei": its suggestions show under the list (F4).
+  const [req, setReq] = useState<string | null>(null);
   const [pages, setPages] = useState(1);
   const [cropping, setCropping] = useState<File | null>(null);
   const [ask, setAsk] = useState<{ expId: string; text: string } | null>(null);
@@ -449,9 +453,13 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
                     <li key={c.reqId} className="border-b border-line last:border-0">
                       <button
                         type="button"
-                        onClick={() => openReq(c.reqId)}
-                        className="flex w-full cursor-pointer items-center gap-3 border-0 bg-transparent px-1 py-2.5 text-left text-sm text-body hover:text-ink"
-                        title={c.state === "open" ? "Caut o dovadă în profil" : "Du-mă la dovadă"}
+                        aria-pressed={req === c.reqId}
+                        onClick={() => {
+                          setReq(c.reqId);
+                          if (c.state !== "open") openReq(c.reqId);
+                        }}
+                        className={`flex w-full cursor-pointer items-center gap-3 border-0 bg-transparent px-2 py-2.5 text-left text-sm text-body hover:text-ink ${req === c.reqId ? "sel-card text-ink" : ""}`}
+                        title={c.state === "open" ? "Vezi ce putem propune din profil" : "Du-mă la dovadă"}
                       >
                         <span aria-hidden="true" className={`flex size-4 shrink-0 items-center justify-center border text-[10px] ${c.state === "done" || c.state === "skills" ? "border-bone bg-bone text-[#0a0a0a]" : c.state === "proposed" ? "border-bone/60 text-bone" : "border-line"}`}>
                           {c.state === "done" || c.state === "skills" ? "✓" : c.state === "proposed" ? "○" : ""}
@@ -465,7 +473,35 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
                     </li>
                   ))}
                 </ul>
-                <p className="m-0 font-mono text-[11px] text-muted">○ = propus, ✓ = confirmat. Click pe o cerință ca să vezi dovada.</p>
+                {(() => {
+                  const c = coverage.find((x) => x.reqId === req && x.state === "open");
+                  if (!c) return <p className="m-0 font-mono text-[11px] text-muted">○ = propus, ✓ = confirmat. Click pe o cerință neacoperită ca să vezi ce putem propune din profil.</p>;
+                  const sug = view.draft.cv.suggestions?.find((x) => x.reqId === c.reqId);
+                  const direct = cv.pool.some((p) => p.reqIds.includes(c.reqId)) || cv.proposals.some((p) => p.reqId === c.reqId);
+                  return (
+                    <Suggestions
+                      key={c.reqId}
+                      label={c.label}
+                      sug={sug ?? { reqId: c.reqId, items: [], noNumber: false }}
+                      orgOf={orgOf}
+                      direct={direct}
+                      onDirect={() => openReq(c.reqId)}
+                      onAdd={(item, text, others) => {
+                        editCv((d) => ({
+                          ...d,
+                          experiences: d.experiences.map((e) => {
+                            if (e.expId !== item.expId) return e;
+                            // Already a line on the page: reframe that line, don't repeat it.
+                            const at = item.onPage ? e.bullets.findIndex((b) => sameLine(b.text, item.source)) : -1;
+                            const line = { text, reqIds: [...new Set([...(at >= 0 ? e.bullets[at].reqIds : []), c.reqId])], hasFact: /\d/.test(text), alternatives: at >= 0 ? [e.bullets[at].text, ...others] : others, altReqIds: [...(at >= 0 ? [e.bullets[at].reqIds] : []), ...others.map(() => [c.reqId])], state: "confirmed" as const };
+                            return { ...e, mode: "full", collapsed: false, bullets: at >= 0 ? e.bullets.map((b, i) => (i === at ? line : b)) : [...e.bullets, line] };
+                          }),
+                        }));
+                        window.setTimeout(() => goTo(`exp-${item.expId}`), 50);
+                      }}
+                    />
+                  );
+                })()}
               </>
             )}
             {panel === "aspect" && <AspectPanel style={style} setStyle={setStyle} pages={pages} photo={photo} onPhotoFile={setCropping} onRemovePhoto={() => setPhoto(null)} />}
@@ -519,6 +555,93 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
         </div>
       )}
     </div>
+  );
+}
+
+// Type-only import above: suggest.ts pulls the job matcher, which has no place in the browser bundle.
+const TONES: readonly Tone[] = ["exact", "avantajos", "indraznet"];
+const TONE_LABEL: Record<Tone, string> = { exact: "Exact", avantajos: "Avantajos", indraznet: "Îndrăzneț" };
+
+/**
+ * Under "Ce cer ei", for the requirement picked (F4): up to two of the person's
+ * own sentences closest to it, in three tones. "+ Adaugă" puts the line in that
+ * experience, confirmed, with the other tones behind ↻ on the paper.
+ */
+function Suggestions({
+  label,
+  sug,
+  orgOf,
+  direct,
+  onDirect,
+  onAdd,
+}: {
+  label: string;
+  sug: ReqSuggestions;
+  orgOf: (expId: string | null) => string;
+  direct: boolean;
+  onDirect: () => void;
+  onAdd: (item: SuggestionItem, text: string, others: string[]) => void;
+}) {
+  const [tone, setTone] = useState<Tone>("avantajos");
+  const [k, setK] = useState(0);
+  const [editing, setEditing] = useState<string | null>(null);
+  const item = sug.items[k % Math.max(sug.items.length, 1)];
+  const from = [...new Set(sug.items.map((i) => orgOf(i.expId)).filter(Boolean))];
+  return (
+    <section aria-label={`Propuneri pentru ${label}`} className="flex flex-col gap-3 border-t border-line pt-4">
+      <p className="caption m-0 !text-[10px]">
+        {label}
+        {from.length ? ` · din ${from.join(" și ")}` : ""}
+      </p>
+      {direct && (
+        <button type="button" className="btn self-start !min-h-9 !text-[10px]" onClick={onDirect}>
+          + Pune rândul din profil care îl dovedește
+        </button>
+      )}
+      {item ? (
+        <>
+          <div role="radiogroup" aria-label="Ton" className="flex gap-1">
+            {TONES.map((t) => (
+              <button key={t} type="button" role="radio" aria-checked={tone === t} onClick={() => (setTone(t), setEditing(null))} className={`min-h-7 cursor-pointer border px-2 font-mono text-[9px] uppercase tracking-[0.14em] ${tone === t ? "sel-line border-bone text-bone" : "border-line bg-transparent text-muted hover:text-ink"}`}>
+                {TONE_LABEL[t]}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-col gap-3 border border-line bg-[#0d0d0e] p-4">
+            {editing !== null ? (
+              <textarea value={editing} onChange={(e) => setEditing(e.target.value)} rows={4} aria-label="Rândul, cu cuvintele tale" className="field !text-[14px]" />
+            ) : (
+              <p className="m-0 text-[15px] leading-relaxed text-ink">{item.text[tone]}</p>
+            )}
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                className="btn-primary !min-h-9 !px-3 !text-[10px]"
+                disabled={editing !== null && !editing.trim()}
+                onClick={() => {
+                  const text = (editing ?? item.text[tone]).trim();
+                  onAdd(item, text, TONES.filter((t) => t !== tone).map((t) => item.text[t]));
+                  setEditing(null);
+                }}
+              >
+                {item.onPage ? "↺ Reformulează la " : "+ Adaugă la "}
+                {orgOf(item.expId) || "experiență"}
+              </button>
+              <button type="button" className="btn !min-h-9 !px-3" aria-label="Scrie altfel" onClick={() => setEditing(editing === null ? item.text[tone] : null)}>
+                ✎
+              </button>
+              <button type="button" className="btn !min-h-9 !px-3 !text-[10px]" disabled={sug.items.length < 2} onClick={() => (setK((x) => x + 1), setEditing(null))}>
+                ↻ Alta
+              </button>
+            </div>
+          </div>
+        </>
+      ) : (
+        !direct && <p className="m-0 text-sm text-body">Nimic din profil nu se apropie încă de „{label}”. Dacă l-ai făcut, scrie-l la experiența potrivită.</p>
+      )}
+      {sug.noNumber && <p className="m-0 text-[13px] text-body">Nu propunem o cifră: nu ai una în profil. Dacă o știi, scrie-o și o folosim.</p>}
+      <p className="m-0 border-l border-line pl-3 text-[12px] text-muted">Înfrumusețăm, nu inventăm: nicio cifră, firmă sau diplomă care nu e în profilul tău.</p>
+    </section>
   );
 }
 
