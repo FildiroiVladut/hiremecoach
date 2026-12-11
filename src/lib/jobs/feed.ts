@@ -2,6 +2,7 @@ import type { Pack } from "./pack";
 import { packForIsco, pickPacks } from "./pack";
 import type { Esco } from "./esco";
 import { occupationOf } from "./parse";
+import { adKey, pickDirections, TOP_ROLES } from "./queries";
 
 /**
  * What the feed searches for and what it keeps close: the person's own
@@ -10,8 +11,7 @@ import { occupationOf } from "./parse";
 
 /** A job under this, or outside the person's fields, waits in "Prea departe". */
 export const MAIN_MIN = 50;
-/** The directions searched by fit, before the followed ones are added. */
-export const TOP_ROLES = 3;
+export { TOP_ROLES } from "./queries";
 
 export interface RoleLite {
   role: string;
@@ -25,11 +25,7 @@ const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,
 
 /** The top directions by fit, then every followed one; each title once. */
 export function searchRoles(roles: readonly RoleLite[], max = TOP_ROLES): string[] {
-  const out: string[] = [];
-  const add = (r: string) => !out.some((x) => fold(x) === fold(r)) && out.push(r);
-  for (const r of [...roles].sort((a, b) => b.fit - a.fit)) if (out.length < max) add(r.role);
-  roles.filter((r) => r.following).forEach((r) => add(r.role));
-  return out;
+  return pickDirections(roles, max).map((r) => r.role);
 }
 
 /** Company career boards (ATS) only make sense when the Dial has an office field. */
@@ -108,10 +104,20 @@ export function statusLine(states: readonly { name: string; state: SourceState }
   return states.map((s) => `${s.name} ${s.state === "ok" ? "✓" : s.state === "wait" ? "…" : "nu răspunde"}`).join(" · ");
 }
 
-/** Cards from a source join the board: each job once (the newer card wins), best score first. */
-export function mergeCards<C extends { jobId: number; match: { score: number } }>(had: readonly C[], incoming: readonly C[]): C[] {
+/**
+ * Cards from a source join the board: each job once (the newer card wins), best
+ * score first. The same ad from a second source (title + company + city) is
+ * dropped: the card already on the board stays.
+ */
+export function mergeCards<C extends { jobId: number; title: string; company: string; location: string; match: { score: number } }>(had: readonly C[], incoming: readonly C[]): C[] {
   const by = new Map(had.map((c) => [c.jobId, c]));
-  for (const c of incoming) by.set(c.jobId, c);
+  const ads = new Map(had.filter((c) => c.company).map((c) => [adKey(c), c.jobId]));
+  for (const c of incoming) {
+    const twin = c.company ? ads.get(adKey(c)) : undefined;
+    if (twin !== undefined && twin !== c.jobId) continue;
+    by.set(c.jobId, c);
+    if (c.company) ads.set(adKey(c), c.jobId);
+  }
   return [...by.values()].sort((a, b) => b.match.score - a.match.score);
 }
 

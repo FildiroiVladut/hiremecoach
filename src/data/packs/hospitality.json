@@ -511,5 +511,327 @@
       "pairing",
       "sommelier"
     ]
+  },
+  "roles": {
+    "kitchen-porter": {
+      "titles": {
+        "ro": [
+          "spălător vase"
+        ],
+        "en": [
+          "kitchen porter",
+          "steward"
+        ]
+      },
+      "neighbours": [
+        "kitchen-assistant"
+      ]
+    },
+    "kitchen-assistant": {
+      "titles": {
+        "ro": [
+          "ajutor bucătar"
+        ],
+        "en": [
+          "kitchen assistant"
+        ]
+      },
+      "neighbours": [
+        "commis-chef",
+        "kitchen-porter"
+      ]
+    },
+    "commis-chef": {
+      "titles": {
+        "ro": [
+          "ajutor de bucătar",
+          "commis"
+        ],
+        "en": [
+          "commis chef"
+        ]
+      },
+      "neighbours": [
+        "cook",
+        "kitchen-assistant"
+      ]
+    },
+    "cook": {
+      "titles": {
+        "ro": [
+          "bucătar"
+        ],
+        "en": [
+          "cook",
+          "line cook"
+        ]
+      },
+      "neighbours": [
+        "chef-de-partie",
+        "commis-chef"
+      ],
+      "venue": [
+        "bucătar hotel"
+      ]
+    },
+    "chef-de-partie": {
+      "titles": {
+        "ro": [
+          "chef de partie",
+          "bucătar chef de partie"
+        ],
+        "en": [
+          "chef de partie",
+          "demi chef de partie"
+        ]
+      },
+      "neighbours": [
+        "sous-chef",
+        "cook"
+      ],
+      "venue": [
+        "chef de partie hotel"
+      ]
+    },
+    "sous-chef": {
+      "titles": {
+        "ro": [
+          "sous chef",
+          "chef adjunct"
+        ],
+        "en": [
+          "sous chef",
+          "second chef"
+        ]
+      },
+      "neighbours": [
+        "head-chef",
+        "chef-de-partie"
+      ],
+      "venue": [
+        "sous chef hotel"
+      ]
+    },
+    "head-chef": {
+      "titles": {
+        "ro": [
+          "bucătar șef",
+          "șef bucătar",
+          "chef executiv"
+        ],
+        "en": [
+          "head chef",
+          "executive chef",
+          "chef de cuisine"
+        ]
+      },
+      "neighbours": [
+        "kitchen-manager",
+        "sous-chef",
+        "private-chef",
+        "culinary-manager"
+      ],
+      "venue": [
+        "bucătar șef hotel",
+        "chef resort"
+      ]
+    },
+    "executive-chef": {
+      "titles": {
+        "ro": [
+          "chef executiv",
+          "bucătar șef executiv"
+        ],
+        "en": [
+          "executive chef",
+          "culinary director"
+        ]
+      },
+      "neighbours": [
+        "head-chef",
+        "culinary-manager",
+        "kitchen-manager"
+      ],
+      "venue": [
+        "chef executiv hotel",
+        "executive chef resort"
+      ]
+    },
+    "private-chef": {
+      "titles": {
+        "ro": [
+          "chef privat",
+          "bucătar personal"
+        ],
+        "en": [
+          "private chef",
+          "personal chef"
+        ]
+      },
+      "neighbours": [
+        "head-chef",
+        "executive-chef"
+      ]
+    },
+    "pastry-chef": {
+      "titles": {
+        "ro": [
+          "cofetar",
+          "patiser"
+        ],
+        "en": [
+          "pastry chef"
+        ]
+      },
+      "neighbours": [
+        "baker"
+      ],
+      "venue": [
+        "cofetar hotel"
+      ]
+    },
+    "baker": {
+      "titles": {
+        "ro": [
+          "brutar"
+        ],
+        "en": [
+          "baker"
+        ]
+      },
+      "neighbours": [
+        "pastry-chef"
+      ]
+    },
+    "pizza-maker": {
+      "titles": {
+        "ro": [
+          "pizzar"
+        ],
+        "en": [
+          "pizzaiolo"
+        ]
+      },
+      "neighbours": [
+        "cook"
+      ]
+    },
+    "restaurant-manager": {
+      "titles": {
+        "ro": [
+          "manager restaurant",
+          "director restaurant"
+        ],
+        "en": [
+          "restaurant manager",
+          "f&b manager"
+        ]
+      },
+      "neighbours": [
+        "culinary-manager",
+        "kitchen-manager"
+      ],
+      "venue": [
+        "f&b manager hotel"
+      ]
+    },
+    "kitchen-manager": {
+      "titles": {
+        "ro": [
+          "manager bucătărie",
+          "șef operațiuni bucătărie"
+        ],
+        "en": [
+          "kitchen manager",
+          "kitchen operations manager"
+        ]
+      },
+      "neighbours": [
+        "head-chef",
+        "culinary-manager",
+        "restaurant-manager"
+      ]
+    },
+    "culinary-manager": {
+      "titles": {
+        "ro": [
+          "manager culinar"
+        ],
+        "en": [
+          "culinary manager",
+          "food and beverage manager"
+        ]
+      },
+      "neighbours": [
+        "executive-chef",
+        "restaurant-manager",
+        "kitchen-manager"
+      ],
+      "venue": [
+        "manager culinar hotel"
+      ]
+    },
+    "waiter": {
+      "titles": {
+        "ro": [
+          "ospătar"
+        ],
+        "en": [
+          "waiter"
+        ]
+      },
+      "neighbours": [
+        "bartender",
+        "barista"
+      ],
+      "venue": [
+        "ospătar hotel"
+      ]
+    },
+    "bartender": {
+      "titles": {
+        "ro": [
+          "barman"
+        ],
+        "en": [
+          "bartender"
+        ]
+      },
+      "neighbours": [
+        "barista",
+        "waiter"
+      ],
+      "venue": [
+        "barman hotel"
+      ]
+    },
+    "barista": {
+      "titles": {
+        "ro": [
+          "barista"
+        ],
+        "en": [
+          "barista"
+        ]
+      },
+      "neighbours": [
+        "bartender",
+        "waiter"
+      ]
+    },
+    "sommelier": {
+      "titles": {
+        "ro": [
+          "somelier"
+        ],
+        "en": [
+          "sommelier"
+        ]
+      },
+      "neighbours": [
+        "waiter",
+        "restaurant-manager"
+      ]
+    }
   }
 }

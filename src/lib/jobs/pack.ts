@@ -42,8 +42,24 @@ export const PackSchema = z
     }),
     /** Plain links, opened in a new tab: {q} = the top role title, {city} = the profile's city. */
     searchLinks: z.array(z.object({ label: z.string(), url: z.string().url(), scope: z.enum(["ro", "abroad"]) })),
+    /**
+     * What a role is searched with (D1). Key = the canonical title of `titleAliases` in kebab case
+     * ("head chef" → "head-chef"). `titles`: first of each language is asked first; `neighbours`: ids
+     * in this pack; `venue`: the hotel / resort search, one extra query when there is room.
+     */
+    roles: z
+      .record(
+        z.string().regex(/^[a-z][a-z0-9-]*$/),
+        z.object({
+          titles: z.object({ ro: z.array(z.string().min(1)).min(1), en: z.array(z.string().min(1)).min(1) }),
+          neighbours: z.array(z.string()),
+          venue: z.array(z.string().min(1)).optional(),
+        }),
+      )
+      .optional(),
   })
   .strict()
+  .refine((p) => Object.values(p.roles ?? {}).every((r) => r.neighbours.every((n) => n in (p.roles ?? {}))), { message: "role neighbours must be roles of the same pack" })
   // Alias keys are matched on folded text: lower case, no diacritics.
   .refine((p) => [...Object.keys(p.skillAliases), ...Object.keys(p.titleAliases)].every((k) => k === k.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")), {
     message: "alias keys must be lower case without diacritics",

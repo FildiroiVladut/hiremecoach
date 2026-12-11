@@ -77,5 +77,185 @@
    "url": "https://europa.eu/eures/portal/jv-se/search?keywordsEverywhere={q}",
    "scope": "abroad"
   }
- ]
+ ],
+  "roles": {
+    "lorry-driver": {
+      "titles": {
+        "ro": [
+          "șofer camion",
+          "șofer tir"
+        ],
+        "en": [
+          "truck driver"
+        ]
+      },
+      "neighbours": [
+        "car-and-van-delivery-driver"
+      ]
+    },
+    "car-and-van-delivery-driver": {
+      "titles": {
+        "ro": [
+          "șofer livrator",
+          "curier"
+        ],
+        "en": [
+          "delivery driver"
+        ]
+      },
+      "neighbours": [
+        "lorry-driver",
+        "warehouse-worker"
+      ]
+    },
+    "forklift-operator": {
+      "titles": {
+        "ro": [
+          "stivuitorist"
+        ],
+        "en": [
+          "forklift operator"
+        ]
+      },
+      "neighbours": [
+        "warehouse-worker"
+      ]
+    },
+    "warehouse-worker": {
+      "titles": {
+        "ro": [
+          "lucrător depozit",
+          "manipulant marfă"
+        ],
+        "en": [
+          "warehouse worker"
+        ]
+      },
+      "neighbours": [
+        "forklift-operator"
+      ]
+    },
+    "shop-assistant": {
+      "titles": {
+        "ro": [
+          "lucrător comercial",
+          "vânzător"
+        ],
+        "en": [
+          "shop assistant"
+        ]
+      },
+      "neighbours": [
+        "cashier"
+      ]
+    },
+    "cashier": {
+      "titles": {
+        "ro": [
+          "casier"
+        ],
+        "en": [
+          "cashier"
+        ]
+      },
+      "neighbours": [
+        "shop-assistant"
+      ]
+    },
+    "security-guard": {
+      "titles": {
+        "ro": [
+          "agent de pază"
+        ],
+        "en": [
+          "security guard"
+        ]
+      },
+      "neighbours": []
+    },
+    "building-cleaner": {
+      "titles": {
+        "ro": [
+          "femeie de serviciu",
+          "îngrijitor"
+        ],
+        "en": [
+          "cleaner"
+        ]
+      },
+      "neighbours": []
+    },
+    "welder": {
+      "titles": {
+        "ro": [
+          "sudor"
+        ],
+        "en": [
+          "welder"
+        ]
+      },
+      "neighbours": []
+    },
+    "electrician": {
+      "titles": {
+        "ro": [
+          "electrician"
+        ],
+        "en": [
+          "electrician"
+        ]
+      },
+      "neighbours": [
+        "plumber"
+      ]
+    },
+    "plumber": {
+      "titles": {
+        "ro": [
+          "instalator"
+        ],
+        "en": [
+          "plumber"
+        ]
+      },
+      "neighbours": [
+        "electrician"
+      ]
+    },
+    "bricklayer": {
+      "titles": {
+        "ro": [
+          "zidar"
+        ],
+        "en": [
+          "bricklayer"
+        ]
+      },
+      "neighbours": []
+    },
+    "motor-vehicle-technician": {
+      "titles": {
+        "ro": [
+          "mecanic auto"
+        ],
+        "en": [
+          "car mechanic"
+        ]
+      },
+      "neighbours": []
+    },
+    "automated-assembly-line-operator": {
+      "titles": {
+        "ro": [
+          "operator producție"
+        ],
+        "en": [
+          "production operator"
+        ]
+      },
+      "neighbours": [
+        "warehouse-worker"
+      ]
+    }
+  }
 }

@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { and, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, like } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import type { PipelineStatus, SkipReason } from "@/lib/db/schema";
 import { getLatestProfile } from "@/lib/profiles";
@@ -11,7 +11,8 @@ import { confirmSkill, matchJob, resolveProfile, type JobMatch, type ResolvedPro
 import { dbCache, jobById, jobsByKeys, upsertJobs, type JobRow } from "./jobStore";
 import { pickPacks } from "./pack";
 import { jobProfileOf } from "./profileFor";
-import { drawJobs, SOURCES, type Draw, type JobScope, type Query } from "./sources/index";
+import { drawJobs, JOOBLE_DAILY_MAX, SOURCES, usageDay, type Draw, type JobScope, type Query } from "./sources/index";
+import { buildQueries, dedupeJobs, narrowed, queriesFor, type SearchQuery } from "./queries";
 import { askedSources, atsAllowed, firstRole, fieldGate, isTooFar, searchedSources, searchRoles, type Gate } from "./feed";
 import { fetchPage, fromText } from "./sources/paste";
 import { DEFAULT_SCOPE } from "./sources/types";
@@ -39,6 +40,8 @@ export interface Card {
   tooFar: boolean;
   /** Requirements the ad itself names (not inferred from the occupation). */
   stated: number;
+  /** The query that found it (D1): "găsit cu «bucătar șef hotel»". Null for a pasted job. */
+  foundWith: string | null;
   match: JobMatch;
 }
 
@@ -49,6 +52,8 @@ export interface Board {
   topRole: string | null;
   /** Every role the sources were asked for: the top ones by fit plus the followed ones. */
   roles: string[];
+  /** Few Jooble calls left today: only the top queries run ("Căutare restrânsă azi"). */
+  narrowed: boolean;
   /** "Jooble, 5 site-uri de firme": what was asked. */
   searched: string;
   searchLinks: { label: string; url: string; scope: "ro" | "abroad" }[];
@@ -84,11 +89,12 @@ export async function profileFor(userId: string) {
   const profile = resolveProfile(jobProfileOf({ quiz, skills: data.skills, directions }, PACKS, esco), PACKS, esco);
   const top = data.directions.find((d) => d.confirmed) ?? data.directions[0] ?? null;
   const searched = searchRoles(roles);
+  const queries = buildQueries(roles, PACKS);
   const gate = fieldGate(quiz.domains, roles, searched, PACKS, esco);
-  return { data, packs, profile, gate, searched, topRole: top?.role ?? null, scope: { ...DEFAULT_SCOPE, ...(quiz.goals.jobScope ?? {}), ro: true as const } };
+  return { data, packs, profile, gate, searched, queries, topRole: top?.role ?? null, scope: { ...DEFAULT_SCOPE, ...(quiz.goals.jobScope ?? {}), ro: true as const } };
 }
 
-export function cardOf(row: JobRow, profile: ResolvedProfile, gate: Gate): Card {
+export function cardOf(row: JobRow, profile: ResolvedProfile, gate: Gate, foundWith: string | null = null): Card {
   const parsed = row.parsed!;
   const group = parsed.occupation?.isco4.slice(0, 2) ?? null;
   return {
@@ -107,6 +113,7 @@ export function cardOf(row: JobRow, profile: ResolvedProfile, gate: Gate): Card 
     remote: row.remote || parsed.place.remote === "yes",
     tooFar: isTooFar({ source: row.source, packId: parsed.packId, group }, gate),
     stated: parsed.reqs.filter((r) => r.kind !== "inferred").length,
+    foundWith: row.source === "paste" ? null : foundWith,
     match: matchJob(profile, { id: String(row.id), parsed, text: row.raw.text }, PACKS, shownRo),
   };
 }
@@ -125,6 +132,7 @@ export async function boardShell(userId: string, scopeIn?: JobScope, focus?: num
   const ats = atsAllowed(p.packs);
   const asked = askedSources(SOURCES, scope, process.env, ats);
   const boards = ats ? p.packs.flatMap((pk) => pk.sources.atsBoards ?? []).length : 0;
+  const left = asked.some((s) => s.id.startsWith("jooble")) ? await joobleLeft() : JOOBLE_DAILY_MAX;
   const seen = new Set<string>();
   const links = p.packs.flatMap((pk) => pk.searchLinks).filter((l) => (l.scope === "ro" || scope.abroad) && !seen.has(l.label) && !!seen.add(l.label));
   return {
@@ -132,6 +140,7 @@ export async function boardShell(userId: string, scopeIn?: JobScope, focus?: num
     city,
     topRole: p.topRole,
     roles: firstRole(p.searched, p.data.directions.find((d) => d.id === focus)?.role),
+    narrowed: narrowed(left),
     searched: searchedSources(asked.map((s) => s.id), NAMES, boards),
     searchLinks: links.map((l) => ({ ...l, url: fill(l.url, p.topRole ?? "", city ?? "") })),
     sources: asked.map((s) => ({ id: s.id, name: s.id === "ats" ? "Site-uri de firme" : s.name })),
@@ -140,13 +149,22 @@ export async function boardShell(userId: string, scopeIn?: JobScope, focus?: num
   };
 }
 
-/** What makes a feed: the roles asked, the city, the scope. A new profile or scope is a new feed. */
-export const feedHash = (roles: readonly string[], city: string | null, scope: JobScope) =>
-  createHash("sha1").update(JSON.stringify([roles.map((r) => r.toLowerCase()), city?.toLowerCase() ?? "", scope.remote, scope.abroad, [...scope.countries].sort()])).digest("hex").slice(0, 16);
+/** Jooble calls left today under the app's own daily stop, Romania and abroad together. */
+async function joobleLeft(now = new Date()): Promise<number> {
+  const cache = dbCache();
+  const day = usageDay(now);
+  const [ro, abroad] = await Promise.all([cache.usage("jooble", day), cache.usage("jooble-abroad", day)]);
+  return JOOBLE_DAILY_MAX - ro.count - abroad.count;
+}
+
+/** What makes a feed: the queries asked, the city, the scope. A new profile or scope is a new feed. */
+export const feedHash = (queries: readonly string[], city: string | null, scope: JobScope) =>
+  createHash("sha1").update(JSON.stringify([queries.map((r) => r.toLowerCase()), city?.toLowerCase() ?? "", scope.remote, scope.abroad, [...scope.countries].sort()])).digest("hex").slice(0, 16);
 
 /**
- * One source for the board: every searched role sent to it (company boards
- * once), scored. The feed of a profile is kept 6 h; `fresh` ("Trage mai
+ * One source for the board: the profile's queries (D1) sent to it, within
+ * Jooble's budget (company boards once), scored. The feed is kept 6 h, one row
+ * per query so each card still says which query found it; `fresh` ("Trage mai
  * multe") skips it, and each source's own cache still saves calls.
  */
 export async function drawSource(userId: string, sourceId: string, scopeIn: JobScope | undefined, opts: { ip?: string; ua?: string; fresh?: boolean } = {}): Promise<SourceDraw | null> {
@@ -156,32 +174,52 @@ export async function drawSource(userId: string, sourceId: string, scopeIn: JobS
   const scope = scopeIn ?? p.scope;
   const city = p.profile.place.city ?? null;
   const db = await getDb();
-  const feedKey = `feed:${feedHash(p.searched, city, scope)}`;
-  let rows: JobRow[] | null = null;
+  const ctx = { env: process.env, fetch };
+  const countries = scope.abroad ? scope.countries.filter((c) => ctx.env[`JOOBLE_KEY_${c.toUpperCase()}`]).length : 0;
+  const queries: SearchQuery[] = queriesFor(sourceId, p.queries, { joobleLeft: sourceId.startsWith("jooble") ? await joobleLeft() : JOOBLE_DAILY_MAX, abroadCountries: countries });
+  const feedKey = `feed:${feedHash(queries.map((q) => q.keywords), city, scope)}`;
+  const keyOf = (q: string) => `${feedKey}|q:${q.toLowerCase()}`;
+  /** Job id → the first query (in rank order) that found it. */
+  let found: { keywords: string; jobIds: number[] }[] | null = null;
   let error: string | null = null;
   if (!opts.fresh) {
-    const [hit] = await db
+    const hits = await db
       .select()
       .from(schema.jobFetches)
-      .where(and(eq(schema.jobFetches.source, sourceId), eq(schema.jobFetches.queryKey, feedKey), gte(schema.jobFetches.at, new Date(Date.now() - FEED_TTL_MS))))
-      .orderBy(desc(schema.jobFetches.at))
-      .limit(1);
-    if (hit) rows = hit.jobIds.length ? await db.select().from(schema.jobs).where(inArray(schema.jobs.id, hit.jobIds)) : [];
+      .where(and(eq(schema.jobFetches.source, sourceId), like(schema.jobFetches.queryKey, `${feedKey}|q:%`), gte(schema.jobFetches.at, new Date(Date.now() - FEED_TTL_MS))))
+      .orderBy(desc(schema.jobFetches.at));
+    const latest = hits[0]?.at.getTime();
+    const rows = hits.filter((h) => h.at.getTime() === latest);
+    if (queries.length && queries.every((q) => rows.some((r) => r.queryKey === keyOf(q.keywords)))) {
+      found = queries.map((q) => ({ keywords: q.keywords, jobIds: rows.find((r) => r.queryKey === keyOf(q.keywords))!.jobIds }));
+    }
   }
-  if (!rows) {
-    const ats = atsAllowed(p.packs);
-    const boards = ats ? p.packs.flatMap((pk) => pk.sources.atsBoards ?? []) : [];
+  if (!found) {
+    const boards = atsAllowed(p.packs) ? p.packs.flatMap((pk) => pk.sources.atsBoards ?? []) : [];
     const base = { city: city ?? undefined, scope, atsBoards: [], userIp: opts.ip, userAgent: opts.ua } satisfies Omit<Query, "keywords">;
-    const ctx = { env: process.env, fetch };
-    // Keyword sources get each role; the company boards (no keywords) run once.
-    const roles = sourceId === "ats" ? p.searched.slice(0, 1) : p.searched;
-    const draws: Draw[] = await Promise.all(roles.map((role) => drawJobs({ ...base, keywords: role, atsBoards: sourceId === "ats" ? boards : [] }, { cache: dbCache(), ctx, sources: [source] })));
+    const draw = (q: SearchQuery) => drawJobs({ ...base, keywords: q.keywords, atsBoards: sourceId === "ats" ? boards : [] }, { cache: dbCache(), ctx, sources: [source] });
+    // Jooble times out when asked 6 things at once: its queries go one after another (~1.5 s each).
+    const draws: Draw[] = [];
+    if (sourceId.startsWith("jooble")) for (const q of queries) draws.push(await draw(q));
+    else draws.push(...(await Promise.all(queries.map(draw))));
     error = draws.flatMap((d) => d.errors).map((e) => e.message)[0] ?? null;
-    rows = await jobsByKeys(draws.flatMap((d) => d.jobs));
-    if (!error) await db.insert(schema.jobFetches).values({ source: sourceId, queryKey: feedKey, jobIds: rows.map((r) => r.id), at: new Date() });
+    const rows = await jobsByKeys(draws.flatMap((d) => d.jobs));
+    const idOf = new Map(rows.map((r) => [`${r.source}|${r.externalId}`, r.id]));
+    found = queries.map((q, i) => ({ keywords: q.keywords, jobIds: [...new Set(draws[i].jobs.map((j) => idOf.get(`${j.source}|${j.externalId}`)).filter((id): id is number => id !== undefined))] }));
+    const at = new Date();
+    if (!error && found.length) await db.insert(schema.jobFetches).values(found.map((f) => ({ source: sourceId, queryKey: keyOf(f.keywords), jobIds: f.jobIds, at })));
   }
+  const by = new Map<number, string>();
+  for (const f of found) for (const id of f.jobIds) if (!by.has(id)) by.set(id, f.keywords);
+  const all = by.size ? await db.select().from(schema.jobs).where(inArray(schema.jobs.id, [...by.keys()])) : [];
+  // Two queries, or two ids of one source, bring the same ad once; rank order decides which query is named.
+  const order = [...by.keys()];
+  const rows = dedupeJobs(all.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)).map((r) => ({ ...r, location: r.location ?? "" })));
   const decided = new Set((await db.select({ jobId: schema.pipeline.jobId }).from(schema.pipeline).where(eq(schema.pipeline.userId, userId))).map((r) => r.jobId));
-  const cards = rows.filter((r) => r.parsed && !decided.has(r.id)).map((r) => cardOf(r, p.profile, p.gate)).sort((a, b) => b.match.score - a.match.score);
+  const cards = rows
+    .filter((r) => r.parsed && !decided.has(r.id))
+    .map((r) => cardOf(r, p.profile, p.gate, sourceId === "ats" ? null : (by.get(r.id) ?? null)))
+    .sort((a, b) => b.match.score - a.match.score);
   return { source: sourceId, cards: cards.filter((c) => !c.match.hidden), filtered: cards.filter((c) => c.match.hidden), error };
 }
 

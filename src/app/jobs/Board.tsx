@@ -237,6 +237,7 @@ export function JobBoard({ initial }: { initial: Board }) {
         <p className="label m-0 min-w-0 flex-1 basis-64">
           {!visible.length && loading ? "Caut joburi" : `${visible.length} ${visible.length === 1 ? "job" : "joburi"}`}
           {board.roles.length > 0 ? ` pentru ${board.roles.join(", ")}` : ""}
+          {board.narrowed && <span className="mt-1 block !text-[9px]">Căutare restrânsă azi: limită Jooble</span>}
           {board.sources.length > 0 && (
             <span className="mt-1 block !text-[9px]" aria-live="polite" data-feed-status>
               {statusLine(board.sources.map((s) => ({ name: s.name, state: states[s.id] ?? "wait" })))}
@@ -499,6 +500,7 @@ function JobCard({ c, pasted, position, onSave, onSkip, onConfirm }: { c: Card; 
             ) : (
               "lipit de tine"
             )}
+            {c.foundWith ? ` · găsit cu «${c.foundWith}»` : ""}
             {c.occupation ? ` · ${c.occupation}` : ""}
           </p>
         </div>
