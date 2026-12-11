@@ -13,7 +13,6 @@ import { AskCards, FollowUp, OverlapCard } from "./AskCards";
 import { ExperienceRow, HistoryIssues } from "./ExperienceRow";
 import { SpecSheet } from "./SpecSheet";
 import { Deck } from "./Deck";
-import { ScopeChips } from "@/components/ScopeChips";
 import { DEFAULT_SCOPE } from "@/lib/jobs/sources/types";
 import { langOf } from "@/lib/cv/activities";
 import { DomainDial } from "@/components/DomainDial";
@@ -195,7 +194,7 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
         {step === 1 && (
           <>
             <StepTitle title="Despre tine" lead="Unde, cum și de când vrei să lucrezi. Fiecare răspuns devine un filtru pentru joburi și alerte." />
-            <AboutStep about={draft.about} onChange={(about) => set("about", about)} />
+            <AboutStep about={draft.about} onChange={(about) => set("about", about)} scope={draft.goals.jobScope ?? DEFAULT_SCOPE} onScope={(jobScope) => set("goals", { ...draft.goals, jobScope })} />
           </>
         )}
 
@@ -389,9 +388,6 @@ export function QuizForm({ initial }: { initial: Draft | null }) {
                 <GoalField draft={draft} set={set} k="drainers" label="Ce te seacă" />
               </div>
               <GoalField draft={draft} set={set} k="dealBreakers" label="Ce nu accepți" placeholder="ex. ture de noapte, program fix la birou" />
-              <Group label="Unde vrei să lucrezi?">
-                <ScopeChips scope={draft.goals.jobScope ?? DEFAULT_SCOPE} onChange={(jobScope) => set("goals", { ...draft.goals, jobScope })} />
-              </Group>
               <label className="flex min-h-11 items-center gap-3 text-sm">
                 <input type="checkbox" className="size-5 accent-accent" checked={draft.goals.surpriseMe} onChange={(e) => set("goals", { ...draft.goals, surpriseMe: e.target.checked })} />
                 <span>
@@ -449,15 +445,6 @@ function StepTitle({ title, lead }: { title: string; lead: string }) {
     <div>
       <h1 className="m-0 mb-2 text-[34px] leading-tight">{title}</h1>
       <p className="m-0 text-base leading-normal text-body">{lead}</p>
-    </div>
-  );
-}
-
-function Group({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2">
-      <span className="text-[13px] font-medium text-body">{label}</span>
-      {children}
     </div>
   );
 }

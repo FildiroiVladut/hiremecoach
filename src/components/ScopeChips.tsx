@@ -15,9 +15,8 @@ export function ScopeChips({ scope, onChange }: { scope: JobScope; onChange: (ne
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2" role="group" aria-label="Unde cauți">
-        <button type="button" className={chip(true)} aria-pressed disabled title="România e mereu inclusă">
-          România
-        </button>
+        {/* Not a choice: a plain label, so it doesn't read as a stuck button (C2). */}
+        <span className="flex min-h-9 items-center border border-dashed border-line px-3 font-mono text-[11px] uppercase tracking-[0.14em] text-body">România · mereu inclus</span>
         <button type="button" className={chip(scope.remote)} aria-pressed={scope.remote} onClick={() => onChange({ ...scope, remote: !scope.remote })}>
           Remote, firmă din afară
         </button>
