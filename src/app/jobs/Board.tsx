@@ -239,6 +239,14 @@ export function JobBoard({ initial }: { initial: Board }) {
           {!visible.length && loading ? "Caut joburi" : `${visible.length} ${visible.length === 1 ? "job" : "joburi"}`}
           {board.roles.length > 0 ? ` pentru ${board.roles.join(", ")}` : ""}
           {board.narrowed && <span className="mt-1 block !text-[9px]">Căutare restrânsă azi: limită Jooble</span>}
+          {board.floorNote && (
+            <span className="mt-1 block !text-[9px]" data-floor-note>
+              {board.floorNote}{" "}
+              <a href="#piata-ascunsa" className="underline">
+                Vezi angajatorii ↓
+              </a>
+            </span>
+          )}
           {board.salary && (
             <span className="mt-1 block !text-[9px]" data-salary title="Din anunțurile cu salariu din ultimele 90 de zile. Brutul e trecut în net (× 0,585); unde anunțul nu spune, îl luăm ca net.">
               {board.salary}
@@ -312,14 +320,14 @@ export function JobBoard({ initial }: { initial: Board }) {
       {far.length + low.length > 0 && (
         <details className="border-t border-line pt-4" data-far>
           <summary className="label cursor-pointer">Prea departe ({far.length + (showLow ? low.length : 0)})</summary>
-          <p className="m-0 mt-2 text-sm text-muted">Joburi din alte domenii, mai vechi de 45 de zile sau cu potrivire sub 50. Le ținem aici ca să nu-ți încurce lista.</p>
+          <p className="m-0 mt-2 text-sm text-muted">Joburi din alte domenii, mai vechi de 45 de zile, cu salariu sub minimul tău sau cu potrivire sub 50. Le ținem aici ca să nu-ți încurce lista.</p>
           <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
             {[...far, ...(showLow ? low : [])].map((c) => (
               <li key={c.jobId} className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
                 <a href={c.url} target="_blank" rel="noopener noreferrer" className="min-w-0 text-body">
                   {c.title} · {c.company}
                 </a>
-                <span className="label !text-[9px] tabular-nums">{c.stale ? "vechi · " : c.tooFar ? "alt domeniu · " : c.stated === 0 ? "anunț scurt · " : ""}{c.match.score}</span>
+                <span className="label !text-[9px] tabular-nums">{c.floor === "below" ? "salariu sub minimul tău · " : c.stale ? "vechi · " : c.tooFar ? "alt domeniu · " : c.stated === 0 ? "anunț scurt · " : ""}{c.match.score}</span>
               </li>
             ))}
           </ul>
@@ -490,6 +498,17 @@ function JobCard({ c, pasted, position, onSave, onSkip, onConfirm }: { c: Card; 
                 {t}
               </span>
             ))}
+            {!c.salary && c.salaryEst && (
+              <span data-salary-est className="text-muted" title={c.salaryEst.title}>
+                {c.company || place.text ? " · " : ""}
+                {c.salaryEst.text}
+              </span>
+            )}
+            {c.floor === "near" && (
+              <span data-floor-near className="ml-2 inline-block border border-line px-1.5 py-0.5 align-middle font-mono text-[9px] uppercase tracking-[0.12em] text-muted">
+                puțin sub minimul tău
+              </span>
+            )}
           </p>
           <p className="label m-0 mt-1 !text-[9px]">
             {c.credit ? (

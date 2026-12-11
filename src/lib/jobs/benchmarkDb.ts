@@ -5,8 +5,8 @@ import { PACKS } from "@/data/packs";
 import { distanceKm, exactPlaces } from "@/lib/geo/places";
 import type { Place } from "@/lib/geo/types";
 import { benchmarkFrom, benchmarkLine, WINDOW_DAYS, type SalaryAd } from "./benchmark";
-import { salaryOf } from "./parse";
-import { normSalary, type Currency } from "./salary";
+import { salaryOf, type ParsedJob } from "./parse";
+import { normSalary, type Currency, type SalaryNorm } from "./salary";
 
 /** "Ce câștigă" (D3): the salary ads of the last 90 days, read once per page. */
 export async function salaryAds(now = new Date()): Promise<SalaryAd[]> {
@@ -18,15 +18,18 @@ export async function salaryAds(now = new Date()): Promise<SalaryAd[]> {
     .where(sql`coalesce(${schema.jobs.postedAt}, ${schema.jobs.fetchedAt}) >= ${since} and (${or(isNotNull(sql`${schema.jobs.parsed}->'salary'`), isNotNull(sql`${schema.jobs.raw}->>'salaryText'`))})`);
   const out: SalaryAd[] = [];
   for (const r of rows) {
-    const p = r.parsed;
-    if (!p) continue;
-    // Jobs parsed before D3 have no salaryNorm and never read the source's own salary field.
-    const salary = p.salary ?? (r.raw.salaryText ? salaryOf(r.raw.salaryText) : undefined);
-    const ro = p.place.country === "RO" || salary?.currency === "RON";
-    const norm = p.salaryNorm ?? normSalary(salary, ro);
-    if (norm) out.push({ title: r.title, city: p.place.city ?? null, ro, at: r.postedAt ?? r.fetchedAt, norm });
+    const n = r.parsed ? normOf(r.parsed, r.raw) : null;
+    if (n) out.push({ title: r.title, city: r.parsed!.place.city ?? null, ro: n.ro, at: r.postedAt ?? r.fetchedAt, norm: n.norm });
   }
   return out;
+}
+
+/** A stored job's salary, normalised. Jobs parsed before D3 have no salaryNorm and never read the source's own salary field. */
+export function normOf(p: ParsedJob, raw: { salaryText?: string }): { norm: SalaryNorm; ro: boolean } | null {
+  const salary = p.salary ?? (raw.salaryText ? salaryOf(raw.salaryText) : undefined);
+  const ro = p.place.country === "RO" || salary?.currency === "RON";
+  const norm = p.salaryNorm ?? normSalary(salary, ro);
+  return norm ? { norm, ro } : null;
 }
 
 const roCity = (name: string): Place | undefined => exactPlaces(name).find((p) => p.countryCode === "RO" && p.type === "city");

@@ -62,18 +62,20 @@ export function isTooFar(job: { source: string; packId: string; group: string | 
 }
 
 /**
- * The deck up front, everything else in the drawer. Older than 45 days ("vechi", D2) → the drawer. "Low" = the ad names
+ * The deck up front, everything else in the drawer. Older than 45 days ("vechi", D2) or a salary
+ * under the person's minimum (D4) → the drawer. An estimate under the minimum only sorts lower. "Low" = the ad names
  * requirements and none is the person's: only counted. An ad too short to
  * name any (skills only inferred) is listed, not counted as low.
  */
-export function splitDeck<C extends { source: string; tooFar: boolean; stale?: boolean; stated: number; match: { score: number; parts: { skills: number } } }>(cards: readonly C[], lowSkills: number) {
+export function splitDeck<C extends { source: string; tooFar: boolean; stale?: boolean; floor?: string | null; stated: number; match: { score: number; parts: { skills: number } } }>(cards: readonly C[], lowSkills: number) {
   const main: C[] = [];
   const far: C[] = [];
   const low: C[] = [];
   for (const c of cards) {
-    if (c.source === "paste" || (c.match.score >= MAIN_MIN && !c.tooFar && !c.stale)) main.push(c);
-    // An old ad (D2) waits with the far ones, whatever its skills.
-    else if (c.stale) far.push(c);
+    const below = c.floor === "below";
+    if (c.source === "paste" || (c.match.score >= MAIN_MIN && !c.tooFar && !c.stale && !below)) main.push(c);
+    // An old ad (D2), or one paying under the minimum (D4), waits with the far ones, whatever its skills.
+    else if (c.stale || below) far.push(c);
     else if (c.stated > 0 && c.match.parts.skills < lowSkills) low.push(c);
     else far.push(c);
   }
@@ -111,7 +113,7 @@ export function statusLine(states: readonly { name: string; state: SourceState }
  * score first. The same ad from a second source (title + company + city) is
  * dropped: the card already on the board stays.
  */
-export function mergeCards<C extends { jobId: number; title: string; company: string; location: string; match: { score: number } }>(had: readonly C[], incoming: readonly C[]): C[] {
+export function mergeCards<C extends { jobId: number; title: string; company: string; location: string; salaryEst?: { sink: boolean } | null; match: { score: number } }>(had: readonly C[], incoming: readonly C[]): C[] {
   const by = new Map(had.map((c) => [c.jobId, c]));
   const ads = new Map(had.filter((c) => c.company).map((c) => [adKey(c), c.jobId]));
   for (const c of incoming) {
@@ -120,7 +122,9 @@ export function mergeCards<C extends { jobId: number; title: string; company: st
     by.set(c.jobId, c);
     if (c.company) ads.set(adKey(c), c.jobId);
   }
-  return [...by.values()].sort((a, b) => b.match.score - a.match.score);
+  // D4: an estimated salary under the minimum never hides a job; it only goes after the others.
+  const sink = (c: C) => Number(!!c.salaryEst?.sink);
+  return [...by.values()].sort((a, b) => sink(a) - sink(b) || b.match.score - a.match.score);
 }
 
 /**

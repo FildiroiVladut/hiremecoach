@@ -18,7 +18,11 @@ import { fetchPage, fromText } from "./sources/paste";
 import { DEFAULT_SCOPE } from "./sources/types";
 import { moveEntry } from "./pipeline";
 import { isExpired, isStale } from "./freshness";
-import { benchmarkLines, currencyOf, salaryAds } from "./benchmarkDb";
+import { benchmarkLines, currencyOf, nearCity, normOf, romanianCity, salaryAds } from "./benchmarkDb";
+import { benchmarkForKey, benchmarkFrom, titleRole, type SalaryAd } from "./benchmark";
+import { estimateOf, floorFit, floorNote, type Estimate, type FloorFit } from "./salaryFit";
+import type { Currency } from "./salary";
+import { monthlyEur } from "@/lib/quiz/about";
 import { fmtDate } from "@/lib/dates";
 import { reqRo } from "@/lib/labels";
 
@@ -43,6 +47,10 @@ export interface Card {
   tooFar: boolean;
   /** Posted more than 45 days ago (D2): waits in "Prea departe" as "vechi". */
   stale: boolean;
+  /** D4: the ad's salary against the person's minimum; null when either is missing. "below" waits in the drawer. */
+  floor: FloorFit | null;
+  /** D4: no salary in the ad: the benchmark of its role and place, "~6.000–8.000 lei net · estimat". */
+  salaryEst: Estimate | null;
   /** Requirements the ad itself names (not inferred from the occupation). */
   stated: number;
   /** The query that found it (D1): "găsit cu «bucătar șef hotel»". Null for a pasted job. */
@@ -61,6 +69,8 @@ export interface Board {
   narrowed: boolean;
   /** D3: what the top direction pays here ("Head Chef · București · median …"), or null. */
   salary: string | null;
+  /** D4: the minimum is above what 3 in 4 public ads pay: "Peste 8.500 lei net apar puține anunțuri publice…". */
+  floorNote: string | null;
   /** "Jooble, 5 site-uri de firme": what was asked. */
   searched: string;
   searchLinks: { label: string; url: string; scope: "ro" | "abroad" }[];
@@ -97,13 +107,26 @@ export async function profileFor(userId: string) {
   const top = data.directions.find((d) => d.confirmed) ?? data.directions[0] ?? null;
   const searched = searchRoles(roles);
   const queries = buildQueries(roles, PACKS);
+  const minSalary = quiz.about.minSalary;
   const gate = fieldGate(quiz.domains, roles, searched, PACKS, esco);
-  return { data, packs, profile, gate, searched, queries, topRole: top?.role ?? null, scope: { ...DEFAULT_SCOPE, ...(quiz.goals.jobScope ?? {}), ro: true as const } };
+  const money = { currency: currencyOf(minSalary), floorEur: minSalary.amount > 0 ? monthlyEur(minSalary) : 0, city: romanianCity(profile.place.city) };
+  return { data, packs, profile, gate, searched, queries, money, topRole: top?.role ?? null, scope: { ...DEFAULT_SCOPE, ...(quiz.goals.jobScope ?? {}), ro: true as const } };
 }
 
-export function cardOf(row: JobRow, profile: ResolvedProfile, gate: Gate, foundWith: string | null = null, now = new Date()): Card {
+/** What a card needs to talk about money (D4): the salary ads, the person's currency, minimum and Romanian city. */
+export interface Money {
+  ads: SalaryAd[];
+  currency: Currency;
+  floorEur: number;
+  city: string | null;
+}
+
+export function cardOf(row: JobRow, profile: ResolvedProfile, gate: Gate, foundWith: string | null = null, money: Money | null = null, now = new Date()): Card {
   const parsed = row.parsed!;
   const group = parsed.occupation?.isco4.slice(0, 2) ?? null;
+  const norm = normOf(parsed, row.raw);
+  const key = !norm && money ? titleRole(row.title, PACKS) : null;
+  const where = parsed.place.city ? romanianCity(parsed.place.city) : null;
   return {
     jobId: row.id,
     title: row.title,
@@ -120,6 +143,8 @@ export function cardOf(row: JobRow, profile: ResolvedProfile, gate: Gate, foundW
     remote: row.remote || parsed.place.remote === "yes",
     tooFar: isTooFar({ source: row.source, packId: parsed.packId, group }, gate),
     stale: row.source !== "paste" && isStale(row.postedAt?.toISOString(), now),
+    floor: money ? floorFit(norm?.norm, money.floorEur) : null,
+    salaryEst: key && money ? estimateOf(benchmarkForKey(money.ads, key, where ?? money.city, PACKS, now, nearCity), money.currency, money.floorEur) : null,
     stated: parsed.reqs.filter((r) => r.kind !== "inferred").length,
     foundWith: row.source === "paste" ? null : foundWith,
     match: matchJob(profile, { id: String(row.id), parsed, text: row.raw.text }, PACKS, shownRo),
@@ -142,7 +167,9 @@ export async function boardShell(userId: string, scopeIn?: JobScope, focus?: num
   const boards = ats ? p.packs.flatMap((pk) => pk.sources.atsBoards ?? []).length : 0;
   const [left, ads] = await Promise.all([asked.some((s) => s.id.startsWith("jooble")) ? joobleLeft() : JOOBLE_DAILY_MAX, salaryAds()]);
   const lead = firstRole(p.searched, p.data.directions.find((d) => d.id === focus)?.role)[0] ?? null;
-  const salary = lead ? (benchmarkLines(ads, [lead], city, currencyOf(p.data.profile.quizAnswers.about.minSalary)).get(lead) ?? null) : null;
+  const salary = lead ? (benchmarkLines(ads, [lead], city, p.money.currency).get(lead) ?? null) : null;
+  const leadBench = lead ? benchmarkFrom(ads, lead, p.money.city, PACKS, new Date(), nearCity) : null;
+  const note = floorNote(leadBench, p.money.floorEur, p.money.currency, p.packs.some((pk) => pk.id === "hospitality"));
   const seen = new Set<string>();
   const links = p.packs.flatMap((pk) => pk.searchLinks).filter((l) => (l.scope === "ro" || scope.abroad) && !seen.has(l.label) && !!seen.add(l.label));
   return {
@@ -152,6 +179,7 @@ export async function boardShell(userId: string, scopeIn?: JobScope, focus?: num
     roles: firstRole(p.searched, p.data.directions.find((d) => d.id === focus)?.role),
     narrowed: narrowed(left),
     salary,
+    floorNote: note,
     searched: searchedSources(asked.map((s) => s.id), NAMES, boards),
     searchLinks: links.map((l) => ({ ...l, url: fill(l.url, p.topRole ?? "", city ?? "") })),
     sources: asked.map((s) => ({ id: s.id, name: s.id === "ats" ? "Site-uri de firme" : s.name })),
@@ -227,10 +255,11 @@ export async function drawSource(userId: string, sourceId: string, scopeIn: JobS
   const order = [...by.keys()];
   const rows = dedupeJobs(all.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)).map((r) => ({ ...r, location: r.location ?? "" })));
   const decided = new Set((await db.select({ jobId: schema.pipeline.jobId }).from(schema.pipeline).where(eq(schema.pipeline.userId, userId))).map((r) => r.jobId));
+  const money: Money = { ...p.money, ads: await salaryAds() };
   const cards = rows
     // D2: an ad past its own end date, or found closed, is not shown.
     .filter((r) => r.parsed && !decided.has(r.id) && !r.closedAt && !isExpired(r.raw, new Date()))
-    .map((r) => cardOf(r, p.profile, p.gate, sourceId === "ats" ? null : (by.get(r.id) ?? null)))
+    .map((r) => cardOf(r, p.profile, p.gate, sourceId === "ats" ? null : (by.get(r.id) ?? null), money))
     .sort((a, b) => b.match.score - a.match.score);
   return { source: sourceId, cards: cards.filter((c) => !c.match.hidden), filtered: cards.filter((c) => c.match.hidden), error };
 }
@@ -252,7 +281,7 @@ export async function pasteJob(userId: string, input: string): Promise<PasteOutc
   }
   if (isExpired(job, new Date())) return { state: "blocked", reason: `Anunțul s-a închis pe ${fmtDate(job.validThrough!)}. Dacă știi că e încă deschis, lipește textul lui.` };
   const [row] = await upsertJobs([job]);
-  return { state: "ok", card: cardOf(row, p.profile, p.gate) };
+  return { state: "ok", card: cardOf(row, p.profile, p.gate, null, { ...p.money, ads: await salaryAds() }) };
 }
 
 /** Save (→ the pipeline, "saved") or skip (with an optional reason). Each move adds a dated line. */
@@ -302,7 +331,7 @@ export async function confirmAdjacent(userId: string, jobId: number, label: stri
       experienceKeys: [],
     });
   }
-  return cardOf(row, next, p.gate);
+  return cardOf(row, next, p.gate, null, { ...p.money, ads: await salaryAds() });
 }
 
 /** Saved jobs for the profile map: outlined squares next to the roles. */

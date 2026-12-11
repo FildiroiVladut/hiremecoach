@@ -86,17 +86,29 @@ export function benchmarkFrom(
   near: (adCity: string, city: string) => boolean = (a, b) => fold(a) === fold(b),
 ): Benchmark | null {
   const r = resolveRole(role, packs);
-  if (!r) return null;
-  const key = `${r.pack.id}/${r.id}`;
+  return r ? benchmarkForKey(ads, `${r.pack.id}/${r.id}`, city, packs, now, near) : null;
+}
+
+/** The same, for a pack role key ("hospitality/head-chef"): an ad's own role (D4's estimate). */
+export function benchmarkForKey(
+  ads: readonly SalaryAd[],
+  key: string,
+  city: string | null,
+  packs: readonly Pack[],
+  now: Date,
+  near: (adCity: string, city: string) => boolean = (a, b) => fold(a) === fold(b),
+): Benchmark | null {
+  const [packId, id] = key.split("/");
+  const pack = packs.find((p) => p.id === packId);
+  if (!pack?.roles?.[id]) return null;
   const since = now.getTime() - WINDOW_DAYS * 86_400_000;
   const mine = ads.filter((a) => a.ro && a.norm.basis === "net" && a.at.getTime() >= since && titleRole(a.title, packs) === key);
   const here = city ? mine.filter((a) => a.city && near(a.city, city)) : [];
   if (city && here.length >= MIN_ADS) return { scope: "city", place: city, ...statsOf(here) };
   if (mine.length >= MIN_ADS) return { scope: "ro", place: "România", ...statsOf(mine) };
-  const seed = r.pack.salarySeed?.[r.id];
+  const seed = pack.salarySeed?.[id];
   if (!seed) return null;
-  const big = city ? CITY_TIER.has(fold(city)) : false;
-  const [lo, hi] = big ? seed.mare : seed.mic;
+  const [lo, hi] = city && CITY_TIER.has(fold(city)) ? seed.mare : seed.mic;
   return { scope: "seed", place: city ?? "România", n: 0, median: null, low: toEur(lo, "RON"), high: toEur(hi, "RON") };
 }
 
