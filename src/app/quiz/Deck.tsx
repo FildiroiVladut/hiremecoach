@@ -50,7 +50,7 @@ export function Deck({
   /** The type was read with ≥ 0.8 confidence: its card is skipped and shown done. */
   skipType?: boolean;
   onChange: (next: Draft) => void;
-  /** Lock it in: confirm the block. The Deck then shows the lock-in screen. */
+  /** "Salvează": confirm the block. The Deck then shows the lock-in screen. */
   onLock: () => void;
   /** Close: from a card, or "Înapoi la linie" after locking. */
   onCancel: () => void;
