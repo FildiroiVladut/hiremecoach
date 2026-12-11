@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { SKIP_REASONS } from "@/lib/db/schema";
-import { boardShell, confirmAdjacent, decide, pasteJob, saveScope, type Board, type Card, type PasteOutcome } from "@/lib/jobs/board";
+import { boardShell, confirmAdjacent, decide, pasteJob, saveOutreach, saveScope, type Board, type Card, type PasteOutcome } from "@/lib/jobs/board";
 import { getUserId } from "@/lib/session";
 
 async function requireUser() {
@@ -45,4 +45,12 @@ export async function decideAction(move: unknown): Promise<void> {
 export async function confirmAction(jobId: number, label: string, from: string): Promise<Card | null> {
   const userId = await requireUser();
   return confirmAdjacent(userId, z.number().int().positive().parse(jobId), z.string().min(1).max(80).parse(label), z.string().min(1).max(80).parse(from));
+}
+
+/** "Salvează în Aplicări" from Piața ascunsă (D6): a card in Salvat. Nothing is sent. */
+export async function saveOutreachAction(employer: string, message: string): Promise<boolean> {
+  const userId = await getUserId();
+  const input = z.object({ employer: z.string().min(1).max(200), message: z.string().min(1).max(4000) }).safeParse({ employer, message });
+  if (!userId || !input.success) return false;
+  return !!(await saveOutreach(userId, input.data.employer, input.data.message));
 }

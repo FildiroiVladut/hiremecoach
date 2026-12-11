@@ -6,7 +6,9 @@ import type { JobScope } from "@/lib/jobs/sources/types";
 import { ScopeChips } from "@/components/ScopeChips";
 import { mergeCards, placeLine, splitDeck, statusLine, type SourceState } from "@/lib/jobs/feed";
 import { adAge } from "@/lib/jobs/freshness";
-import { confirmAction, decideAction, drawAction, pasteAction } from "./actions";
+import { confirmAction, decideAction, drawAction, pasteAction, saveOutreachAction } from "./actions";
+import { forCompany, THIN_DECK, type Employer } from "@/lib/jobs/outreach";
+import type { HiddenMarket } from "@/lib/jobs/board";
 import { FILTERS_KEY, hiddenBy, proposal, readJson, REASONS, SKIPS_KEY, type Filters, type Proposal, type Reason, type SkipLog } from "./filters";
 
 /**
@@ -317,6 +319,8 @@ export function JobBoard({ initial }: { initial: Board }) {
         )}
       </div>
 
+      {board.hidden && <HiddenMarketSection hidden={board.hidden} thin={!loading && visible.length < THIN_DECK} />}
+
       {far.length + low.length > 0 && (
         <details className="border-t border-line pt-4" data-far>
           <summary className="label cursor-pointer">Prea departe ({far.length + (showLow ? low.length : 0)})</summary>
@@ -611,5 +615,114 @@ function JobList({ cards, onPick }: { cards: Card[]; onPick: (i: number) => void
         </li>
       ))}
     </ol>
+  );
+}
+
+const NAME_KEY = "hmc:name";
+
+/**
+ * D6 "Piața ascunsă": employers who hire often for the person's role without
+ * ads. Open on its own when the deck is thin, or from the D4 note's link.
+ */
+function HiddenMarketSection({ hidden, thin }: { hidden: HiddenMarket; thin: boolean }) {
+  const [asked, setAsked] = useState(false);
+  useEffect(() => {
+    const check = () => window.location.hash === "#piata-ascunsa" && setAsked(true);
+    check();
+    window.addEventListener("hashchange", check);
+    return () => window.removeEventListener("hashchange", check);
+  }, []);
+  const open = thin || asked;
+  return (
+    <section id="piata-ascunsa" className="scroll-mt-20 border-t border-line pt-4" data-hidden-market>
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h2 className="label m-0">Piața ascunsă ({hidden.employers.length})</h2>
+        {!thin && (
+          <button type="button" className="label !text-[9px] underline" aria-expanded={open} onClick={() => setAsked((v) => !v)}>
+            {open ? "ascunde" : "arată angajatorii"}
+          </button>
+        )}
+      </div>
+      {open && (
+        <>
+          <p className="m-0 mt-2 text-sm text-body">Multe posturi de {hidden.role} nu se publică. Firmele astea angajează des pentru rolul tău.</p>
+          <ul className="m-0 mt-4 grid list-none grid-cols-1 gap-[3px] p-0 md:grid-cols-2">
+            {hidden.employers.map((e) => (
+              <EmployerCard key={e.name} employer={e} hidden={hidden} />
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+function EmployerCard({ employer: e, hidden }: { employer: Employer; hidden: HiddenMarket }) {
+  const [writing, setWriting] = useState(false);
+  const [lang, setLang] = useState<"ro" | "en">("ro");
+  const name = useSyncExternalStore(
+    () => () => {},
+    () => localStorage.getItem(NAME_KEY) ?? "",
+    () => "",
+  );
+  const draft = (l: "ro" | "en") => {
+    const m = forCompany(hidden.messages[l], e.placeholder ? (l === "ro" ? "firma voastră" : "your company") : e.name);
+    return { subject: m.subject, body: name ? `${m.body}\n${name}` : m.body };
+  };
+  const [msg, setMsg] = useState(() => draft("ro"));
+  const [state, setState] = useState<"idle" | "copied" | "saved" | "error">("idle");
+  const [pending, start] = useTransition();
+  const pick = (l: "ro" | "en") => (setLang(l), setMsg(draft(l)), setState("idle"));
+  return (
+    <li className="flex flex-col gap-3 bg-[#161617] p-5" data-employer>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <span className="display text-xl leading-tight text-ink">{e.name}</span>
+        {e.placeholder && <span className="border border-line px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-muted">exemplu</span>}
+      </div>
+      <p className="label m-0 !text-[9px]">
+        {e.typeLabel} · {e.city}
+      </p>
+      <p className="m-0 text-sm text-body">{e.why}</p>
+      <div className="flex flex-wrap gap-2">
+        {e.url && (
+          <a href={e.url} target="_blank" rel="noopener noreferrer" className="btn no-underline">
+            Site ↗
+          </a>
+        )}
+        <button type="button" className="btn" aria-expanded={writing} onClick={() => setWriting((v) => !v)}>
+          Scrie-le
+        </button>
+      </div>
+      {writing && (
+        <div className="flex flex-col gap-2" data-outreach>
+          <div className="flex gap-3" role="radiogroup" aria-label="Limba mesajului">
+            {(["ro", "en"] as const).map((l) => (
+              <button key={l} type="button" role="radio" aria-checked={lang === l} className={`label cursor-pointer border-0 bg-transparent px-1 pb-1 ${lang === l ? "sel-line text-ink" : "text-muted"}`} onClick={() => pick(l)}>
+                {l === "ro" ? "Română" : "English"}
+              </button>
+            ))}
+          </div>
+          <input className="field" aria-label="Subiect" value={msg.subject} onChange={(ev) => (setMsg({ ...msg, subject: ev.target.value }), setState("idle"))} />
+          <textarea className="field min-h-56 font-sans text-sm" aria-label="Mesaj" value={msg.body} onChange={(ev) => (setMsg({ ...msg, body: ev.target.value }), setState("idle"))} />
+          <p className="m-0 font-mono text-[10px] text-muted">Nu trimitem nimic de aici: copiază mesajul în emailul tău sau pe formularul de pe site.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn" onClick={() => navigator.clipboard.writeText(`${msg.subject}\n\n${msg.body}`).then(() => setState("copied"), () => setState("error"))}>
+              {state === "copied" ? "Copiat ✓" : "Copiază"}
+            </button>
+            {!e.placeholder && (
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={pending || state === "saved"}
+                onClick={() => start(async () => setState((await saveOutreachAction(e.name, `${msg.subject}\n\n${msg.body}`)) ? "saved" : "error"))}
+              >
+                {state === "saved" ? "Salvat în Aplicări ✓" : "Salvează în Aplicări"}
+              </button>
+            )}
+            {state === "error" && <span className="font-mono text-[10px] text-muted">Nu a mers. Încearcă din nou.</span>}
+          </div>
+        </div>
+      )}
+    </li>
   );
 }

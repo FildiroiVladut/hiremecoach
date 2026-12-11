@@ -1,0 +1,14 @@
+{
+ "subject": "Open application: {role}",
+ "body": [
+  "Hello,",
+  "",
+  "I am {a} {role} with {years} of experience.",
+  "{numbers}",
+  "I would like to work at {company}, so I am writing even though there is no open ad for my role right now.",
+  "I can start {availability}. I can send my CV, or we can talk for 15 minutes whenever suits you.",
+  "",
+  "Thank you,"
+ ],
+ "numbers": "A few numbers from my work: {facts}."
+}

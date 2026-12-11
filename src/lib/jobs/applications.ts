@@ -36,6 +36,8 @@ export interface AppCard extends Tracked {
   letterTone: "direct" | "cald" | "cifre" | null;
   /** D2: the ad's page is gone (checked at most once a day). The card stays. */
   adClosed: boolean;
+  /** D6: a message to an employer with no open ad ("Piața ascunsă"), or a real job ad. */
+  type: "job" | "outreach";
 }
 
 const SOURCE_NAME = new Map(SOURCES.map((s) => [s.id, s.attribution]));
@@ -85,7 +87,8 @@ export async function listApplications(userId: string): Promise<AppCard[]> {
         name: t?.letter.name ?? "",
         tailored: !!t,
         tailoredId: p.tailoredId,
-        source: source === "paste" ? "lipit de tine" : (SOURCE_NAME.get(source) ?? source),
+        source: source === "paste" ? "lipit de tine" : source === "outreach" ? "contact direct" : (SOURCE_NAME.get(source) ?? source),
+        type: source === "outreach" ? ("outreach" as const) : ("job" as const),
         latestVersion: t?.version ?? null,
         letterTone: t?.letter.tone ?? null,
         adClosed: !!closedAt || isExpired(raw, new Date()),

@@ -23,6 +23,11 @@ import { benchmarkForKey, benchmarkFrom, titleRole, type SalaryAd } from "./benc
 import { estimateOf, floorFit, floorNote, type Estimate, type FloorFit } from "./salaryFit";
 import type { Currency } from "./salary";
 import { monthlyEur } from "@/lib/quiz/about";
+import { employersFor, outreachMessage, type Employer, type Message, type OutreachInput } from "./outreach";
+import { resolveRole } from "./queries";
+import { packOf, yearsIn, yearsText } from "@/lib/cv/years";
+import { extractFacts } from "@/lib/cv/facts";
+import type { Lang } from "@/lib/tailor/lang";
 import { fmtDate } from "@/lib/dates";
 import { reqRo } from "@/lib/labels";
 
@@ -71,6 +76,8 @@ export interface Board {
   salary: string | null;
   /** D4: the minimum is above what 3 in 4 public ads pay: "Peste 8.500 lei net apar puține anunțuri publice…". */
   floorNote: string | null;
+  /** D6: employers to write to directly, and the message ("{company}" open), or null when the person's fields have no list. */
+  hidden: HiddenMarket | null;
   /** "Jooble, 5 site-uri de firme": what was asked. */
   searched: string;
   searchLinks: { label: string; url: string; scope: "ro" | "abroad" }[];
@@ -180,6 +187,7 @@ export async function boardShell(userId: string, scopeIn?: JobScope, focus?: num
     narrowed: narrowed(left),
     salary,
     floorNote: note,
+    hidden: hiddenMarket(p, lead),
     searched: searchedSources(asked.map((s) => s.id), NAMES, boards),
     searchLinks: links.map((l) => ({ ...l, url: fill(l.url, p.topRole ?? "", city ?? "") })),
     sources: asked.map((s) => ({ id: s.id, name: s.id === "ats" ? "Site-uri de firme" : s.name })),
@@ -262,6 +270,51 @@ export async function drawSource(userId: string, sourceId: string, scopeIn: JobS
     .map((r) => cardOf(r, p.profile, p.gate, sourceId === "ats" ? null : (by.get(r.id) ?? null), money))
     .sort((a, b) => b.match.score - a.match.score);
   return { source: sourceId, cards: cards.filter((c) => !c.match.hidden), filtered: cards.filter((c) => c.match.hidden), error };
+}
+
+export interface HiddenMarket {
+  /** The role as the page names it: "Multe posturi de Head Chef nu se publică." */
+  role: string;
+  employers: Employer[];
+  messages: Record<Lang, Message>;
+}
+
+type Profiled = NonNullable<Awaited<ReturnType<typeof profileFor>>>;
+
+/** D6: the employers of the person's fields and a message built from their own facts (A4), years (A5) and start date. */
+function hiddenMarket(p: Profiled, lead: string | null, now = new Date()): HiddenMarket | null {
+  const employers = employersFor(p.packs.map((pk) => pk.id));
+  if (!employers.length || !lead) return null;
+  const r = resolveRole(lead, PACKS);
+  const pack = r?.pack.id ?? p.packs[0].id;
+  const exps = p.data.profile.quizAnswers.experiences.filter((e) => e.kind !== "curs");
+  const inField = exps.filter((e) => packOf(e, PACKS) === pack);
+  const facts = inField.flatMap((e) => e.facts ?? extractFacts([e.description, e.result].join("\n"), e.id));
+  const years = yearsIn(exps, `field:${pack}`, PACKS, now);
+  const input: OutreachInput = {
+    pack,
+    role: { ro: r?.role.titles.ro[0] ?? lead, en: r?.role.titles.en[0] ?? lead },
+    years: { ro: yearsText(years, "ro"), en: yearsText(years, "en") },
+    facts,
+    availability: p.data.profile.quizAnswers.about.availability,
+  };
+  return { role: lead, employers, messages: { ro: outreachMessage(input, "ro"), en: outreachMessage(input, "en") } };
+}
+
+/**
+ * "Salvează în Aplicări" (D6): the employer becomes a job of source "outreach"
+ * (its site, the message as its text) and a card in "Salvat", counted by the
+ * follow-ups like any saved job. Only employers of the person's own list.
+ */
+export async function saveOutreach(userId: string, employerName: string, message: string) {
+  const p = await profileFor(userId);
+  const e = p && employersFor(p.packs.map((pk) => pk.id)).find((x) => x.name === employerName);
+  if (!p || !e) return null;
+  const role = p.searched[0] ?? "rolul tău";
+  const [row] = await upsertJobs([
+    { source: "outreach", externalId: `employer:${e.name}`, url: e.url, title: `Candidatură spontană · ${role}`, company: e.name, location: e.city, text: message.slice(0, 4000) },
+  ]);
+  return decide(userId, row.id, { status: "saved" });
 }
 
 export type PasteOutcome = { state: "ok"; card: Card } | { state: "blocked"; reason: string } | { state: "empty" };
