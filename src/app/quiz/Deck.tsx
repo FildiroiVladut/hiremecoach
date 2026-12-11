@@ -277,7 +277,7 @@ export function Deck({
 
             <div className="mt-auto flex flex-wrap gap-2 pt-4">
               <button type="button" className="btn-primary" onClick={next} disabled={step === "role" && !exp.role.trim()}>
-                {at === steps.length - 1 ? "Blochează" : "Mai departe"} <span aria-hidden="true" className="arrow">↵</span>
+                {at === steps.length - 1 ? "Salvează" : "Mai departe"} <span aria-hidden="true" className="arrow">↵</span>
               </button>
               {at > 0 && (
                 <button type="button" className="btn" onClick={() => go(at - 1)}>

@@ -362,7 +362,7 @@ export function ProfileStep({
                     setEditing(false);
                   }}
                 >
-                  ◌ {e.role || e.organization || "Bloc nou"}
+                  ◌ {e.role || e.organization || "Experiență nouă"}
                 </button>
               ))}
             </section>
@@ -541,7 +541,7 @@ export function ProfileStep({
               const before = draft;
               onChange({ ...draft, experiences: draft.experiences.filter((e) => e.id !== current.id) });
               setSelected(null);
-              showToast({ text: `${current.role || "Blocul"} șters`, undo: () => onChange(before) });
+              showToast({ text: `Experiență ștearsă${current.role ? ` · ${current.role}` : ""}`, undo: () => onChange(before) });
             }}
             onSplit={(entryId) => current && onChange(undoMerge(draft, current.id, entryId))}
             onMove={(lane) => current && onChange(moveToLane(draft, current.id, lane))}

@@ -273,7 +273,7 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
       )}
       {locked && readOnly && (
         <p className="no-print m-0 border-l-2 border-bone pl-3 text-sm text-body">
-          Versiunea {locked.version}, blocată pe {fmtDate(locked.at, "dayMonth")}. Aplicarea e la „Adaptat”.{" "}
+          Versiunea {locked.version}, salvată pe {fmtDate(locked.at, "dayMonth")}. Aplicarea e la „Adaptat”.{" "}
           <Link href="/pipeline" className="text-body">
             Vezi aplicările
           </Link>

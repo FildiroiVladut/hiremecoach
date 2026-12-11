@@ -159,7 +159,7 @@ export function BlockPanel({
     <div className="flex flex-col gap-4 border-2 border-bone p-6" aria-live="polite">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="caption m-0 !text-bone">
-          {isNew ? "Bloc nou · " : ""}
+          {isNew ? "Experiență nouă · " : ""}
           {laneName(exp.lane ?? "")} · {KIND_LABELS[exp.kind]}
         </p>
         <p className="caption m-0">{sureLine(exp)}</p>

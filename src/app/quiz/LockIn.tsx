@@ -32,7 +32,7 @@ export function LockIn({ draft, before, id, onAnother, onBack, now = new Date() 
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Blocat"
+      aria-label="Salvat"
       className={SHEET}
       onKeyDown={(e) => e.key === "Escape" && onBack()}
     >
@@ -40,7 +40,7 @@ export function LockIn({ draft, before, id, onAnother, onBack, now = new Date() 
         <header className="flex flex-wrap items-end justify-between gap-6">
           <div className="min-w-0">
             <p className="label m-0">{lane ? `culoar nou deblocat · ${laneName(lane)}` : `pe culoarul ${laneName(exp.lane ?? "altele")}`}</p>
-            <h2 className="display m-0 mt-2 text-[clamp(3rem,8vw,7rem)] leading-[0.9]">Blocat.</h2>
+            <h2 className="display m-0 mt-2 text-[clamp(3rem,8vw,7rem)] leading-[0.9]">Salvat.</h2>
             <p className="caption m-0 mt-2">
               {[exp.role, name].filter(Boolean).join(" · ")} e pe linie.
             </p>
