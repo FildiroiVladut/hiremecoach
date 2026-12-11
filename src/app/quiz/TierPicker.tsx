@@ -4,8 +4,8 @@ import { useId, useState } from "react";
 import { PACKS } from "@/data/packs";
 import { MAX_TIER, roleIdOf, roleLabel, setTier, TIER_LABEL, type TargetRole, type Tier } from "@/lib/jobs/tiers";
 
-/** Every pack role by its English title, for the suggestions under the field. */
-const OPTIONS = [...new Set(PACKS.flatMap((p) => Object.keys(p.roles ?? {})))].map((id) => roleLabel(id, PACKS)).sort((a, b) => a.localeCompare(b));
+/** Every pack role by its English title, each title once (two packs can share one), for the suggestions under the field. */
+const OPTIONS = [...new Set(PACKS.flatMap((p) => Object.keys(p.roles ?? {})).map((id) => roleLabel(id, PACKS)))].sort((a, b) => a.localeCompare(b));
 
 /**
  * G1, Obiective step: the roles to search, in Plan A (principal, max 2) and
