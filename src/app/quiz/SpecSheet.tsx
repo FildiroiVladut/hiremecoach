@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { strongestFact } from "@/lib/cv/facts";
 import type { Lang } from "@/lib/cv/freetext";
 import type { Draft, DraftExperience } from "./draft";
@@ -25,7 +25,7 @@ import { CARD_FIELDS, cardFields, cardScore, profileStrength, type CardField } f
 
 /**
  * The Spec sheet: an existing block on one screen, as large tiles that tick
- * themselves off. Every change saves at once; "Blochează" confirms it.
+ * themselves off. Every change saves at once; "Salvează" confirms it.
  */
 
 function Tile({ n, name, done, span, children }: { n: number; name: string; done: boolean; span: string; children: ReactNode }) {
@@ -41,6 +41,9 @@ function Tile({ n, name, done, span, children }: { n: number; name: string; done
     </section>
   );
 }
+
+/** How long "Salvat ✓" shows before the sheet moves on. */
+const SAVED_MS = 700;
 
 export function SpecSheet({
   draft,
@@ -72,7 +75,21 @@ export function SpecSheet({
   const sharper = sharperTitles(exp);
   const name = exp.organization.split(/\s*,\s*|\s+·\s+/)[0] || exp.role;
 
-  const lock = () => onLock();
+  // "Salvează" → "Salvat ✓", then the sheet moves on. Any change in between undoes the "saved":
+  // the button reads "Salvează" again and the sheet stays (r4 E2).
+  // Compared by content: autosave hands back a new object for the same card.
+  const [savedFor, setSavedFor] = useState<string | null>(null);
+  const saved = savedFor === JSON.stringify(exp);
+  const lock = () => setSavedFor(JSON.stringify(exp));
+  const onLockRef = useRef(onLock);
+  useEffect(() => {
+    onLockRef.current = onLock;
+  });
+  useEffect(() => {
+    if (!saved) return;
+    const t = setTimeout(() => onLockRef.current(), SAVED_MS);
+    return () => clearTimeout(t);
+  }, [saved]);
 
   return (
     <div
@@ -223,11 +240,11 @@ export function SpecSheet({
               {opened === strength ? `${strength}%` : `${opened} → ${strength}%`}
             </span>
             <button type="button" onClick={lock} className="min-h-12 cursor-pointer border-0 bg-[#0a0a0a] px-5 font-mono text-xs uppercase tracking-[0.14em] text-bone">
-              Blochează ↵
+              {saved ? "Salvat ✓" : "Salvează ↵"}
             </button>
             {onRemove && (
               <button type="button" onClick={onRemove} className="cursor-pointer border-0 bg-transparent font-mono text-[11px] uppercase tracking-[0.12em] text-[#0a0a0a]/60 underline max-lg:hidden">
-                Șterge blocul
+                Șterge experiența
               </button>
             )}
           </div>

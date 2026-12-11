@@ -111,6 +111,8 @@ export interface DraftSkill {
   proposed?: boolean;
   /** One line the person added when their rating and the evidence were far apart (B3). */
   example?: string;
+  /** The experience the person says proves it (its draft id), picked in the shelf's editor (r4 E5). */
+  from?: string;
 }
 
 export interface Draft {

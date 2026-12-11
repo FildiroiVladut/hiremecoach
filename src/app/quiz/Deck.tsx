@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Lang } from "@/lib/cv/freetext";
 import { laneFor, laneName } from "@/lib/cv/lanes";
 import type { Draft, DraftExperience } from "./draft";
+import { asksCompany } from "./companyCard";
 import { ActivityChips, durationLabel, firstYear, gains, KINDS, LIKED, LikedBars, periodLabel, Quote, quoteOf, RangeTrack } from "./editor";
 import { OverlapCard } from "./AskCards";
 import { markParallel, overlapsFor } from "./master";
@@ -49,7 +50,7 @@ export function Deck({
   /** The type was read with ≥ 0.8 confidence: its card is skipped and shown done. */
   skipType?: boolean;
   onChange: (next: Draft) => void;
-  /** Lock it in: confirm the block. The Deck then shows the lock-in screen. */
+  /** "Salvează": confirm the block. The Deck then shows the lock-in screen. */
   onLock: () => void;
   /** Close: from a card, or "Înapoi la linie" after locking. */
   onCancel: () => void;
@@ -97,7 +98,7 @@ export function Deck({
       if (e.key === "Enter" && !(typing && step === "what")) return (e.preventDefault(), next());
       if (typing) return;
       if (e.key === "ArrowLeft") return (e.preventDefault(), go(at - 1));
-      if (step === "company" && exp?.organization && !changing) {
+      if (step === "company" && exp && asksCompany({ organization: exp.organization, typing: changing })) {
         if (e.key.toLowerCase() === "y") return (e.preventDefault(), next());
         if (e.key.toLowerCase() === "n") return (e.preventDefault(), setChanging(true));
       }
@@ -111,7 +112,7 @@ export function Deck({
 
   useEffect(() => {
     // Focus moves into the Deck: keys typed into the page behind must not count.
-    if (step === "role" || changing || (step === "company" && !exp?.organization)) input.current?.focus();
+    if (step === "role" || changing || (step === "company" && !exp?.organization.trim())) input.current?.focus();
     else box.current?.focus();
   }, [step, changing, exp?.organization]);
 
@@ -201,7 +202,7 @@ export function Deck({
             )}
 
             {step === "company" &&
-              (exp.organization && !changing ? (
+              (asksCompany({ organization: exp.organization, typing: changing }) ? (
                 <>
                   <p className={big}>{org}?</p>
                   {quote && <Quote q={quote} />}
@@ -217,7 +218,7 @@ export function Deck({
               ) : (
                 <>
                   <p className={big}>Unde?</p>
-                  <input ref={input} className={inputBig} value={exp.organization} placeholder="Numele firmei" aria-label="Firmă" onChange={(e) => patch({ organization: e.target.value, noOrg: false })} />
+                  <input ref={input} className={inputBig} value={exp.organization} placeholder="Numele firmei" aria-label="Firmă" onChange={(e) => (setChanging(true), patch({ organization: e.target.value, noOrg: false }))} />
                   <button type="button" className="chip self-start" aria-pressed={!!exp.noOrg} onClick={() => (patch({ noOrg: true, organization: "" }), next())}>
                     Fără nume (freelance / proiect propriu)
                   </button>
@@ -259,7 +260,7 @@ export function Deck({
                 <label className="flex flex-col gap-1">
                   <span className="flex justify-between">
                     <span className="label !text-[10px]">Un număr</span>
-                    {gain.metric ? <span className="label !text-[10px] !text-bone">+{gain.metric}% putere</span> : null}
+                    {gain.metric ? <span className="label !text-[10px] !text-bone">+{gain.metric}% profil complet</span> : null}
                   </span>
                   <input className="field" value={exp.result} placeholder="ex. ~400 de oferte pe lună" onChange={(e) => patch({ result: e.target.value })} />
                 </label>
@@ -276,7 +277,7 @@ export function Deck({
 
             <div className="mt-auto flex flex-wrap gap-2 pt-4">
               <button type="button" className="btn-primary" onClick={next} disabled={step === "role" && !exp.role.trim()}>
-                {at === steps.length - 1 ? "Blochează" : "Mai departe"} <span aria-hidden="true" className="arrow">↵</span>
+                {at === steps.length - 1 ? "Salvează" : "Mai departe"} <span aria-hidden="true" className="arrow">↵</span>
               </button>
               {at > 0 && (
                 <button type="button" className="btn" onClick={() => go(at - 1)}>

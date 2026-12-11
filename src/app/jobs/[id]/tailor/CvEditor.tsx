@@ -9,7 +9,7 @@ import { polishAction } from "./actions";
 /**
  * The CV sheet, every part fixable by hand: drag experiences, bullets and
  * skill chips; Full / One line / Hidden per experience; ↻ on the headline
- * and summary; "Add from profile". All local: the page saves on Lock it in.
+ * and summary; "Add from profile". All local: the page saves on "Salvează versiunea".
  */
 
 type Edit = (f: (cv: CvDraft) => CvDraft) => void;

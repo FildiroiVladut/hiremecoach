@@ -32,7 +32,7 @@ export function LockIn({ draft, before, id, onAnother, onBack, now = new Date() 
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Blocat"
+      aria-label="Salvat"
       className={SHEET}
       onKeyDown={(e) => e.key === "Escape" && onBack()}
     >
@@ -40,13 +40,13 @@ export function LockIn({ draft, before, id, onAnother, onBack, now = new Date() 
         <header className="flex flex-wrap items-end justify-between gap-6">
           <div className="min-w-0">
             <p className="label m-0">{lane ? `culoar nou deblocat · ${laneName(lane)}` : `pe culoarul ${laneName(exp.lane ?? "altele")}`}</p>
-            <h2 className="display m-0 mt-2 text-[clamp(3rem,8vw,7rem)] leading-[0.9]">Blocat.</h2>
+            <h2 className="display m-0 mt-2 text-[clamp(3rem,8vw,7rem)] leading-[0.9]">Salvat.</h2>
             <p className="caption m-0 mt-2">
               {[exp.role, name].filter(Boolean).join(" · ")} e pe linie.
             </p>
           </div>
           <div className="bg-bone p-5 text-[#0a0a0a]" aria-live="polite">
-            <p className="label m-0 !text-[10px] !text-[#0a0a0a]">Putere profil</p>
+            <p className="label m-0 !text-[10px] !text-[#0a0a0a]" title="Cât de complet e profilul: rol, tip, firmă, perioadă, ce ai făcut, cât ți-a plăcut">Profil complet</p>
             <p className="display m-0 text-[clamp(3rem,6vw,5rem)] leading-none tabular-nums !text-[#0a0a0a]">{Math.round(shown)}%</p>
             <p className="m-0 font-mono text-[12px]">{to > from ? `+${to - from} față de ${from}%` : `${to}%`}</p>
           </div>

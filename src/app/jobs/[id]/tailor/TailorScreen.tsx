@@ -14,7 +14,7 @@ import { fmtDate } from "@/lib/dates";
 /**
  * The tailor screen: a first CV and letter for one job. Everything is the
  * person's to fix by hand (see CvEditor); edits stay in this browser, per
- * job, until "Lock it in" saves a version. Ctrl+Z undoes.
+ * job, until "Salvează versiunea" saves a version. Ctrl+Z undoes.
  */
 
 type Tab = "cv" | "letter";
@@ -67,6 +67,7 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
   const [ask, setAsk] = useState<{ expId: string; text: string } | null>(null);
   const [note, setNote] = useState<string | null>(init.restored ? "Am reluat editările tale de data trecută pentru acest job." : null);
   const [busy, setBusy] = useState(false);
+  const [saveError, setSaveError] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
   const [gate, setGate] = useState<StudentStatus | "skip" | null>(view.student?.status ?? null);
   const readOnly = !editingVersion;
@@ -154,8 +155,10 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
     window.setTimeout(() => goTo(`exp-${item.expId}`), 50);
   };
 
+  // "Salvează versiunea" (was "Lock it in"): a new saved version, or a visible error, never nothing (r4 E6).
   const lock = async () => {
     setBusy(true);
+    setSaveError(false);
     try {
       const r = await lockAction(view.job.id, cv, { ...letter, name, words: countWords({ ...letter, name }) }, view.draft.cv);
       setLocked({ version: r.version, at: r.lockedAt });
@@ -163,6 +166,8 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
       localStorage.removeItem(draftKey(view.job.id));
       past.current = [];
       setCanUndo(false);
+    } catch {
+      setSaveError(true);
     } finally {
       setBusy(false);
     }
@@ -249,7 +254,7 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
             </button>
           ) : (
             <button type="button" className="btn-primary" disabled={busy} onClick={lock}>
-              {busy ? "Salvez…" : "Lock it in"}
+              {busy ? "Salvez…" : "Salvează versiunea"}
             </button>
           )}
           <button type="button" className="btn" onClick={print}>
@@ -261,6 +266,11 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
         </div>
       </header>
 
+      {saveError && (
+        <p role="alert" className="no-print m-0 border-l-2 border-bone pl-3 text-sm text-ink">
+          Nu am putut salva versiunea. Editările tale sunt păstrate aici; încearcă din nou.
+        </p>
+      )}
       {view.student && gate === "nu" && (
         <p className="no-print m-0 border-l-2 border-bone pl-3 text-sm text-body">
           Anunțul pare doar pentru studenți („{view.student.why}”), iar în profil ai spus că nu ești student. Merită întrebat înainte să aplici.
@@ -273,7 +283,7 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
       )}
       {locked && readOnly && (
         <p className="no-print m-0 border-l-2 border-bone pl-3 text-sm text-body">
-          Versiunea {locked.version}, blocată pe {fmtDate(locked.at, "dayMonth")}. Aplicarea e la „Adaptat”.{" "}
+          Versiunea {locked.version}, salvată pe {fmtDate(locked.at, "dayMonth")}. Aplicarea e la „Adaptat”.{" "}
           <Link href="/pipeline" className="text-body">
             Vezi aplicările
           </Link>

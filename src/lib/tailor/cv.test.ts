@@ -11,6 +11,7 @@ import PROFILE from "@/lib/jobs/__fixtures__/profile-chef-pm.json";
 import { roleOf, tailorCv, withIsco, type MasterProfile } from "./cv";
 import { jobLang } from "./lang";
 import { shorten, withVerb } from "./select";
+import { CvS } from "./input";
 
 const esco = loadEsco();
 const resolved = resolveProfile(PROFILE as unknown as JobProfile, PACKS, esco);
@@ -210,5 +211,16 @@ describe("B9: a restaurant's awards stay the restaurant's", () => {
     expect(cv.kitchens!.length).toBeGreaterThan(0);
     expect(cv.kitchens!.every((k) => k.org && !/freelance/i.test(k.org) && k.awards.length)).toBe(true);
     for (const k of cv.kitchens!) expect(awarded.some((e) => e.organization.startsWith(k.org) && k.awards.every((a) => e.recognitions!.includes(a)))).toBe(true);
+  });
+});
+
+describe("E6: what the page sends back is what the server accepts", () => {
+  it("every drafted CV passes the save check, half years included", () => {
+    const years = JOBS.map((j) => {
+      const { cv } = draft(j.id);
+      expect(() => CvS.parse(cv)).not.toThrow();
+      return cv.years;
+    });
+    expect(years.some((y) => !Number.isInteger(y))).toBe(true);
   });
 });
