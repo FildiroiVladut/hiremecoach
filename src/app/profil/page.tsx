@@ -10,7 +10,7 @@ import { repeatedJobs } from "@/lib/quiz/repeated";
 import { Chances } from "./Chances";
 import { Wall } from "./Wall";
 import { FixList, PlayAndClose } from "./Closing";
-import { IntroDone } from "./motion";
+import { Intro } from "./motion";
 import { RedoAnalysis } from "./RedoAnalysis";
 import { fmtDate } from "@/lib/dates";
 
@@ -30,9 +30,6 @@ export default function ProfilePage() {
  * Marks the first visit to a new analysis before the page paints, so the
  * intro (card slide, markers, meters, wall) plays once per version.
  */
-function introScript(version: number) {
-  return `try{var k="hmc.results.seen",v="${version}";if(localStorage.getItem(k)!==v){document.documentElement.dataset.intro="1";localStorage.setItem(k,v)}}catch(e){}`;
-}
 
 
 async function ProfileView() {
@@ -57,8 +54,7 @@ async function ProfileView() {
 
   return (
     <div className="grid gap-10 lg:grid-cols-[22rem_minmax(0,1fr)]">
-      <script dangerouslySetInnerHTML={{ __html: introScript(profile.version) }} />
-      <IntroDone />
+      <Intro version={profile.version} />
       <PlayerCard r={r} previousStrength={before} />
       <div className="flex min-w-0 flex-col gap-20">
       <h1 className="sr-only">Profilul tău</h1>
