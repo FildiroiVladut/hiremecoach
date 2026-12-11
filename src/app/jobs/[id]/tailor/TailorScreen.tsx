@@ -281,7 +281,7 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
       )}
       {locked && readOnly && <SendPanel jobId={view.job.id} status={view.status} subject={`${cv.lang === "ro" ? "Aplicare" : "Application"}: ${view.job.title}`} body={letterText({ ...letter, name })} lang={cv.lang} />}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <section className="flex min-w-0 flex-col gap-3">
           <div role="tablist" aria-label="Document" className="no-print flex gap-1">
             {(["cv", "letter"] as const).map((k) => (
@@ -330,7 +330,7 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
               </div>
               <Bars count={count} />
             </div>
-            <ul className="-mx-3 my-0 flex list-none gap-1.5 overflow-x-auto px-3 pb-1 lg:mx-0 lg:flex-col lg:gap-1 lg:overflow-visible lg:px-0 lg:pb-0">
+            <ul className="relative -mx-3 my-0 flex list-none gap-1.5 overflow-x-auto px-3 pb-1 lg:mx-0 lg:flex-col lg:gap-1 lg:overflow-visible lg:px-0 lg:pb-0">
               {coverage.map((c) => (
                 <li key={c.reqId} className="shrink-0 lg:shrink">
                   <button

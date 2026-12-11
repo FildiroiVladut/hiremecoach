@@ -30,11 +30,12 @@ const tool = `min-h-8 min-w-8 cursor-pointer border-0 bg-transparent px-1.5 font
 const MIME = "application/x-hmc-cv";
 /**
  * Quiet editing (B9): the page reads like a CV first. Tools appear on hover or
- * keyboard focus of their own row; on touch (no hover) a tap focuses the role
- * and only that role shows its tools. Hidden tools take no taps.
+ * keyboard focus of their own row; on touch a tap marks the role and only that
+ * role shows its tools (a tap does not reliably focus a div, so it's state).
+ * Hidden tools take no taps.
  */
 const quiet = "opacity-0 pointer-events-none transition-opacity duration-150 group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto";
-const quietTouch = "pointer-coarse:group-focus-within/exp:opacity-100 pointer-coarse:group-focus-within/exp:pointer-events-auto";
+const revealed = "!opacity-100 !pointer-events-auto";
 
 export function CvEditor({
   cv,
@@ -61,6 +62,8 @@ export function CvEditor({
   const [editing, setEditing] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [over, setOver] = useState<string | null>(null);
+  // The role last tapped on a touch screen: its tools stay visible (B9).
+  const [touched, setTouched] = useState<string | null>(null);
   const full = cv.experiences.map((e, i) => ({ e, i })).filter((x) => x.e.mode === "full");
   const lines = cv.experiences.filter((e) => e.mode === "line");
   const section = "mt-6 mb-2 flex items-baseline justify-between gap-3 border-b border-[#d3d8e0] pb-1 text-sm uppercase tracking-wider";
@@ -142,8 +145,8 @@ export function CvEditor({
             key={e.expId}
             id={`exp-${e.expId}`}
             {...(readOnly ? {} : dropOn(`exp-${e.expId}`, (d) => d.kind === "exp" && edit((c) => moveExperience(c, d.from, i))))}
-            tabIndex={readOnly ? undefined : -1}
-            className={`group/exp relative mb-3 outline-none scroll-mt-24 transition-colors duration-500 ${flash === `exp-${e.expId}` ? "bg-[#fff4c2]" : ""} ${over === `exp-${e.expId}` && drag?.kind === "exp" ? "border-t-2 border-[#15171c]" : ""} ${drag?.kind === "exp" && drag.from === i ? "opacity-40" : ""}`}
+            onPointerDown={readOnly ? undefined : (ev) => ev.pointerType !== "mouse" && setTouched(e.expId)}
+            className={`group/exp relative mb-3 scroll-mt-24 transition-colors duration-500 ${flash === `exp-${e.expId}` ? "bg-[#fff4c2]" : ""} ${over === `exp-${e.expId}` && drag?.kind === "exp" ? "border-t-2 border-[#15171c]" : ""} ${drag?.kind === "exp" && drag.from === i ? "opacity-40" : ""}`}
           >
             <div className="flex items-start justify-between gap-x-4">
               <span className="flex min-w-0 items-start gap-1">
@@ -166,7 +169,7 @@ export function CvEditor({
               <span className={`shrink-0 whitespace-nowrap text-sm ${soft}`}>{e.period}</span>
             </div>
             {!readOnly && (
-              <div className={`no-print absolute -top-8 right-0 z-10 flex items-center gap-2 bg-white px-1 shadow-sm ring-1 ring-[#d3d8e0] opacity-0 pointer-events-none transition-opacity duration-150 group-hover/exp:opacity-100 group-hover/exp:pointer-events-auto group-focus-within/exp:opacity-100 group-focus-within/exp:pointer-events-auto`}>
+              <div className={`no-print absolute -top-8 right-0 z-10 flex items-center gap-2 bg-white px-1 shadow-sm ring-1 ring-[#d3d8e0] opacity-0 pointer-events-none transition-opacity duration-150 group-hover/exp:opacity-100 group-hover/exp:pointer-events-auto group-focus-within/exp:opacity-100 group-focus-within/exp:pointer-events-auto ${touched === e.expId ? revealed : ""}`}>
                 <ModeToggle e={e} onMode={(m) => edit((c) => setMode(c, e.expId, m))} />
                 <button type="button" className={tool} disabled={k === 0} onClick={() => edit((c) => moveExperience(c, i, full[k - 1].i))} aria-label={`Mută „${e.title}” mai sus`}>
                   ↑
@@ -188,6 +191,7 @@ export function CvEditor({
                   setEditing={(on) => setEditing(on ? `${e.expId}:${bi}` : null)}
                   edit={edit}
                   ai={ai}
+                  active={touched === e.expId}
                   cvLang={cv.lang}
                   onSaveAsk={onSaveAsk}
                   dragProps={{ draggable: true, onDragStart: start({ kind: "bullet", expId: e.expId, from: bi }), onDragEnd: end }}
@@ -371,6 +375,7 @@ function BulletRow({
   setEditing,
   edit,
   ai,
+  active,
   cvLang,
   onSaveAsk,
   dragProps,
@@ -385,6 +390,8 @@ function BulletRow({
   setEditing: (on: boolean) => void;
   edit: Edit;
   ai: boolean;
+  /** Touch: this bullet's role was tapped, so its tools show. */
+  active: boolean;
   cvLang: Lang;
   onSaveAsk: (a: { expId: string; text: string }) => void;
   dragProps: { draggable: boolean; onDragStart: (ev: DragEvent) => void; onDragEnd: () => void };
@@ -435,7 +442,8 @@ function BulletRow({
         ) : null;
       })()}
       {!readOnly && (
-        <span className={`no-print ml-2 inline-flex shrink-0 gap-0.5 align-middle ${quiet} ${quietTouch}`}>
+        // Floats over the next line until needed, so hidden tools leave no gaps; in line for the tapped role.
+        <span className={`no-print absolute top-full right-0 z-10 inline-flex shrink-0 gap-0.5 bg-white shadow-sm ring-1 ring-[#d3d8e0] ${quiet} ${active ? `${revealed} !static ml-2 align-middle !shadow-none !ring-0` : ""}`}>
           <button type="button" className={`${tool} ${b.state === "confirmed" ? "!text-[#15171c]" : ""}`} onClick={() => set((x) => ({ ...x, state: x.state === "confirmed" ? "proposed" : "confirmed" }))} aria-pressed={b.state === "confirmed"} title="Confirmă">
             ✓
           </button>
