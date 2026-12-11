@@ -141,6 +141,7 @@ export function readStoredQuiz(raw: unknown): StoredQuiz {
   const groupings = QuizShape.shape.groupings.safeParse(q.groupings);
   const strength = QuizShape.shape.strength.safeParse(q.strength);
   const jobScope = goalShape.jobScope.safeParse(goals.jobScope);
+  const targetRoles = goalShape.targetRoles.safeParse(goals.targetRoles);
   return {
     domains: arr(q.domains).filter((d): d is StoredQuiz["domains"][number] => (DOMAIN_IDS as readonly unknown[]).includes(d)),
     about: about.success ? about.data : AboutShape.parse({}),
@@ -169,6 +170,7 @@ export function readStoredQuiz(raw: unknown): StoredQuiz {
       dealBreakers: str(goals.dealBreakers),
       surpriseMe: goals.surpriseMe === true,
       ...(jobScope.success && jobScope.data ? { jobScope: jobScope.data } : {}),
+      ...(targetRoles.success && targetRoles.data ? { targetRoles: targetRoles.data } : {}),
     },
     ...(groupings.success && groupings.data ? { groupings: groupings.data } : {}),
     ...(strength.success && strength.data !== undefined ? { strength: strength.data } : {}),

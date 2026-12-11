@@ -12,7 +12,7 @@ const OLD = {
     { id: "e3", kind: "job", role: "", startYear: 2018, endYear: 2019, enjoyment: 9 },
   ],
   skills: [{ name: "Kitchen leadership", years: "5" }, { name: "" }, "Negociere"],
-  goals: { mainGoal: "Head Chef", minSalary: "1800 EUR", surpriseMe: "da" },
+  goals: { mainGoal: "Head Chef", minSalary: "1800 EUR", surpriseMe: "da", targetRoles: [{ roleId: "head-chef", tier: "A" }] },
   cv: { text: "CV vechi" },
 };
 
@@ -24,6 +24,8 @@ describe("a saved profile of any age reads in today's shape (no page may crash o
     expect(q.experiences.map((e) => [e.id, e.role, e.kind, e.enjoyment])).toEqual([["e1", "Head Chef", "altceva", null]]);
     expect(q.skills).toEqual([{ name: "Kitchen leadership", years: 5, selfRating: null }]);
     expect(q.goals).toMatchObject({ mainGoal: "Head Chef", dealBreakers: "", surpriseMe: false });
+    expect(q.goals.targetRoles).toEqual([{ roleId: "head-chef", tier: "A" }]);
+    expect(readStoredQuiz({ ...OLD, goals: { targetRoles: [1, 2, 3] } }).goals.targetRoles).toBeUndefined();
     expect(q.cv).toEqual({ text: "CV vechi", pdfName: null });
     expect(readStoredQuiz(null).experiences).toEqual([]);
   });
