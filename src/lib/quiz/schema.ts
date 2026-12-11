@@ -132,16 +132,49 @@ export function readStoredQuiz(raw: unknown): StoredQuiz {
     const { cv, ...rest } = parsed.data as QuizAnswers;
     return { ...rest, cv: { text: cv.text, pdfName: cv.pdfName } };
   }
+  // One old field must not break the page: each part is read on its own, repaired where it can be, dropped where it can't.
   const about = AboutShape.safeParse(migrateAbout(q.about, q.goals as { minSalary?: unknown }));
-  const goals = (q.goals && typeof q.goals === "object" ? q.goals : {}) as Record<string, unknown>;
-  const cv = (q.cv && typeof q.cv === "object" ? q.cv : {}) as { text?: unknown; pdfName?: unknown };
+  const goals = obj(q.goals);
+  const cv = obj(q.cv);
+  const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  const goalShape = QuizShape.shape.goals.shape;
+  const groupings = QuizShape.shape.groupings.safeParse(q.groupings);
+  const strength = QuizShape.shape.strength.safeParse(q.strength);
+  const jobScope = goalShape.jobScope.safeParse(goals.jobScope);
   return {
-    ...(q as unknown as StoredQuiz),
-    domains: Array.isArray(q.domains) ? (q.domains as StoredQuiz["domains"]) : [],
+    domains: arr(q.domains).filter((d): d is StoredQuiz["domains"][number] => (DOMAIN_IDS as readonly unknown[]).includes(d)),
     about: about.success ? about.data : AboutShape.parse({}),
-    experiences: Array.isArray(q.experiences) ? (q.experiences as StoredQuiz["experiences"]) : [],
-    skills: Array.isArray(q.skills) ? (q.skills as StoredQuiz["skills"]) : [],
-    goals: { mainGoal: "", interests: "", timeframe: "", energizers: "", drainers: "", dealBreakers: "", surpriseMe: false, ...goals } as StoredQuiz["goals"],
+    experiences: arr(q.experiences).flatMap((e, i) => {
+      const x = obj(e);
+      const r = ExperienceSchema.safeParse({
+        ...x,
+        id: str(x.id) || `e${i + 1}`,
+        kind: (EXPERIENCE_KINDS as readonly unknown[]).includes(x.kind) ? x.kind : "altceva",
+        enjoyment: rating.safeParse(x.enjoyment).success ? x.enjoyment : null,
+        endYear: x.endYear ?? null,
+      });
+      return r.success ? [r.data] : [];
+    }),
+    skills: arr(q.skills).flatMap((k) => {
+      const x = obj(k);
+      const r = DeclaredSkillSchema.safeParse({ ...x, years: typeof x.years === "number" ? x.years : Number(x.years) || 0, selfRating: rating.safeParse(x.selfRating).success ? x.selfRating : null });
+      return r.success ? [r.data] : [];
+    }),
+    goals: {
+      mainGoal: str(goals.mainGoal),
+      interests: str(goals.interests),
+      timeframe: str(goals.timeframe),
+      energizers: str(goals.energizers),
+      drainers: str(goals.drainers),
+      dealBreakers: str(goals.dealBreakers),
+      surpriseMe: goals.surpriseMe === true,
+      ...(jobScope.success && jobScope.data ? { jobScope: jobScope.data } : {}),
+    },
+    ...(groupings.success && groupings.data ? { groupings: groupings.data } : {}),
+    ...(strength.success && strength.data !== undefined ? { strength: strength.data } : {}),
     cv: { text: typeof cv.text === "string" ? cv.text : "", pdfName: typeof cv.pdfName === "string" ? cv.pdfName : null },
   };
 }
+
+const obj = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? v : {}) as Record<string, unknown>;
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
