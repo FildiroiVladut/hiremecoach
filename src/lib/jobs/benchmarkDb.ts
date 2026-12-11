@@ -1,5 +1,4 @@
 import "server-only";
-import { isNotNull, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { PACKS } from "@/data/packs";
 import { distanceKm, exactPlaces } from "@/lib/geo/places";
@@ -7,6 +6,7 @@ import type { Place } from "@/lib/geo/types";
 import { benchmarkFrom, benchmarkLine, WINDOW_DAYS, type SalaryAd } from "./benchmark";
 import { salaryOf, type ParsedJob } from "./parse";
 import { normSalary, type Currency, type SalaryNorm } from "./salary";
+import { salaryWindow } from "./salaryWindow";
 
 /** "Ce câștigă" (D3): the salary ads of the last 90 days, read once per page. */
 export async function salaryAds(now = new Date()): Promise<SalaryAd[]> {
@@ -15,7 +15,7 @@ export async function salaryAds(now = new Date()): Promise<SalaryAd[]> {
   const rows = await db
     .select({ title: schema.jobs.title, postedAt: schema.jobs.postedAt, fetchedAt: schema.jobs.fetchedAt, raw: schema.jobs.raw, parsed: schema.jobs.parsed })
     .from(schema.jobs)
-    .where(sql`coalesce(${schema.jobs.postedAt}, ${schema.jobs.fetchedAt}) >= ${since} and (${or(isNotNull(sql`${schema.jobs.parsed}->'salary'`), isNotNull(sql`${schema.jobs.raw}->>'salaryText'`))})`);
+    .where(salaryWindow(since));
   const out: SalaryAd[] = [];
   for (const r of rows) {
     const n = r.parsed ? normOf(r.parsed, r.raw) : null;
