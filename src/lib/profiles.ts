@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, max } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import type { ProfileResult } from "@/lib/analysis/build";
-import type { QuizAnswers } from "@/lib/quiz/schema";
+import { readStoredQuiz, type QuizAnswers } from "@/lib/quiz/schema";
 import { fitScore, isExploreRole } from "@/lib/scoring/fit";
 import { keepPull } from "@/lib/scoring/pull";
 
@@ -80,6 +80,8 @@ export async function getLatestProfile(userId: string) {
     .orderBy(desc(profiles.version))
     .limit(1);
   if (!profile) return null;
+  // Old versions saved other shapes: read every profile through the same migration.
+  profile.quizAnswers = readStoredQuiz(profile.quizAnswers);
 
   const [skills, directions] = await Promise.all([
     db.select().from(profileSkills).where(eq(profileSkills.profileId, profile.id)).orderBy(desc(profileSkills.level)),

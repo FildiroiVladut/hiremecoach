@@ -68,14 +68,15 @@ function migrateQuiz(raw: unknown): unknown {
   return { ...q, about: migrateAbout(q.about, q.goals as { minSalary?: unknown }) };
 }
 
-export const QuizAnswersSchema = z.preprocess(migrateQuiz, z.object({
+/** The answers' shape; a new submission adds the "you must pick" rules below. */
+const QuizShape = z.object({
   /** Work domains picked on the dial. Older answers have none. */
   domains: z.array(z.enum(DOMAIN_IDS)).default([]),
   /** Profile strength 0-100 from the editor (see quiz/strength.ts), when it was sent. */
   strength: z.number().int().min(0).max(100).optional(),
   /** Step "Despre tine": picked answers only, used as job filters (see about.ts). */
-  about: AboutShape.refine((a) => a.locations.length > 0, { message: "Alege din listă cel puțin un loc unde vrei să lucrezi." }),
-  experiences: z.array(ExperienceSchema).min(1, "Adaugă cel puțin o experiență"),
+  about: AboutShape,
+  experiences: z.array(ExperienceSchema),
   skills: z.array(DeclaredSkillSchema),
   goals: z.object({
     mainGoal: z.string().trim().default(""),
@@ -98,5 +99,43 @@ export const QuizAnswersSchema = z.preprocess(migrateQuiz, z.object({
     pdfBase64: z.string().nullable().default(null),
     pdfName: z.string().nullable().default(null),
   }),
-}));
+});
+
+export const QuizAnswersSchema = z.preprocess(
+  migrateQuiz,
+  QuizShape.extend({
+    about: AboutShape.refine((a) => a.locations.length > 0, { message: "Alege din listă cel puțin un loc unde vrei să lucrezi." }),
+    experiences: z.array(ExperienceSchema).min(1, "Adaugă cel puțin o experiență"),
+  }),
+);
 export type QuizAnswers = z.infer<typeof QuizAnswersSchema>;
+
+/** A saved quiz as the database holds it (the PDF is never stored). */
+export type StoredQuiz = Omit<QuizAnswers, "cv"> & { cv: { text: string; pdfName: string | null } };
+
+/**
+ * A saved profile's answers, whatever version wrote them: the same migration
+ * and defaults as a new submission, without the "you must pick" rules (an old
+ * profile may have no place picked yet). Never throws: if the old answers
+ * still don't fit, only the fields readers rely on are filled in.
+ */
+export function readStoredQuiz(raw: unknown): StoredQuiz {
+  const q = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const parsed = z.preprocess(migrateQuiz, QuizShape).safeParse(q);
+  if (parsed.success) {
+    const { cv, ...rest } = parsed.data as QuizAnswers;
+    return { ...rest, cv: { text: cv.text, pdfName: cv.pdfName } };
+  }
+  const about = AboutShape.safeParse(migrateAbout(q.about, q.goals as { minSalary?: unknown }));
+  const goals = (q.goals && typeof q.goals === "object" ? q.goals : {}) as Record<string, unknown>;
+  const cv = (q.cv && typeof q.cv === "object" ? q.cv : {}) as { text?: unknown; pdfName?: unknown };
+  return {
+    ...(q as unknown as StoredQuiz),
+    domains: Array.isArray(q.domains) ? (q.domains as StoredQuiz["domains"]) : [],
+    about: about.success ? about.data : AboutShape.parse({}),
+    experiences: Array.isArray(q.experiences) ? (q.experiences as StoredQuiz["experiences"]) : [],
+    skills: Array.isArray(q.skills) ? (q.skills as StoredQuiz["skills"]) : [],
+    goals: { mainGoal: "", interests: "", timeframe: "", energizers: "", drainers: "", dealBreakers: "", surpriseMe: false, ...goals } as StoredQuiz["goals"],
+    cv: { text: typeof cv.text === "string" ? cv.text : "", pdfName: typeof cv.pdfName === "string" ? cv.pdfName : null },
+  };
+}
