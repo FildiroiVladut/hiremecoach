@@ -5,6 +5,7 @@ import type { Channel, PipelineStatus } from "@/lib/db/schema";
 import { roleOf } from "@/lib/tailor/cv";
 import { jobLang } from "@/lib/tailor/lang";
 import { decide } from "./board";
+import { SOURCES } from "./sources/index";
 import { DAY, FIRST_FOLLOW_UP, SECOND_FOLLOW_UP, todayOf, type Tracked } from "./followup";
 
 /** A card on /pipeline: the job, where it is, and what the follow-up needs. */
@@ -27,7 +28,13 @@ export interface AppCard extends Tracked {
   /** The CV version it was sent with (F5): the `tailored` row and its version number. */
   tailoredId: number | null;
   sentVersion: number | null;
+  /** F7 dossier: where the job came from ("Jooble", "lipit de tine"), the newest saved version and its letter tone. */
+  source: string;
+  latestVersion: number | null;
+  letterTone: "direct" | "cald" | "cifre" | null;
 }
+
+const SOURCE_NAME = new Map(SOURCES.map((s) => [s.id, s.attribution]));
 
 const iso = (d: Date | null) => d?.toISOString() ?? null;
 
@@ -35,7 +42,7 @@ export async function listApplications(userId: string): Promise<AppCard[]> {
   const db = await getDb();
   const [rows, locked] = await Promise.all([
     db
-      .select({ p: schema.pipeline, title: schema.jobs.title, company: schema.jobs.company, location: schema.jobs.location, url: schema.jobs.url, raw: schema.jobs.raw })
+      .select({ p: schema.pipeline, title: schema.jobs.title, company: schema.jobs.company, location: schema.jobs.location, url: schema.jobs.url, raw: schema.jobs.raw, source: schema.jobs.source })
       .from(schema.pipeline)
       .innerJoin(schema.jobs, eq(schema.jobs.id, schema.pipeline.jobId))
       .where(eq(schema.pipeline.userId, userId))
@@ -46,7 +53,7 @@ export async function listApplications(userId: string): Promise<AppCard[]> {
   for (const t of locked) if (!latest.has(t.jobId)) latest.set(t.jobId, t);
   return rows
     .filter((r) => r.p.status !== "skipped")
-    .map(({ p, title, company, location, url, raw }) => {
+    .map(({ p, title, company, location, url, raw, source }) => {
       const t = latest.get(p.jobId);
       const bullets = t?.cv.experiences.flatMap((e) => e.bullets) ?? [];
       const fact = (bullets.find((b) => b.hasFact && b.reqIds.length) ?? bullets.find((b) => b.hasFact) ?? bullets[0])?.text ?? "";
@@ -74,6 +81,9 @@ export async function listApplications(userId: string): Promise<AppCard[]> {
         name: t?.letter.name ?? "",
         tailored: !!t,
         tailoredId: p.tailoredId,
+        source: source === "paste" ? "lipit de tine" : (SOURCE_NAME.get(source) ?? source),
+        latestVersion: t?.version ?? null,
+        letterTone: t?.letter.tone ?? null,
         sentVersion: p.tailoredId ? (locked.find((x) => x.id === p.tailoredId)?.version ?? null) : null,
       };
     });
