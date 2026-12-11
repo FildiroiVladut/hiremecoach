@@ -33,13 +33,21 @@ export interface Esco {
 
 let cached: Esco | null = null;
 
+/**
+ * ESCO lists "AI engineer", "AI technician" and "AI specialist" as other names
+ * of the animal artificial insemination technician. In a job ad, "AI" means
+ * artificial intelligence: those labels would turn "Senior AI Engineer" into
+ * a farm job, so they are not read as titles.
+ */
+const misleading = (label: string, o: EscoOccupation) => /^ai\b/.test(label) && /insemination/.test(o.labels[0]);
+
 export function loadEsco(): Esco {
   if (cached) return cached;
   const occ = occupations as EscoOccupation[];
   const sk = skills as EscoSkill[];
   const occupationByLabel = new Map<string, EscoOccupation>();
   // The first label is the preferred one: it wins over another occupation's alternative.
-  for (const pass of [0, 1]) for (const o of occ) for (const [i, l] of o.labels.entries()) if ((i === 0) === (pass === 0) && !occupationByLabel.has(l)) occupationByLabel.set(l, o);
+  for (const pass of [0, 1]) for (const o of occ) for (const [i, l] of o.labels.entries()) if ((i === 0) === (pass === 0) && !occupationByLabel.has(l) && !misleading(l, o)) occupationByLabel.set(l, o);
   const skillByLabel = new Map<string, EscoSkill>();
   for (const pass of [0, 1]) for (const s of sk) for (const [i, l] of s.labels.entries()) if ((i === 0) === (pass === 0) && !skillByLabel.has(l)) skillByLabel.set(l, s);
   cached = {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PACKS } from "@/data/packs";
 import { loadEsco } from "./esco";
-import { bareTitle, parseJob } from "./parse";
+import { bareTitle, occupationOf, parseJob } from "./parse";
 import JOBS from "./__fixtures__/jobs.json";
 
 const esco = loadEsco();
@@ -55,5 +55,17 @@ describe("J2: parseJob", () => {
     expect(odd.alternatives.length).toBeLessThanOrEqual(3);
     const chefId = job("chef-ro-1").occupation!.escoId;
     expect(parseJob({ title: "Ninja de interior", text: "" }, PACKS, esco, { learned: { "ninja de interior": chefId } }).occupation).toMatchObject({ escoId: chefId, confidence: 1 });
+  });
+});
+
+describe("AI means artificial intelligence in a job title", () => {
+  it("AI engineer titles read as the AI engineer, never the insemination technician", () => {
+    for (const t of ["Senior AI Engineer", "AI Engineer", "AI Specialist", "AI Developer", "ML Engineer"]) {
+      const best = occupationOf(t, PACKS, esco).best;
+      expect([t, best?.label]).toEqual([t, "artificial intelligence engineer"]);
+    }
+  });
+  it("the farm job keeps its own titles", () => {
+    expect(occupationOf("Animal artificial insemination technician", PACKS, esco).best?.label).toMatch(/insemination/);
   });
 });
