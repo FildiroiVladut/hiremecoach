@@ -28,6 +28,13 @@ const ink = "text-[#15171c]";
 const soft = "text-[#5b5e66]";
 const tool = `min-h-8 min-w-8 cursor-pointer border-0 bg-transparent px-1.5 font-mono text-sm ${soft} hover:text-[#15171c] disabled:cursor-default disabled:opacity-30`;
 const MIME = "application/x-hmc-cv";
+/**
+ * Quiet editing (B9): the page reads like a CV first. Tools appear on hover or
+ * keyboard focus of their own row; on touch (no hover) a tap focuses the role
+ * and only that role shows its tools. Hidden tools take no taps.
+ */
+const quiet = "opacity-0 pointer-events-none transition-opacity duration-150 group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto";
+const quietTouch = "pointer-coarse:group-focus-within/exp:opacity-100 pointer-coarse:group-focus-within/exp:pointer-events-auto";
 
 export function CvEditor({
   cv,
@@ -135,24 +142,31 @@ export function CvEditor({
             key={e.expId}
             id={`exp-${e.expId}`}
             {...(readOnly ? {} : dropOn(`exp-${e.expId}`, (d) => d.kind === "exp" && edit((c) => moveExperience(c, d.from, i))))}
-            className={`group/exp relative mb-3 scroll-mt-24 transition-colors duration-500 ${flash === `exp-${e.expId}` ? "bg-[#fff4c2]" : ""} ${over === `exp-${e.expId}` && drag?.kind === "exp" ? "border-t-2 border-[#15171c]" : ""} ${drag?.kind === "exp" && drag.from === i ? "opacity-40" : ""}`}
+            tabIndex={readOnly ? undefined : -1}
+            className={`group/exp relative mb-3 outline-none scroll-mt-24 transition-colors duration-500 ${flash === `exp-${e.expId}` ? "bg-[#fff4c2]" : ""} ${over === `exp-${e.expId}` && drag?.kind === "exp" ? "border-t-2 border-[#15171c]" : ""} ${drag?.kind === "exp" && drag.from === i ? "opacity-40" : ""}`}
           >
-            <div className="flex flex-wrap items-start justify-between gap-x-4">
-              <span className="flex items-start gap-1">
+            <div className="flex items-start justify-between gap-x-4">
+              <span className="flex min-w-0 items-start gap-1">
                 {!readOnly && (
-                  <span draggable onDragStart={start({ kind: "exp", from: i })} onDragEnd={end} title="Trage ca să muți" aria-hidden="true" className={`no-print -ml-6 w-5 cursor-grab select-none text-center ${soft} opacity-40 group-hover/exp:opacity-100`}>
+                  <span draggable onDragStart={start({ kind: "exp", from: i })} onDragEnd={end} title="Trage ca să muți" aria-hidden="true" className={`no-print -ml-6 w-5 cursor-grab select-none text-center ${soft} opacity-0 group-hover/exp:opacity-60`}>
                     ⠿
                   </span>
                 )}
-                <span>
+                <span className="min-w-0">
                   <strong className={ink}>{e.title}</strong>
-                  {e.org && ` · ${e.org}`}
+                  {/* inline-block: a long company moves under the role whole, not word by word */}
+                  {e.org && (
+                    <>
+                      {" "}
+                      <span className="inline-block">· {e.org}</span>
+                    </>
+                  )}
                 </span>
               </span>
-              <span className={`text-sm ${soft}`}>{e.period}</span>
+              <span className={`shrink-0 whitespace-nowrap text-sm ${soft}`}>{e.period}</span>
             </div>
             {!readOnly && (
-              <div className="no-print mt-1 flex flex-wrap items-center gap-2">
+              <div className={`no-print absolute -top-8 right-0 z-10 flex items-center gap-2 bg-white px-1 shadow-sm ring-1 ring-[#d3d8e0] opacity-0 pointer-events-none transition-opacity duration-150 group-hover/exp:opacity-100 group-hover/exp:pointer-events-auto group-focus-within/exp:opacity-100 group-focus-within/exp:pointer-events-auto`}>
                 <ModeToggle e={e} onMode={(m) => edit((c) => setMode(c, e.expId, m))} />
                 <button type="button" className={tool} disabled={k === 0} onClick={() => edit((c) => moveExperience(c, i, full[k - 1].i))} aria-label={`Mută „${e.title}” mai sus`}>
                   ↑
@@ -330,7 +344,7 @@ function Cyclable({
         </span>
       )}
       {!readOnly && (
-        <span className="no-print ml-2 inline-flex gap-0.5 align-middle opacity-60 group-hover:opacity-100 group-focus-within:opacity-100">
+        <span className={`no-print ml-2 inline-flex gap-0.5 align-middle ${quiet}`}>
           <button type="button" className={tool} onClick={() => setEditing(true)} title="Editează">
             ✎
           </button>
@@ -421,7 +435,7 @@ function BulletRow({
         ) : null;
       })()}
       {!readOnly && (
-        <span className="no-print ml-2 inline-flex shrink-0 gap-0.5 align-middle opacity-60 group-hover:opacity-100 group-focus-within:opacity-100">
+        <span className={`no-print ml-2 inline-flex shrink-0 gap-0.5 align-middle ${quiet} ${quietTouch}`}>
           <button type="button" className={`${tool} ${b.state === "confirmed" ? "!text-[#15171c]" : ""}`} onClick={() => set((x) => ({ ...x, state: x.state === "confirmed" ? "proposed" : "confirmed" }))} aria-pressed={b.state === "confirmed"} title="Confirmă">
             ✓
           </button>

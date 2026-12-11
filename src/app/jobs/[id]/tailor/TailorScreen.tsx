@@ -320,8 +320,9 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
           </article>
         </section>
 
-        <aside className="no-print lg:sticky lg:top-20 lg:self-start">
-          <div className="flex flex-col gap-4 bg-[#1a1918] p-5">
+        {/* Under lg (390): a compact strip above the CV (counter + chips); a side panel from lg (B9). */}
+        <aside className="no-print order-first lg:order-none lg:sticky lg:top-20 lg:self-start">
+          <div className="flex flex-col gap-3 bg-[#1a1918] p-3 lg:gap-4 lg:p-5">
             <div className="flex items-end justify-between gap-3">
               <div>
                 <p className="label m-0">Ce cer</p>
@@ -329,13 +330,13 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
               </div>
               <Bars count={count} />
             </div>
-            <ul className="m-0 flex list-none flex-col gap-1 p-0">
+            <ul className="-mx-3 my-0 flex list-none gap-1.5 overflow-x-auto px-3 pb-1 lg:mx-0 lg:flex-col lg:gap-1 lg:overflow-visible lg:px-0 lg:pb-0">
               {coverage.map((c) => (
-                <li key={c.reqId}>
+                <li key={c.reqId} className="shrink-0 lg:shrink">
                   <button
                     type="button"
                     onClick={() => openReq(c.reqId)}
-                    className="flex w-full cursor-pointer items-start gap-2 border-0 bg-transparent p-1 text-left text-sm text-body hover:text-ink"
+                    className="flex w-full cursor-pointer items-start gap-2 whitespace-nowrap border border-line bg-transparent px-2 py-1 text-left text-sm text-body hover:text-ink lg:whitespace-normal lg:border-0 lg:p-1"
                     title={c.state === "open" ? "Caut o dovadă în profil" : "Du-mă la dovadă"}
                   >
                     <span aria-hidden="true" className={`w-4 font-mono ${c.state === "done" || c.state === "skills" ? "text-bone" : "text-muted"}`}>
@@ -349,7 +350,7 @@ function Screen({ view, ai }: { view: TailorView; ai: boolean }) {
                 </li>
               ))}
             </ul>
-            <p className="m-0 border-t border-line pt-3 font-mono text-xs text-muted">
+            <p className="m-0 border-t border-line pt-2 font-mono text-xs text-muted lg:pt-3">
               Potrivire cu jobul: <span className="text-ink">{view.match.score}</span>/100. ○ = propus, ✓ = confirmat.
             </p>
           </div>
