@@ -24,6 +24,7 @@ import {
   stepError,
   STEPS,
   STORAGE_KEY,
+  withLandingDomain,
   toAnswers,
   type Draft,
   type DraftExperience,
@@ -35,23 +36,30 @@ import {
 
 export { loadDraft } from "./load";
 
-export function QuizForm({ initial }: { initial: Draft | null }) {
-  const [draft, setDraft] = useState<Draft>(() => initial ?? emptyDraft());
-  // Links from the results page: ?edit=<block> opens its Spec sheet, ?pas=profil the master profile.
+export function QuizForm({ initial, domain = null, step: stepParam = null }: { initial: Draft | null; domain?: string | null; step?: string | null }) {
+  // Links from the results page: ?edit=<block> opens its Spec sheet, ?pas=profil the master profile;
+  // from the landing: ?domeniu=<id> arrives with that field picked on the Dial.
   const [link] = useState(() => {
     const q = new URLSearchParams(window.location.search);
     const e = (initial?.experiences ?? []).find((x) => x.id === q.get("edit"));
-    return { exp: e ?? null, profil: q.get("pas") === "profil" };
+    const landing = withLandingDomain(initial ?? emptyDraft(), domain);
+    return { exp: e ?? null, profil: (stepParam ?? q.get("pas")) === "profil", landing };
   });
+  const [draft, setDraft] = useState<Draft>(() => link.landing.draft);
   // A link names its step; otherwise the step the person left off on (C1).
   const [step, setStep] = useState(() => {
-    const key = link.exp ? "experiente" : link.profil ? "profil" : (initial?.step ?? STEPS[0].key);
+    const key = link.exp ? "experiente" : link.profil ? "profil" : (link.landing.step ?? initial?.step ?? STEPS[0].key);
     return Math.max(0, STEPS.findIndex((x) => x.key === key));
   });
   const [openExp, setOpenExp] = useState(() => link.exp?.id ?? (initial ?? emptyDraft()).experiences[0]?.id ?? "");
   const [openDone, setOpenDone] = useState<string | null>(() => (link.exp && link.exp.state !== "new" && link.exp.state !== "check" && link.exp.startYear && link.exp.role.trim() ? link.exp.id : null));
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  // The landing's field is read once: a reload must not pick it again after the person removed it.
+  useEffect(() => {
+    if (link.landing.step) window.history.replaceState(null, "", window.location.pathname);
+  }, [link]);
 
   // A block opened from a link: bring its Spec sheet into view once.
   useEffect(() => {
