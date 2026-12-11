@@ -1,0 +1,105 @@
+{
+  "_note": "B10: roles that need two Dial fields at once. Offered with Surprinde-mă when the person has paid work in both fields. Required skills: catalog names, or c:<concept> (analysis/synonyms.ts).",
+  "combos": [
+    {
+      "domains": ["hospitality", "software"],
+      "role": "Implementare software HoReCa (POS, stocuri)",
+      "domain": "Food-tech · implementare",
+      "seniority": "mid",
+      "demand": "medie",
+      "required": [["c:kitchen-ops", true, 5], ["Organizare", true, 5], ["Automatizare procese", false, 4], ["Prezentări tehnice", false, 4], ["Relații cu clienții", false, 4]],
+      "keywords": ["implementare POS", "software restaurante", "HoReCa software", "onboarding restaurante", "food-tech"],
+      "why": "Știi cum merge o bucătărie din interior și ai livrat proiecte de software: exact omul care pune un POS sau un sistem de stocuri să meargă într-un restaurant."
+    },
+    {
+      "domains": ["hospitality", "software"],
+      "role": "Operațiuni food-tech / dark kitchens",
+      "domain": "Food-tech · operațiuni",
+      "seniority": "mid",
+      "demand": "medie",
+      "required": [["c:kitchen-ops", true, 6], ["c:supply", false, 5], ["Organizare", true, 5], ["Excel / Google Sheets", false, 4], ["Automatizare procese", false, 4]],
+      "keywords": ["dark kitchen", "operations manager food delivery", "cloud kitchen", "food-tech operations", "virtual brands"],
+      "why": "Bucătăriile care trăiesc din aplicații au nevoie de cineva care știe și pasul de gătit, și unealta digitală."
+    },
+    {
+      "domains": ["hospitality", "data"],
+      "role": "Analist date HoReCa (vânzări, food cost)",
+      "domain": "HoReCa · date",
+      "seniority": "mid",
+      "demand": "medie",
+      "required": [["c:waste-cost", true, 5], ["Excel / Google Sheets", true, 5], ["Analiză date", true, 4], ["SQL", false, 3]],
+      "keywords": ["F&B analyst", "restaurant data analyst", "food cost analyst", "analist vânzări HoReCa"],
+      "why": "Ai lucrat în locurile unde se pierd banii și știi să citești cifrele: un grup de restaurante plătește pentru amândouă."
+    },
+    {
+      "domains": ["hospitality", "sales"],
+      "role": "Vânzări B2B către HoReCa (furnizori, echipamente)",
+      "domain": "Vânzări · HoReCa",
+      "seniority": "mid",
+      "demand": "mare",
+      "required": [["Vânzări B2B", true, 5], ["Relații cu clienții", true, 5], ["c:supply", false, 4], ["Negociere", false, 4]],
+      "keywords": ["key account HoReCa", "food service sales", "vânzări HoReCa", "distribuitor alimentar"],
+      "why": "Un chef îi crede pe cei care au stat la pass: vinzi furnizorilor și producătorilor exact ce cumpărai tu."
+    },
+    {
+      "domains": ["sales", "software"],
+      "role": "Customer success · software",
+      "domain": "SaaS · customer success",
+      "seniority": "mid",
+      "demand": "mare",
+      "required": [["Relații cu clienții", true, 5], ["Prezentări tehnice", true, 4], ["Vânzări B2B", false, 4], ["Automatizare procese", false, 3]],
+      "keywords": ["customer success manager", "technical account manager", "onboarding SaaS", "CSM"],
+      "why": "Vorbești și limba clientului, și pe a produsului: customer success e locul unde se întâlnesc."
+    },
+    {
+      "domains": ["design", "software"],
+      "role": "Product designer (UI + front-end)",
+      "domain": "Produs digital",
+      "seniority": "mid",
+      "demand": "medie",
+      "required": [["Design UI", true, 5], ["HTML / CSS", true, 4], ["JavaScript", false, 3]],
+      "keywords": ["product designer", "UI engineer", "design engineer", "UX/UI front-end"],
+      "why": "Desenezi și știi să construiești ce ai desenat: echipele mici caută exact combinația asta."
+    },
+    {
+      "domains": ["education", "software"],
+      "role": "Trainer IT / instructor tehnic",
+      "domain": "Educație · tehnologie",
+      "seniority": "mid",
+      "demand": "medie",
+      "required": [["Prezentări tehnice", true, 5], ["c:hiring-training", false, 4], ["JavaScript", false, 3], ["Organizare", false, 4]],
+      "keywords": ["trainer IT", "instructor programare", "technical trainer", "bootcamp instructor"],
+      "why": "Ai predat și ai lucrat în tehnologie: școlile și bootcamp-urile vor oameni care au făcut ce predau."
+    },
+    {
+      "domains": ["operations", "software"],
+      "role": "Implementare ERP / operațiuni digitale",
+      "domain": "Operațiuni · sisteme",
+      "seniority": "mid",
+      "demand": "mare",
+      "required": [["Automatizare procese", true, 5], ["Organizare", true, 5], ["Excel / Google Sheets", false, 4], ["SQL", false, 3]],
+      "keywords": ["ERP consultant", "implementare ERP", "business systems analyst", "operations systems"],
+      "why": "Știi cum curge munca într-o firmă și cum se pune în software: un ERP are nevoie de amândouă."
+    },
+    {
+      "domains": ["people", "software"],
+      "role": "Recrutare tehnică (IT recruiter)",
+      "domain": "HR · tehnologie",
+      "seniority": "junior",
+      "demand": "mare",
+      "required": [["c:hiring-training", true, 5], ["Relații cu clienții", false, 4], ["Organizare", false, 4]],
+      "keywords": ["IT recruiter", "technical recruiter", "tech sourcer", "talent acquisition IT"],
+      "why": "Ai recrutat oameni și înțelegi munca din IT: candidații simt diferența la primul telefon."
+    },
+    {
+      "domains": ["marketing", "data"],
+      "role": "Marketing analyst / growth",
+      "domain": "Marketing · date",
+      "seniority": "junior",
+      "demand": "mare",
+      "required": [["Analiză date", true, 5], ["Excel / Google Sheets", true, 4], ["SQL", false, 3], ["Automatizare procese", false, 3]],
+      "keywords": ["marketing analyst", "growth analyst", "performance analyst", "analist marketing"],
+      "why": "Știi ce încearcă marketingul să miște și cum se măsoară: growth e exact între cele două."
+    }
+  ]
+}
