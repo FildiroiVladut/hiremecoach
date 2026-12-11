@@ -11,7 +11,7 @@ async function requireUser() {
   return id;
 }
 
-const ScopeSchema = z.object({ ro: z.literal(true), remote: z.boolean(), abroad: z.boolean(), countries: z.array(z.string().regex(/^[a-z]{2}$/)).max(10) });
+const ScopeSchema = z.object({ ro: z.literal(true), remote: z.boolean(), abroad: z.boolean(), countries: z.array(z.string().regex(/^[a-z]{2}$/)).max(10), off: z.array(z.string().max(40)).max(20).optional() });
 
 
 /** "Trage mai multe", or a new scope: the board's shell again; the page then asks each source. */

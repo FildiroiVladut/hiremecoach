@@ -1,5 +1,4 @@
 import "server-only";
-import { createHash } from "node:crypto";
 import { and, desc, eq, gte, inArray, like } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import type { PipelineStatus, SkipReason } from "@/lib/db/schema";
@@ -12,7 +11,7 @@ import { dbCache, jobById, jobsByKeys, upsertJobs, type JobRow } from "./jobStor
 import { pickPacks } from "./pack";
 import { jobProfileOf } from "./profileFor";
 import { drawJobs, JOOBLE_DAILY_MAX, SOURCES, usageDay, type Draw, type JobScope, type Query } from "./sources/index";
-import { buildQueries, dedupeJobs, narrowed, queriesFor, type SearchQuery } from "./queries";
+import { buildQueries, dedupeJobs, narrowed, queriesFor, type QueryLang, type SearchQuery } from "./queries";
 import { askedSources, atsAllowed, firstRole, fieldGate, isTooFar, searchedSources, searchRoles, type Gate } from "./feed";
 import { fetchPage, fromText } from "./sources/paste";
 import { DEFAULT_SCOPE } from "./sources/types";
@@ -25,6 +24,7 @@ import type { Currency } from "./salary";
 import { monthlyEur } from "@/lib/quiz/about";
 import { employersFor, outreachMessage, type Employer, type Message, type OutreachInput } from "./outreach";
 import { resolveRole } from "./queries";
+import { feedHash, filtersLine } from "./scopeKey";
 import { buildPlanQueries, planBQueries, planNames, planRoles, siteTitle } from "./plans";
 import { tiersFor, type Tier } from "./tiers";
 import { packOf, yearsIn, yearsText } from "@/lib/cv/years";
@@ -88,6 +88,10 @@ export interface Board {
   plans: Record<Tier, string[]>;
   /** A job site's search, one link per role: Plan A's first; Plan B's when B is on. */
   searchLinks: { label: string; scope: "ro" | "abroad"; links: { role: string; plan: Tier; url: string }[] }[];
+  /** G3: every source this scope could ask (keys set, in scope), on or off: the source filter's chips. */
+  allSources: { id: string; name: string; on: boolean }[];
+  /** G3: the active filters, for the credit line: "România + Italia · fără Careerjet". */
+  filtersLine: string;
   /** The sources still to ask, in order: the page asks each and shows its cards as it answers. */
   sources: { id: string; name: string }[];
   cards: Card[];
@@ -123,7 +127,9 @@ export async function profileFor(userId: string) {
   const tiers = tiersFor(quiz.goals.targetRoles, roles, PACKS);
   const planA = planRoles(roles, tiers, "A", PACKS);
   const planB = planRoles(roles, tiers, "B", PACKS);
-  const queries = { A: planA.length ? buildPlanQueries(roles, PACKS, { tiers, plan: "A" }) : buildQueries(roles, PACKS), B: buildPlanQueries(roles, PACKS, { tiers, plan: "B" }) };
+  // G3: per language too. Romanian sources get RO + EN titles; abroad and remote boards English ones.
+  const planQ = (plan: Tier, lang: QueryLang) => (plan === "A" && !planA.length ? buildQueries(roles, PACKS, undefined, lang) : buildPlanQueries(roles, PACKS, { tiers, plan, lang }));
+  const queries = { A: { ro: planQ("A", "ro"), en: planQ("A", "en") }, B: { ro: planQ("B", "ro"), en: planQ("B", "en") } };
   const plans = { A: planA.length ? planNames(planA) : searchRoles(roles), B: planNames(planB) };
   const searched = plans.A;
   const minSalary = quiz.about.minSalary;
@@ -185,6 +191,8 @@ export async function boardShell(userId: string, scopeIn?: JobScope, focus?: num
   const city = p.profile.place.city ?? null;
   const ats = atsAllowed(p.packs);
   const asked = askedSources(SOURCES, scope, process.env, ats);
+  // Two Jooble ids (Romania, abroad) are one source to the person: one chip.
+  const possible = askedSources(SOURCES, { ...scope, off: [] }, process.env, ats).filter((s, i, all) => all.findIndex((x) => x.name === s.name) === i);
   const boards = ats ? p.packs.flatMap((pk) => pk.sources.atsBoards ?? []).length : 0;
   const [left, ads] = await Promise.all([asked.some((s) => s.id.startsWith("jooble")) ? joobleLeft() : JOOBLE_DAILY_MAX, salaryAds()]);
   const lead = firstRole(p.searched, p.data.directions.find((d) => d.id === focus)?.role)[0] ?? null;
@@ -211,7 +219,9 @@ export async function boardShell(userId: string, scopeIn?: JobScope, focus?: num
       scope: l.scope,
       links: (linkRoles.length ? linkRoles : [{ role: p.topRole ?? "", plan: "A" as const }]).map((r) => ({ ...r, url: fill(l.url, r.role ? siteTitle(r.role, PACKS, l.scope) : "", city ?? "") })),
     })),
-    sources: asked.map((s) => ({ id: s.id, name: s.id === "ats" ? "Site-uri de firme" : s.name })),
+    sources: asked.map((s) => ({ id: s.id, name: s.id === "ats" ? "Site-uri de firme" : s.id === "jooble-abroad" ? "Jooble străinătate" : s.name })),
+    allSources: possible.map((s) => ({ id: s.id, name: s.id === "ats" ? "Site-uri de firme" : s.name, on: !scope.off?.includes(s.id) })),
+    filtersLine: filtersLine(scope, possible),
     cards: [],
     filtered: [],
   };
@@ -224,10 +234,6 @@ async function joobleLeft(now = new Date()): Promise<number> {
   const [ro, abroad] = await Promise.all([cache.usage("jooble", day), cache.usage("jooble-abroad", day)]);
   return JOOBLE_DAILY_MAX - ro.count - abroad.count;
 }
-
-/** What makes a feed: the queries asked, the city, the scope. A new profile or scope is a new feed. */
-export const feedHash = (queries: readonly string[], city: string | null, scope: JobScope) =>
-  createHash("sha1").update(JSON.stringify([queries.map((r) => r.toLowerCase()), city?.toLowerCase() ?? "", scope.remote, scope.abroad, [...scope.countries].sort()])).digest("hex").slice(0, 16);
 
 /**
  * One source for the board: the profile's queries (D1) sent to it, within
@@ -246,7 +252,8 @@ export async function drawSource(userId: string, sourceId: string, scopeIn: JobS
   const countries = scope.abroad ? scope.countries.filter((c) => ctx.env[`JOOBLE_KEY_${c.toUpperCase()}`]).length : 0;
   const plan = opts.plan ?? "A";
   const budget = { joobleLeft: sourceId.startsWith("jooble") ? await joobleLeft() : JOOBLE_DAILY_MAX, abroadCountries: countries };
-  const queries: SearchQuery[] = plan === "B" ? planBQueries(sourceId, p.queries.A, p.queries.B, budget) : queriesFor(sourceId, p.queries.A, budget);
+  const lang: QueryLang = source.scope === "ro" ? "ro" : "en";
+  const queries: SearchQuery[] = plan === "B" ? planBQueries(sourceId, p.queries.A[lang], p.queries.B[lang], budget) : queriesFor(sourceId, p.queries.A[lang], budget);
   if (!queries.length) return { source: sourceId, cards: [], filtered: [], error: null };
   const feedKey = `feed:${feedHash(queries.map((q) => q.keywords), city, scope)}`;
   const keyOf = (q: string) => `${feedKey}|q:${q.toLowerCase()}`;

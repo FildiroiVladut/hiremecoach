@@ -88,7 +88,7 @@ const QuizShape = z.object({
     surpriseMe: z.boolean(),
     /** Where to look for jobs. Romania is always on; remote and abroad only when picked. */
     jobScope: z
-      .object({ ro: z.literal(true).default(true), remote: z.boolean().default(false), abroad: z.boolean().default(false), countries: z.array(z.string().regex(/^[a-z]{2}$/)).max(10).default([]) })
+      .object({ ro: z.literal(true).default(true), remote: z.boolean().default(false), abroad: z.boolean().default(false), countries: z.array(z.string().regex(/^[a-z]{2}$/)).max(10).default([]), off: z.array(z.string().max(40)).max(20).optional() })
       .optional(),
     /** G1: Plan A (`principal`, max 2) and Plan B (`deschis și la`, max 4); see lib/jobs/tiers.ts. Empty: the default from the directions. */
     targetRoles: z

@@ -9,8 +9,25 @@ export interface JobScope {
   abroad: boolean;
   /** ISO codes, lower case, for "abroad": gb, de, nl… */
   countries: string[];
+  /** G3: sources the person turned off on /jobs (ids): not asked at all. */
+  off?: string[];
 }
 export const DEFAULT_SCOPE: JobScope = { ro: true, remote: false, abroad: false, countries: [] };
+
+/** The country Jooble and the credit line name, by ISO code (G3). */
+export const COUNTRY: Record<string, { en: string; ro: string }> = {
+  ro: { en: "Romania", ro: "România" },
+  de: { en: "Germany", ro: "Germania" },
+  at: { en: "Austria", ro: "Austria" },
+  nl: { en: "Netherlands", ro: "Olanda" },
+  gb: { en: "United Kingdom", ro: "Marea Britanie" },
+  it: { en: "Italy", ro: "Italia" },
+  fr: { en: "France", ro: "Franța" },
+  es: { en: "Spain", ro: "Spania" },
+  be: { en: "Belgium", ro: "Belgia" },
+  ch: { en: "Switzerland", ro: "Elveția" },
+  pl: { en: "Poland", ro: "Polonia" },
+};
 
 export interface Query {
   keywords: string;

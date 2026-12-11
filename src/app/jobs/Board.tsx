@@ -260,6 +260,30 @@ export function JobBoard({ initial }: { initial: Board }) {
 
       <div className="flex flex-col gap-4 border-b border-line pb-6">
         <ScopeChips scope={board.scope} onChange={draw} />
+        {board.allSources.length > 1 && (
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Surse">
+            <span className="label mr-1 !text-[9px]">Surse:</span>
+            {board.allSources.map((s) => {
+              // Jooble is two ids (Romania, abroad): one chip turns both.
+              const ids = s.name === "Jooble" ? ["jooble", "jooble-abroad"] : [s.id];
+              const off = board.scope.off ?? [];
+              const lastOn = s.on && board.allSources.filter((x) => x.on).length === 1;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  aria-pressed={s.on}
+                  disabled={pending || lastOn}
+                  title={lastOn ? "Măcar o sursă rămâne pornită" : undefined}
+                  onClick={() => draw({ ...board.scope, off: s.on ? [...new Set([...off, ...ids])] : off.filter((x) => !ids.includes(x)) })}
+                  className={`min-h-8 px-3 font-mono text-[10px] uppercase tracking-[0.14em] ${s.on ? "bg-bone text-[#0a0a0a]" : "border border-line text-muted line-through hover:text-ink"}`}
+                >
+                  {s.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <span className="label !text-[9px]">Caută și pe:</span>
           {board.searchLinks.map((l) => {
@@ -315,7 +339,7 @@ export function JobBoard({ initial }: { initial: Board }) {
           )}
           {board.sources.length > 0 && (
             <span className="mt-1 block !text-[9px]" aria-live="polite" data-feed-status>
-              {statusLine(board.sources.map((s) => ({ name: s.name, state: states[s.id] ?? "wait" })))}
+              <span data-filters>{board.filtersLine}</span> · {statusLine(board.sources.map((s) => ({ name: s.name, state: states[s.id] ?? "wait" })))}
             </span>
           )}
           {cards.length > shown.length && (

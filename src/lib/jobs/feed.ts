@@ -95,11 +95,11 @@ export function searchedSources(ran: readonly string[], names: ReadonlyMap<strin
 /** The sources a board asks, before asking: in scope, with their keys, company boards only for office fields. */
 export function askedSources<S extends { id: string; scope: "ro" | "remote" | "abroad"; needsKey?: string[] }>(
   sources: readonly S[],
-  scope: { remote: boolean; abroad: boolean },
+  scope: { remote: boolean; abroad: boolean; off?: readonly string[] },
   env: Record<string, string | undefined>,
   ats: boolean,
 ): S[] {
-  return sources.filter((s) => (s.scope === "ro" || (s.scope === "remote" ? scope.remote : scope.abroad)) && !s.needsKey?.some((k) => !env[k]) && (s.id !== "ats" || ats));
+  return sources.filter((s) => (s.scope === "ro" || (s.scope === "remote" ? scope.remote : scope.abroad)) && !s.needsKey?.some((k) => !env[k]) && (s.id !== "ats" || ats) && !scope.off?.includes(s.id));
 }
 
 export type SourceState = "wait" | "ok" | "error";

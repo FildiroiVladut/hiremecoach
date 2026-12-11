@@ -1,5 +1,5 @@
 import { toText } from "./html";
-import { getJson, iso, type Ctx, type Query, type Source, type SourcedJob } from "./types";
+import { COUNTRY, getJson, iso, type Ctx, type Query, type Source, type SourcedJob } from "./types";
 
 interface JoobleJob { id: number | string; title: string; location: string; snippet: string; salary: string; source: string; type: string; link: string; company: string; updated: string }
 
@@ -45,7 +45,7 @@ export const joobleAbroad: Source = {
   scope: "abroad",
   minIntervalMin: 360,
   attribution: "Jooble",
-  // Only the countries that have their own key; none means nothing to do.
+  // Only the countries that have their own key; none means nothing to do. Each search is placed in its country (G3).
   run: async (q, ctx) =>
-    (await Promise.all(q.scope.countries.filter((c) => ctx.env[`JOOBLE_KEY_${c.toUpperCase()}`]).map((c) => call(c, ctx.env[`JOOBLE_KEY_${c.toUpperCase()}`]!, q, "", ctx)))).flat(),
+    (await Promise.all(q.scope.countries.filter((c) => ctx.env[`JOOBLE_KEY_${c.toUpperCase()}`]).map((c) => call(c, ctx.env[`JOOBLE_KEY_${c.toUpperCase()}`]!, q, COUNTRY[c]?.en ?? "", ctx)))).flat(),
 };

@@ -1,6 +1,6 @@
 import type { Pack } from "./pack";
 import type { RoleLite } from "./feed";
-import { buildQueries, fold, MAX_QUERIES, queriesFor, resolveRole, type SearchQuery } from "./queries";
+import { buildQueries, fold, MAX_QUERIES, queriesFor, resolveRole, type QueryLang, type SearchQuery } from "./queries";
 import { roleKey, roleLabel, tierOf, type TargetRole, type Tier } from "./tiers";
 
 /**
@@ -39,8 +39,8 @@ export function planRoles(roles: readonly RoleLite[], tiers: readonly TargetRole
 }
 
 /** D1's queries for one plan (G2): only that plan's roles, the same titles, neighbours and budget. */
-export const buildPlanQueries = (roles: readonly RoleLite[], packs: readonly Pack[], opts: { tiers: readonly TargetRole[]; plan: Tier }, max = MAX_QUERIES): SearchQuery[] =>
-  buildQueries(planRoles(roles, opts.tiers, opts.plan, packs), packs, max);
+export const buildPlanQueries = (roles: readonly RoleLite[], packs: readonly Pack[], opts: { tiers: readonly TargetRole[]; plan: Tier; lang?: QueryLang }, max = MAX_QUERIES): SearchQuery[] =>
+  buildQueries(planRoles(roles, opts.tiers, opts.plan, packs), packs, max, opts.lang);
 
 /** The names a plan is shown by: "Private Chef", "Data Analyst". */
 export const planNames = (roles: readonly RoleLite[]) => [...new Set(roles.map((r) => r.role))];

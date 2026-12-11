@@ -85,7 +85,8 @@ const plain = (role: string) => role.replace(/\([^)]*\)/g, " ").split("/")[0].re
  * English title of the top two, a hotel / resort search, a neighbour role, then
  * the other English titles, until `max`. Then ordered by the direction's fit.
  */
-export function buildQueries(roles: readonly RoleLite[], packs: readonly Pack[], max = MAX_QUERIES): SearchQuery[] {
+export function buildQueries(roles: readonly RoleLite[], packs: readonly Pack[], max = MAX_QUERIES, lang: QueryLang = "ro"): SearchQuery[] {
+  if (lang === "en") return englishQueries(roles, packs, max);
   const dirs = pickDirections(roles).map((d) => ({ d, r: resolveRole(d.role, packs) }));
   const taken = new Set(dirs.flatMap(({ r }) => (r ? [r.id] : [])));
   const out: (SearchQuery & { order: number })[] = [];
@@ -103,6 +104,30 @@ export function buildQueries(roles: readonly RoleLite[], packs: readonly Pack[],
   const near = top?.r!.role.neighbours.find((n) => !taken.has(n));
   if (top && near) add(top.r!.pack.roles![near].titles.ro[0], top.d, "neighbour");
   dirs.slice(2).forEach(({ d, r }) => add(r?.role.titles.en[0] ?? own(d)?.en[0], d, "title"));
+  return out.sort((a, b) => b.fit - a.fit || a.order - b.order).map(({ keywords, role, fit, kind }) => ({ keywords, role, fit, kind }));
+}
+
+/** Romanian sources get RO + EN titles; boards abroad and remote ones, English only (G3). */
+export type QueryLang = "ro" | "en";
+
+/**
+ * G3: the same search for a board outside Romania: each direction's English
+ * titles, then an English neighbour. No hotel search: its words are Romanian.
+ */
+function englishQueries(roles: readonly RoleLite[], packs: readonly Pack[], max: number): SearchQuery[] {
+  const dirs = pickDirections(roles).map((d) => ({ d, r: resolveRole(d.role, packs) }));
+  const taken = new Set(dirs.flatMap(({ r }) => (r ? [r.id] : [])));
+  const out: (SearchQuery & { order: number })[] = [];
+  const add = (keywords: string | undefined, d: RoleLite, kind: SearchQuery["kind"]) => {
+    if (!keywords || out.length >= max || out.some((q) => fold(q.keywords) === fold(keywords))) return;
+    out.push({ keywords, role: d.role, fit: d.fit, kind, order: out.length });
+  };
+  const titles = (d: RoleLite, r: ResolvedRole | null) => r?.role.titles.en ?? adjacentTitles(d.role)?.en ?? [plain(d.role)];
+  dirs.forEach(({ d, r }) => add(titles(d, r)[0], d, "title"));
+  dirs.slice(0, 2).forEach(({ d, r }) => add(titles(d, r)[1], d, "title"));
+  const top = dirs.find(({ r }) => r);
+  const near = top?.r!.role.neighbours.find((n) => !taken.has(n));
+  if (top && near) add(top.r!.pack.roles![near].titles.en[0], top.d, "neighbour");
   return out.sort((a, b) => b.fit - a.fit || a.order - b.order).map(({ keywords, role, fit, kind }) => ({ keywords, role, fit, kind }));
 }
 
