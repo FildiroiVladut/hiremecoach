@@ -9,6 +9,8 @@ import { adAge } from "@/lib/jobs/freshness";
 import { confirmAction, decideAction, drawAction, pasteAction, saveOutreachAction } from "./actions";
 import { forCompany, THIN_DECK, type Employer } from "@/lib/jobs/outreach";
 import type { HiddenMarket } from "@/lib/jobs/board";
+import { planBLine, wantsPlanB, type PlanMode } from "@/lib/jobs/plans";
+import type { Tier } from "@/lib/jobs/tiers";
 import { FILTERS_KEY, hiddenBy, proposal, readJson, REASONS, SKIPS_KEY, type Filters, type Proposal, type Reason, type SkipLog } from "./filters";
 
 /**
@@ -21,6 +23,10 @@ const VERDICT: Record<string, string> = { "Strong shot": "Șansă mare", "Worth 
 const SOURCE_LINK: Record<string, string> = { remotive: "https://remotive.com", jobicy: "https://jobicy.com", himalayas: "https://himalayas.app" };
 
 const noSubscribe = () => () => {};
+/** G2: Plan A only, Plan A + B, or automatic (B when A is thin). Kept in this browser. */
+const PLAN_KEY = "hmc:planMode";
+/** A search site's link: one role, or a small menu with one link per role (Plan B on, or two Plan A roles). */
+const firstLink = (l: Board["searchLinks"][number]) => ({ label: l.label, url: l.links[0]?.url ?? "" });
 /** A fetched job whose skill part is under this barely touches the profile: out of the deck until asked for. */
 const LOW = 15;
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -45,6 +51,11 @@ export function JobBoard({ initial }: { initial: Board }) {
   const filters: Filters = filtersState ?? (JSON.parse(stored) as Filters);
   const paste = useRef<HTMLTextAreaElement>(null);
   const [showLow, setShowLow] = useState(false);
+  const [modeState, setModeState] = useState<PlanMode | null>(null);
+  const storedMode = useSyncExternalStore(noSubscribe, () => localStorage.getItem(PLAN_KEY) ?? "auto", () => "auto");
+  const mode: PlanMode = modeState ?? (["A", "AB"].includes(storedMode) ? (storedMode as PlanMode) : "auto");
+  // Plan B in the deck: added by itself because A was thin, or asked for.
+  const [planB, setPlanB] = useState<"auto" | "forced" | null>(null);
 
   // The deck: near and ≥ 50, plus every pasted job. The rest waits in "Prea departe".
   const shown = cards.filter((c) => !hiddenBy(c, filters));
@@ -56,25 +67,50 @@ export function JobBoard({ initial }: { initial: Board }) {
   };
 
   // Every source is asked at once; each one's cards join the deck as it answers.
-  const fill = (b: Board, fresh: boolean) => {
+  const waitAll = (b: Board) => setStates(Object.fromEntries(b.sources.map((s) => [s.id, "wait" as const])));
+  const fill = (b: Board, fresh: boolean, plan: Tier = "A"): Promise<Card[] | null> => {
     const id = ++run.current;
     return Promise.all(
-      b.sources.map(async (s) => {
-        const r = await fetch("/api/jobs/feed", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ source: s.id, scope: b.scope, fresh }) })
+      b.sources.map(async (s): Promise<Card[]> => {
+        const r = await fetch("/api/jobs/feed", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ source: s.id, scope: b.scope, fresh, plan }) })
           .then((res) => (res.ok ? (res.json() as Promise<SourceDraw | null>) : null))
           .catch(() => null);
-        if (id !== run.current) return 0;
+        if (id !== run.current) return [];
         setStates((st) => ({ ...st, [s.id]: r && !r.error ? "ok" : "error" }));
-        if (!r) return 0;
+        if (!r) return [];
         setCards((all) => mergeCards(all, r.cards));
         setFiltered((all) => mergeCards(all, r.filtered));
-        return r.cards.length;
+        return r.cards;
       }),
-    ).then((n) => (id === run.current ? n.reduce((a, b) => a + b, 0) : -1));
+    ).then((n) => (id === run.current ? n.flat() : null));
+  };
+  /** Plan A, then Plan B in the same build when it is asked for or A came back thin. All the cards found, or null when a newer build took over. */
+  const build = (b: Board, fresh: boolean, m: PlanMode = mode): Promise<Card[] | null> =>
+    fill(b, fresh, "A").then((a) => {
+      if (!a || !wantsPlanB(m, a, b.plans.B.length)) return a;
+      setPlanB(m === "AB" ? "forced" : "auto");
+      waitAll(b);
+      return fill(b, fresh, "B").then((more) => (more ? [...a, ...more] : null));
+    });
+  const chooseMode = (m: PlanMode) => {
+    localStorage.setItem(PLAN_KEY, m);
+    setModeState(m);
+    if (m === "A") {
+      setCards((all) => all.filter((c) => c.plan !== "B"));
+      setFiltered((all) => all.filter((c) => c.plan !== "B"));
+      setPlanB(null);
+    } else if (!planB && (m === "AB" || cards.length > 0)) {
+      // Plan B now, or back to automatic: ask for B only if it is wanted, without asking for A again.
+      if (m === "AB" ? board.plans.B.length > 0 : wantsPlanB("auto", cards, board.plans.B.length)) {
+        setPlanB(m === "AB" ? "forced" : "auto");
+        waitAll(board);
+        void fill(board, false, "B");
+      }
+    } else if (planB) setPlanB(m === "AB" ? "forced" : planB);
   };
   useEffect(() => {
     // The first fill only; later ones come from draw(). States start at "wait".
-    void fill(initial, false);
+    void build(initial, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -88,8 +124,9 @@ export function JobBoard({ initial }: { initial: Board }) {
       setIndex(0);
       setNote(null);
       setStates(Object.fromEntries(next.sources.map((s) => [s.id, "wait" as const])));
-      const n = await fill(next, true);
-      if (n === 0) setNote("Niciun job nou acum. Lipește unul găsit pe un site de mai jos.");
+      setPlanB(null);
+      const n = await build(next, true);
+      if (n && n.length === 0) setNote("Niciun job nou acum. Lipește unul găsit pe un site de mai jos.");
     });
   const loading = board.sources.some((s) => states[s.id] === "wait");
 
@@ -223,13 +260,54 @@ export function JobBoard({ initial }: { initial: Board }) {
 
       <div className="flex flex-col gap-4 border-b border-line pb-6">
         <ScopeChips scope={board.scope} onChange={draw} />
+        {board.allSources.length > 1 && (
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Surse">
+            <span className="label mr-1 !text-[9px]">Surse:</span>
+            {board.allSources.map((s) => {
+              // Jooble is two ids (Romania, abroad): one chip turns both.
+              const ids = s.name === "Jooble" ? ["jooble", "jooble-abroad"] : [s.id];
+              const off = board.scope.off ?? [];
+              const lastOn = s.on && board.allSources.filter((x) => x.on).length === 1;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  aria-pressed={s.on}
+                  disabled={pending || lastOn}
+                  title={lastOn ? "Măcar o sursă rămâne pornită" : undefined}
+                  onClick={() => draw({ ...board.scope, off: s.on ? [...new Set([...off, ...ids])] : off.filter((x) => !ids.includes(x)) })}
+                  className={`min-h-8 px-3 font-mono text-[10px] uppercase tracking-[0.14em] ${s.on ? "bg-bone text-[#0a0a0a]" : "border border-line text-muted line-through hover:text-ink"}`}
+                >
+                  {s.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <span className="label !text-[9px]">Caută și pe:</span>
-          {board.searchLinks.map((l) => (
-            <a key={l.label} href={l.url} target="_blank" rel="noopener noreferrer" className="border border-line px-3 py-1.5 font-mono text-[11px] text-body no-underline hover:text-ink">
-              {l.label} ↗
-            </a>
-          ))}
+          {board.searchLinks.map((l) => {
+            const links = l.links.filter((x) => x.plan === "A" || planB);
+            return links.length > 1 ? (
+              <details key={l.label} className="relative">
+                <summary className="cursor-pointer list-none border border-line px-3 py-1.5 font-mono text-[11px] text-body hover:text-ink">{l.label} ▾</summary>
+                <ul className="absolute left-0 z-10 m-0 mt-1 flex min-w-56 list-none flex-col border border-line bg-[#141312] p-0">
+                  {links.map((x) => (
+                    <li key={x.role}>
+                      <a href={x.url} target="_blank" rel="noopener noreferrer" className="flex justify-between gap-3 px-3 py-2 font-mono text-[11px] text-body no-underline hover:bg-[#1f1e1c] hover:text-ink">
+                        <span>{x.role} ↗</span>
+                        <span className="text-muted">Plan {x.plan}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : (
+              <a key={l.label} href={links[0]?.url} target="_blank" rel="noopener noreferrer" className="border border-line px-3 py-1.5 font-mono text-[11px] text-body no-underline hover:text-ink">
+                {l.label} ↗
+              </a>
+            );
+          })}
           <button type="button" className="label !text-[9px] underline" onClick={focusPaste}>
             Ai găsit unul? Lipește-l aici
           </button>
@@ -240,6 +318,11 @@ export function JobBoard({ initial }: { initial: Board }) {
         <p className="label m-0 min-w-0 flex-1 basis-64">
           {!visible.length && loading ? "Caut joburi" : `${visible.length} ${visible.length === 1 ? "job" : "joburi"}`}
           {board.roles.length > 0 ? ` pentru ${board.roles.join(", ")}` : ""}
+          {planB === "auto" && board.plans.B.length > 0 && (
+            <span className="mt-1 block !text-[9px]" data-plan-b>
+              {planBLine(board.plans.A, board.plans.B)}
+            </span>
+          )}
           {board.narrowed && <span className="mt-1 block !text-[9px]">Căutare restrânsă azi: limită Jooble</span>}
           {board.floorNote && (
             <span className="mt-1 block !text-[9px]" data-floor-note>
@@ -256,7 +339,7 @@ export function JobBoard({ initial }: { initial: Board }) {
           )}
           {board.sources.length > 0 && (
             <span className="mt-1 block !text-[9px]" aria-live="polite" data-feed-status>
-              {statusLine(board.sources.map((s) => ({ name: s.name, state: states[s.id] ?? "wait" })))}
+              <span data-filters>{board.filtersLine}</span> · {statusLine(board.sources.map((s) => ({ name: s.name, state: states[s.id] ?? "wait" })))}
             </span>
           )}
           {cards.length > shown.length && (
@@ -269,6 +352,25 @@ export function JobBoard({ initial }: { initial: Board }) {
             </>
           )}
         </p>
+        {board.plans.B.length > 0 && (
+          <div className="flex shrink-0 items-center gap-1" role="group" aria-label="Ce planuri caut">
+            {([["A", "Plan A"], ["AB", "Plan A + B"]] as const).map(([m, label]) => {
+              const on = m === "AB" ? !!planB : !planB;
+              return (
+                <button key={m} type="button" aria-pressed={on} disabled={pending} onClick={() => chooseMode(m)} className={`min-h-9 px-3 font-mono text-[11px] uppercase tracking-[0.14em] ${on ? "bg-bone text-[#0a0a0a] sel-line" : "text-muted"}`}>
+                  {label}
+                </button>
+              );
+            })}
+            {mode === "auto" ? (
+              <span className="label ml-1 !text-[9px]">auto</span>
+            ) : (
+              <button type="button" className="label ml-1 !text-[9px] underline" onClick={() => chooseMode("auto")}>
+                auto
+              </button>
+            )}
+          </div>
+        )}
         <div className="flex shrink-0 gap-1" role="group" aria-label="Vizualizare">
           {(["deck", "list"] as const).map((v) => (
             <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={`min-h-9 px-3 font-mono text-[11px] uppercase tracking-[0.14em] ${view === v ? "bg-bone text-[#0a0a0a] sel-line" : "text-muted"}`}>
@@ -310,12 +412,12 @@ export function JobBoard({ initial }: { initial: Board }) {
           current ? (
             <JobCard key={current.jobId} c={current} pasted={current.jobId === pastedId} position={`${visible.indexOf(current) + 1} / ${visible.length}`} onSave={() => move(current, "saved")} onSkip={() => move(current, "skipped")} onConfirm={(label, from) => confirm(current, label, from)} />
           ) : (
-            <Empty roles={board.roles} searched={board.searched} ejobs={board.searchLinks.find((l) => l.label === "eJobs") ?? board.searchLinks[0]} onPaste={focusPaste} />
+            <Empty roles={planB ? [...board.roles, ...board.plans.B] : board.roles} searched={board.searched} ejobs={(([l]) => (l ? firstLink(l) : undefined))([board.searchLinks.find((l) => l.label === "eJobs") ?? board.searchLinks[0]])} onPaste={focusPaste} />
           )
         ) : visible.length ? (
           <JobList cards={visible} onPick={(i) => { setIndex(i); setView("deck"); }} />
         ) : (
-          <Empty roles={board.roles} searched={board.searched} ejobs={board.searchLinks.find((l) => l.label === "eJobs") ?? board.searchLinks[0]} onPaste={focusPaste} />
+          <Empty roles={planB ? [...board.roles, ...board.plans.B] : board.roles} searched={board.searched} ejobs={(([l]) => (l ? firstLink(l) : undefined))([board.searchLinks.find((l) => l.label === "eJobs") ?? board.searchLinks[0]])} onPaste={focusPaste} />
         )}
       </div>
 
@@ -474,6 +576,7 @@ function JobCard({ c, pasted, position, onSave, onSkip, onConfirm }: { c: Card; 
         <span className="label !text-[9px]">
           {position}
           {pasted && <span className="ml-2 bg-bone px-1.5 py-0.5 text-[#0a0a0a]">Lipit acum</span>}
+          {c.plan === "B" && <span className="ml-2 border border-bone px-1.5 py-0.5" data-plan-tag>Plan B</span>}
         </span>
         <p className="display t-num m-0 tabular-nums">
           <CountUp to={m.score} />
@@ -604,7 +707,10 @@ function JobList({ cards, onPick }: { cards: Card[]; onPick: (i: number) => void
           <button type="button" onClick={() => onPick(i)} className="grid w-full grid-cols-[2rem_minmax(0,1fr)_3rem] items-center gap-4 py-3 text-left sm:grid-cols-[2rem_minmax(0,1fr)_10rem_3rem]">
             <span className="label">{i + 1}</span>
             <span className="min-w-0">
-              <span className="block truncate text-ink">{c.title}</span>
+              <span className="block truncate text-ink">
+                {c.plan === "B" && <span className="label mr-2 border border-line px-1 py-0.5 !text-[9px]">Plan B</span>}
+                {c.title}
+              </span>
               <span className="block truncate text-sm text-muted" title={placeLine(c.location, c.remote).full}>{[c.company, placeLine(c.location, c.remote).text].filter(Boolean).join(" · ")}</span>
             </span>
             <span className="hidden h-1.5 bg-[#3a3835] sm:block">

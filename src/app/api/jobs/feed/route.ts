@@ -8,8 +8,8 @@ import { getUserId } from "@/lib/session";
  * every source at once, and server actions from one page run one at a time,
  * so a slow source would hold back the others.
  */
-const Scope = z.object({ ro: z.literal(true), remote: z.boolean(), abroad: z.boolean(), countries: z.array(z.string().regex(/^[a-z]{2}$/)).max(10) });
-const Body = z.object({ source: z.string().max(40), scope: Scope, fresh: z.boolean() });
+const Scope = z.object({ ro: z.literal(true), remote: z.boolean(), abroad: z.boolean(), countries: z.array(z.string().regex(/^[a-z]{2}$/)).max(10), off: z.array(z.string().max(40)).max(20).optional() });
+const Body = z.object({ source: z.string().max(40), scope: Scope, fresh: z.boolean(), plan: z.enum(["A", "B"]).default("A") });
 
 export async function POST(req: Request) {
   const userId = await getUserId();
@@ -18,6 +18,6 @@ export async function POST(req: Request) {
   if (!body.success) return Response.json(null, { status: 400 });
   const h = await headers();
   const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || undefined;
-  const draw = await drawSource(userId, body.data.source, body.data.scope, { ip, ua: h.get("user-agent") ?? undefined, fresh: body.data.fresh });
+  const draw = await drawSource(userId, body.data.source, body.data.scope, { ip, ua: h.get("user-agent") ?? undefined, fresh: body.data.fresh, plan: body.data.plan });
   return Response.json(draw, { headers: { "cache-control": "no-store" } });
 }

@@ -6,7 +6,7 @@ import { z } from "zod";
 import { buildProfile } from "@/lib/analysis/build";
 import { AnalysisError, analyzeWithClaude, hasClaudeCredentials } from "@/lib/analysis/claude";
 import { demoAnalysis } from "@/lib/analysis/demo";
-import { saveGrouping, saveProfile, updateDirection } from "@/lib/profiles";
+import { saveGrouping, saveProfile, saveRoleTier, updateDirection } from "@/lib/profiles";
 import { repeatedError } from "@/lib/quiz/repeated";
 import { QuizAnswersSchema } from "@/lib/quiz/schema";
 import { ensureUserId, getUserId } from "@/lib/session";
@@ -62,6 +62,17 @@ export async function groupRoles(input: z.input<typeof GroupingSchema>) {
   const userId = await getUserId();
   if (!userId) throw new Error("Nu există un profil pentru acest browser.");
   await saveGrouping(userId, GroupingSchema.parse(input));
+  refresh();
+}
+
+const TierPatch = z.object({ role: z.string().trim().min(1).max(120), tier: z.enum(["A", "B"]).nullable() });
+
+/** /profil: a direction moved to Plan A, Plan B or neither (G1). */
+export async function changeTier(input: z.input<typeof TierPatch>) {
+  const { role, tier } = TierPatch.parse(input);
+  const userId = await getUserId();
+  if (!userId) throw new Error("Nu există un profil pentru acest browser.");
+  await saveRoleTier(userId, role, tier);
   refresh();
 }
 

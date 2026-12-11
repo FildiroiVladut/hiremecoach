@@ -5,6 +5,9 @@ import type { ProfileResult } from "@/lib/analysis/build";
 import { readStoredQuiz, type QuizAnswers } from "@/lib/quiz/schema";
 import { fitScore, isExploreRole } from "@/lib/scoring/fit";
 import { keepPull } from "@/lib/scoring/pull";
+import { buildResults } from "@/lib/results";
+import { PACKS } from "@/data/packs";
+import { roleIdOf, setTier, withinLimits, type TargetRole, type Tier } from "@/lib/jobs/tiers";
 
 const { profiles, experiences, profileSkills, careerDirections } = schema;
 
@@ -151,4 +154,22 @@ export async function saveGrouping(userId: string, g: Grouping) {
   const groupings = [...(quiz.groupings ?? []).filter((x) => x.year !== g.year), g];
   const db = await getDb();
   await db.update(schema.profiles).set({ quizAnswers: { ...quiz, groupings } }).where(eq(schema.profiles.id, data.profile.id));
+}
+
+/**
+ * G1, /profil: one direction moved to Plan A, Plan B or neither. With no tiers
+ * picked yet, it starts from the ones on screen (the default), so one tap
+ * does not wipe the others. A full tier leaves the list as it was.
+ */
+export async function saveRoleTier(userId: string, role: string, tier: Tier | null): Promise<TargetRole[] | null> {
+  const data = await getLatestProfile(userId);
+  if (!data) return null;
+  const quiz = data.profile.quizAnswers;
+  const shown = buildResults(data).roles.flatMap((r) => (r.tier ? [{ roleId: roleIdOf(r.role, PACKS), tier: r.tier }] : []));
+  const base = quiz.goals.targetRoles?.length ? quiz.goals.targetRoles : shown;
+  const targetRoles = setTier(base, role, tier, PACKS);
+  if (!withinLimits(targetRoles)) return base;
+  const db = await getDb();
+  await db.update(schema.profiles).set({ quizAnswers: { ...quiz, goals: { ...quiz.goals, targetRoles } } }).where(eq(schema.profiles.id, data.profile.id));
+  return targetRoles;
 }

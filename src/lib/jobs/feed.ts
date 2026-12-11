@@ -3,6 +3,7 @@ import { packForIsco, pickPacks } from "./pack";
 import type { Esco } from "./esco";
 import { occupationOf } from "./parse";
 import { adKey, pickDirections, TOP_ROLES } from "./queries";
+import { rankScore } from "./plans";
 
 /**
  * What the feed searches for and what it keeps close: the person's own
@@ -94,11 +95,11 @@ export function searchedSources(ran: readonly string[], names: ReadonlyMap<strin
 /** The sources a board asks, before asking: in scope, with their keys, company boards only for office fields. */
 export function askedSources<S extends { id: string; scope: "ro" | "remote" | "abroad"; needsKey?: string[] }>(
   sources: readonly S[],
-  scope: { remote: boolean; abroad: boolean },
+  scope: { remote: boolean; abroad: boolean; off?: readonly string[] },
   env: Record<string, string | undefined>,
   ats: boolean,
 ): S[] {
-  return sources.filter((s) => (s.scope === "ro" || (s.scope === "remote" ? scope.remote : scope.abroad)) && !s.needsKey?.some((k) => !env[k]) && (s.id !== "ats" || ats));
+  return sources.filter((s) => (s.scope === "ro" || (s.scope === "remote" ? scope.remote : scope.abroad)) && !s.needsKey?.some((k) => !env[k]) && (s.id !== "ats" || ats) && !scope.off?.includes(s.id));
 }
 
 export type SourceState = "wait" | "ok" | "error";
@@ -113,7 +114,7 @@ export function statusLine(states: readonly { name: string; state: SourceState }
  * score first. The same ad from a second source (title + company + city) is
  * dropped: the card already on the board stays.
  */
-export function mergeCards<C extends { jobId: number; title: string; company: string; location: string; salaryEst?: { sink: boolean } | null; match: { score: number } }>(had: readonly C[], incoming: readonly C[]): C[] {
+export function mergeCards<C extends { jobId: number; title: string; company: string; location: string; salaryEst?: { sink: boolean } | null; plan?: "A" | "B"; match: { score: number } }>(had: readonly C[], incoming: readonly C[]): C[] {
   const by = new Map(had.map((c) => [c.jobId, c]));
   const ads = new Map(had.filter((c) => c.company).map((c) => [adKey(c), c.jobId]));
   for (const c of incoming) {
@@ -124,7 +125,8 @@ export function mergeCards<C extends { jobId: number; title: string; company: st
   }
   // D4: an estimated salary under the minimum never hides a job; it only goes after the others.
   const sink = (c: C) => Number(!!c.salaryEst?.sink);
-  return [...by.values()].sort((a, b) => sink(a) - sink(b) || b.match.score - a.match.score);
+  // G2: a Plan B job sorts a band lower (rankScore): under Plan A jobs of similar fit.
+  return [...by.values()].sort((a, b) => sink(a) - sink(b) || rankScore(b) - rankScore(a));
 }
 
 /**

@@ -13,6 +13,7 @@ import { AskCards, FollowUp, OverlapCard } from "./AskCards";
 import { ExperienceRow, HistoryIssues } from "./ExperienceRow";
 import { SpecSheet, type SheetNav } from "./SpecSheet";
 import { Deck } from "./Deck";
+import { TierPicker } from "./TierPicker";
 import { DEFAULT_SCOPE } from "@/lib/jobs/sources/types";
 import { langOf } from "@/lib/cv/activities";
 import { DomainDial } from "@/components/DomainDial";
@@ -392,6 +393,7 @@ export function QuizForm({ initial, domain = null, step: stepParam = null }: { i
             <section className="neu flex flex-col gap-4 rounded-none p-6">
               <GoalField draft={draft} set={set} k="mainGoal" label="Obiectivul principal" placeholder="ex. un rol care combină vânzările cu partea tehnică" />
               <GoalField draft={draft} set={set} k="interests" label="Roluri sau domenii care te atrag (chiar fără experiență)" placeholder="ex. Sales Engineer, product, UX" />
+              <TierPicker value={draft.goals.targetRoles ?? []} onChange={(targetRoles) => set("goals", { ...draft.goals, targetRoles })} />
               <div className="grid gap-4 sm:grid-cols-2">
                 <GoalField draft={draft} set={set} k="timeframe" label="Termen" placeholder="ex. în 3 luni" />
                 <GoalField draft={draft} set={set} k="energizers" label="Ce îți dă energie" />
@@ -459,7 +461,7 @@ function StepTitle({ title, lead }: { title: string; lead: string }) {
   );
 }
 
-type GoalKey = Exclude<keyof Draft["goals"], "surpriseMe" | "jobScope">;
+type GoalKey = Exclude<keyof Draft["goals"], "surpriseMe" | "jobScope" | "targetRoles">;
 
 function GoalField({
   draft,

@@ -93,6 +93,13 @@ describe("CV fixes", () => {
 });
 
 describe("buildResults", () => {
+  it("G1: each direction carries its tier, the default (top A, next B) or the person's own", () => {
+    const two = input();
+    two.directions = [...two.directions, { ...two.directions[0], id: 2, role: "Data Analyst", domain: "IT", fit: 55 }];
+    expect(buildResults(two, NOW).roles.map((r) => [r.role, r.tier])).toEqual([["Head Chef", "A"], ["Data Analyst", "B"]]);
+    const own = { ...two, profile: { ...two.profile, quizAnswers: { ...two.profile.quizAnswers, goals: { ...two.profile.quizAnswers.goals, targetRoles: [{ roleId: "data-analyst", tier: "A" as const }] } } } };
+    expect(buildResults(own, NOW).roles.map((r) => [r.role, r.tier])).toEqual([["Head Chef", null], ["Data Analyst", "A"]]);
+  });
   it("puts it together: pull estimated until set, gaps from numbers, missing skills and language", () => {
     const r = buildResults(input(), NOW);
     expect(r).toMatchObject({ archetype: "Chef-constructor", seniority: "Senior", city: "Milano", strength: 82, method: "rules" });

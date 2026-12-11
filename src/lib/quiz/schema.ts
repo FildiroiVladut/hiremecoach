@@ -88,7 +88,13 @@ const QuizShape = z.object({
     surpriseMe: z.boolean(),
     /** Where to look for jobs. Romania is always on; remote and abroad only when picked. */
     jobScope: z
-      .object({ ro: z.literal(true).default(true), remote: z.boolean().default(false), abroad: z.boolean().default(false), countries: z.array(z.string().regex(/^[a-z]{2}$/)).max(10).default([]) })
+      .object({ ro: z.literal(true).default(true), remote: z.boolean().default(false), abroad: z.boolean().default(false), countries: z.array(z.string().regex(/^[a-z]{2}$/)).max(10).default([]), off: z.array(z.string().max(40)).max(20).optional() })
+      .optional(),
+    /** G1: Plan A (`principal`, max 2) and Plan B (`deschis și la`, max 4); see lib/jobs/tiers.ts. Empty: the default from the directions. */
+    targetRoles: z
+      .array(z.object({ roleId: z.string().trim().min(1).max(80), tier: z.enum(["A", "B"]) }))
+      .max(6)
+      .refine((ts) => ts.filter((t) => t.tier === "A").length <= 2 && ts.filter((t) => t.tier === "B").length <= 4, { message: "Cel mult 2 roluri principale și 4 în Plan B." })
       .optional(),
   }),
   /** /profil "Ce poți repara": a busy year's short roles grouped under one lead role, or left apart (B1). */
@@ -135,6 +141,7 @@ export function readStoredQuiz(raw: unknown): StoredQuiz {
   const groupings = QuizShape.shape.groupings.safeParse(q.groupings);
   const strength = QuizShape.shape.strength.safeParse(q.strength);
   const jobScope = goalShape.jobScope.safeParse(goals.jobScope);
+  const targetRoles = goalShape.targetRoles.safeParse(goals.targetRoles);
   return {
     domains: arr(q.domains).filter((d): d is StoredQuiz["domains"][number] => (DOMAIN_IDS as readonly unknown[]).includes(d)),
     about: about.success ? about.data : AboutShape.parse({}),
@@ -163,6 +170,7 @@ export function readStoredQuiz(raw: unknown): StoredQuiz {
       dealBreakers: str(goals.dealBreakers),
       surpriseMe: goals.surpriseMe === true,
       ...(jobScope.success && jobScope.data ? { jobScope: jobScope.data } : {}),
+      ...(targetRoles.success && targetRoles.data ? { targetRoles: targetRoles.data } : {}),
     },
     ...(groupings.success && groupings.data ? { groupings: groupings.data } : {}),
     ...(strength.success && strength.data !== undefined ? { strength: strength.data } : {}),
