@@ -371,3 +371,23 @@ export const tailored = pgTable(
   },
   (t) => [uniqueIndex("tailored_user_job_version_idx").on(t.userId, t.jobId, t.version), index("tailored_user_locked_idx").on(t.userId, t.lockedAt)],
 );
+
+/**
+ * The person's own marks on a skill in "Amprenta ta" (round 5): confirmed,
+ * a corrected level, hidden, the evidence they said does not apply. Kept per
+ * person and skill id, so a re-analysis keeps them.
+ */
+export const skillMarks = pgTable(
+  "skill_marks",
+  {
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    skillId: text("skill_id").notNull(),
+    confirmed: boolean("confirmed").notNull().default(false),
+    userLevel: integer("user_level"),
+    hidden: boolean("hidden").notNull().default(false),
+    excluded: jsonb("excluded").$type<string[]>().notNull().default([]),
+    added: jsonb("added").$type<{ kind: "EXP" | "CERT" | "CV" | "TEXT"; title: string; detail: string }[]>().notNull().default([]),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.skillId] })],
+);
