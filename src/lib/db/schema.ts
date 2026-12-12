@@ -19,6 +19,7 @@ import type { StoredQuiz } from "@/lib/quiz/schema";
 import type { FitParts, RequiredSkill } from "@/lib/scoring/fit";
 import type { ParsedJob } from "@/lib/jobs/parse";
 import type { SourcedJob } from "@/lib/jobs/sources/types";
+import type { SimpleProfile } from "@/lib/simple/profile";
 
 /** The entities from the spec's data model. */
 
@@ -370,4 +371,34 @@ export const tailored = pgTable(
     lockedAt: timestamp("locked_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("tailored_user_job_version_idx").on(t.userId, t.jobId, t.version), index("tailored_user_locked_idx").on(t.userId, t.lockedAt)],
+);
+
+/**
+ * The simple flow (/start → /cauta): what the CV says about the person and
+ * what they search for, confirmed on one screen. One row per user, replaced
+ * on every save.
+ */
+export const searchProfiles = pgTable("search_profiles", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  profile: jsonb("profile").$type<SimpleProfile>().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * A job ranked for one version of a search profile (its hash): the AI reads a
+ * job once per profile, not on every visit.
+ */
+export const simpleMatches = pgTable(
+  "simple_matches",
+  {
+    id: serial("id").primaryKey(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    jobId: integer("job_id").notNull().references(() => jobs.id, { onDelete: "cascade" }),
+    profileHash: text("profile_hash").notNull(),
+    score: integer("score").notNull(),
+    why: jsonb("why").$type<string[]>().notNull(),
+    missing: jsonb("missing").$type<string[]>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("simple_matches_user_job_hash_idx").on(t.userId, t.jobId, t.profileHash)],
 );

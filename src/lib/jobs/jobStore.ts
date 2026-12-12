@@ -78,11 +78,19 @@ export function dbCache(): JobCache {
   };
 }
 
+/** One query per source on (source, external_id), so the unique index answers it instead of a scan of every job. */
 export async function jobsByKeys(keys: { source: string; externalId: string }[]): Promise<JobRow[]> {
   if (!keys.length) return [];
   const db = await getDb();
-  const ids = keys.map((k) => `${k.source}|${k.externalId}`);
-  return db.select().from(schema.jobs).where(inArray(sql`${schema.jobs.source} || '|' || ${schema.jobs.externalId}`, ids));
+  const bySource = new Map<string, Set<string>>();
+  for (const k of keys) {
+    if (!bySource.has(k.source)) bySource.set(k.source, new Set());
+    bySource.get(k.source)!.add(k.externalId);
+  }
+  const parts = await Promise.all(
+    [...bySource].map(([source, ids]) => db.select().from(schema.jobs).where(and(eq(schema.jobs.source, source), inArray(schema.jobs.externalId, [...ids])))),
+  );
+  return parts.flat();
 }
 
 export async function jobById(id: number): Promise<JobRow | undefined> {

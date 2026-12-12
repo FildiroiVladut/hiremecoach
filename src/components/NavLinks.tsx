@@ -6,11 +6,10 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSheet } from "./useSheet";
 
+// The simple flow: CV → jobs → applications. The full quiz, profile and sources pages stay reachable by URL.
 const LINKS = [
-  { href: "/quiz", label: "Quiz" },
-  { href: "/profil", label: "Profil" },
-  { href: "/surse", label: "Surse" },
-  { href: "/jobs", label: "Joburi" },
+  { href: "/start", label: "CV" },
+  { href: "/cauta", label: "Joburi" },
   { href: "/pipeline", label: "Aplicări" },
   { href: "/setari", label: "Setări" },
 ];

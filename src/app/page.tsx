@@ -20,20 +20,19 @@ export default function Home() {
             Noi găsim joburile și pregătim aplicarea.
           </h1>
           <p className="m-0 max-w-[520px] text-base leading-relaxed text-muted">
-            Alegi domeniile pe roată, încarci CV-ul sau răspunzi la câteva întrebări. HireMeCoach îți
-            găsește joburile potrivite, îți adaptează CV-ul și scrisoarea pentru fiecare anunț și ține
-            evidența aplicărilor. Tu doar confirmi.
+            Încarci CV-ul, verifici ce am înțeles și ce căutăm. HireMeCoach îți aduce joburile care trec
+            de filtrele tale, ordonate după cât de bine ți se potrivesc, și ține evidența aplicărilor.
           </p>
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-3">
-              <Link href="/quiz" className="btn-primary min-h-12 px-6">
-                Începe cu roata <span aria-hidden="true" className="arrow">→</span>
+              <Link href="/start" className="btn-primary min-h-12 px-6">
+                Încarcă CV-ul <span aria-hidden="true" className="arrow">→</span>
               </Link>
-              <Link href="/quiz?pas=profil" className="btn min-h-12">
-                Am un CV · îl încarc
+              <Link href="/quiz" className="btn min-h-12">
+                Varianta completă, cu roata
               </Link>
             </div>
-            <p className="caption m-0 !text-[10px]">Fără cont · ~10 minute · merge și fără AI</p>
+            <p className="caption m-0 !text-[10px]">Fără cont · ~2 minute</p>
           </div>
         </div>
         <div className="max-md:order-1">
