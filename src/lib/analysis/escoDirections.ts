@@ -37,6 +37,8 @@ const JACCARD = 0.12;
 const JACCARD_LOW = 0.08;
 const MIN_BRIDGE = 2;
 const MAX_TOTAL = 8;
+/** /profil always shows at least this many directions when the CV has one occupation ESCO knows. */
+const MIN_TOTAL = 3;
 const MAX_WILD = 3;
 const STEP_UP = /(?<![\p{L}])(senior|head|manager|director|sef|șef|partner|coordonator|coordinator|chief|lead)(?![\p{L}])/iu;
 const LED = /coordon|conduc|condus|led |managed|manag(?:ing|ed) a team|echip[aă] de \d|team of \d|supervi|mentor/i;
@@ -53,6 +55,20 @@ const monthsOf = (e: QuizAnswers["experiences"][number], now: number) => {
   const end = (e.endYear ?? now) * 12 + (e.endYear === null ? 12 : (e.endMonth ?? 12));
   return Math.max(1, end - start + 1);
 };
+
+/** ESCO's "… în domeniul TIC" is how nobody writes a job title: "Manager de proiect în domeniul TIC" → "Manager de proiect IT". */
+export const humanTitle = (ro: string) => ro.replace(/\s+(?:în|in) domeniul TIC\b/i, " IT").replace(/\s+TIC$/, " IT");
+
+/**
+ * IT titles read in halves: "Analyst & System Administrator" is two jobs in one line; ESCO reads only one.
+ * A half (or the description) that names one of these, in an IT job, is that occupation too.
+ */
+const IT_HALVES: [RegExp, string][] = [
+  [/(?<![\p{L}])(?:business )?(?:analyst|analist)(?![\p{L}])/iu, "ict business analyst"],
+  [/(?<![\p{L}])(?:software implementations?|implementation (?:specialist|consultant|manager)|implementare (?:software|de sisteme))(?![\p{L}])/iu, "ict system integration consultant"],
+];
+
+const APPOINTED = /\b(judge|prosecutor|magistrate|notary|bailiff|ombudsman|attorney general|state attorney|member of parliament|mayor|ambassador|minister)\b/i;
 
 const majorGroup = (o: Occupation) => Number(o.isco4.charAt(0));
 
@@ -168,7 +184,7 @@ export function escoDirections(quiz: QuizAnswers, now = new Date().getFullYear()
     const goalQuote = goalHits(occ, goalStems, goals, ownWords);
     const pull = estimatePull({ role: occ.ro, areas: [occ.field], adjacent: kind === "wild" }, quiz, now).pull;
     return {
-      role: occ.ro,
+      role: humanTitle(occ.ro),
       domain: field?.name ?? occ.field,
       seniority: seniorityFor(occ, yrs),
       why: goalQuote ? `${why} Ai scris: „${goalQuote}”.` : why,
@@ -191,8 +207,13 @@ export function escoDirections(quiz: QuizAnswers, now = new Date().getFullYear()
 
   const out: EscoDirection[] = [];
   const taken = new Set<string>();
+  // Offices one is appointed or elected to (judge, prosecutor, notary, bailiff…) are no job ad to apply to, unless the person holds one.
+  const appointed = (occupationId: string) => !ownIds.has(occupationId) && APPOINTED.test(escoIndex().byId.get(occupationId)?.en ?? "");
+  const nearOf = (id: string, k?: number) => neighbours(id, k).filter((n) => !appointed(n.occ.id));
   const push = (d: EscoDirection) => {
-    if (taken.has(d.occupationId) || out.length >= MAX_TOTAL) return;
+    if (appointed(d.occupationId)) return;
+    // Two ESCO occupations may carry the same Romanian name ("Contabil"): one card per name.
+    if (taken.has(d.occupationId) || out.length >= MAX_TOTAL || out.some((o) => o.role.toLowerCase() === d.role.toLowerCase())) return;
     taken.add(d.occupationId);
     out.push(d);
   };
@@ -205,10 +226,25 @@ export function escoDirections(quiz: QuizAnswers, now = new Date().getFullYear()
     push(make(r.occ, "continue", `Ai ${yearsWord(r.months / 12)} ca „${e.role}”${e.organization ? ` la ${e.organization.split(",")[0]}` : ""}.`));
   }
 
+  // 1b. The other half of a two-role IT title ("Analyst & System Administrator"), or what the job's text says it implemented.
+  for (const r of own.slice(0, 3)) {
+    if (r.occ.field !== "software" && r.occ.field !== "data") continue;
+    for (const e of r.exps) {
+      for (const [re, title] of IT_HALVES) {
+        const said = re.exec(e.role) ?? re.exec(e.description ?? "");
+        const occ = said && byTitle(title)[0];
+        if (!occ || taken.has(occ.id)) continue;
+        // Held in the title: counts the job's years, like the job's own occupation. Only said in the text: no years.
+        const held = re.test(e.role) ? Math.round((monthsOf(e, now) / 12) * 10) / 10 : undefined;
+        push(make(occ, "continue", `Ai scris „${said[0]}” la „${e.role}”${e.organization ? ` (${e.organization.split(",")[0]})` : ""}.`, [], held));
+      }
+    }
+  }
+
   // 2. Pas următor: same ISCO group or a manager group, ≥ 0.3 of the skills, a step-up word; only with 5+ years in the field or people led.
   const main = own[0].occ;
   if ((fieldYears.get(main.field) ?? 0) >= 5 || led) {
-    const step = neighbours(main.id, 60).find(
+    const step = nearOf(main.id, 60).find(
       (n) => n.jaccard >= 0.3 && (n.occ.isco4.slice(0, 3) === main.isco4.slice(0, 3) || n.occ.isco4.startsWith("1")) && STEP_UP.test(`${n.occ.ro} ${n.occ.en}`) && !taken.has(n.occ.id),
     );
     if (step) push(make(step.occ, "step", `Ai ${yearsWord(fieldYears.get(main.field) ?? 0)} în ${(fieldById(main.field)?.name ?? "domeniu").toLowerCase()}${led ? " și ai coordonat oameni" : ""}: pasul următor e ${lower(step.occ.ro)}.`));
@@ -217,7 +253,7 @@ export function escoDirections(quiz: QuizAnswers, now = new Date().getFullYear()
   // 2b. What the goals ask for (P1.4): a close neighbour in the person's own field that their words name ("in-house", "energy" → consilier juridic).
   if (goalStems.size) {
     const fy = fieldYears.get(main.field) ?? 0;
-    const best = neighbours(main.id, 20)
+    const best = nearOf(main.id, 20)
       .filter((n) => n.jaccard >= 0.15 && n.occ.field === main.field && !taken.has(n.occ.id) && !ownIds.has(n.occ.id))
       .map((n) => ({ n, hits: goalHitsOf(n.occ, goalStems, ownWords).length + 2 * synonymHits(n.occ) }))
       .filter((x) => x.hits > 0)
@@ -235,7 +271,7 @@ export function escoDirections(quiz: QuizAnswers, now = new Date().getFullYear()
   const wildFrom = (threshold: number) => {
     const found: { occ: Occupation; bridge: string[]; jaccard: number; quotes: string[] }[] = [];
     for (const r of own.slice(0, 3)) {
-      for (const n of neighbours(r.occ.id, 20)) {
+      for (const n of nearOf(r.occ.id, 20)) {
         if (n.jaccard < threshold || n.occ.isco4 === r.occ.isco4 || taken.has(n.occ.id) || ownIds.has(n.occ.id)) continue;
         if (topGroup <= 3 && majorGroup(n.occ) >= 4) continue;
         // ≥ 2 shared skills: at least one quoted from the CV, the other may come from a job held for 2+ years.
@@ -279,6 +315,25 @@ export function escoDirections(quiz: QuizAnswers, now = new Date().getFullYear()
     if (quoted.length < MIN_BRIDGE) continue;
     const said = goals.split(/(?<=[.!?;·|])\s+|\n/).find((x) => re.test(x))?.trim() ?? "";
     push(make(target, "wild", `Ai scris: „${said.slice(0, 80)}”, iar CV-ul arată deja „${lower(quoted[0])}” și „${lower(quoted[1])}”.`, quoted.slice(0, 2)));
+  }
+
+  // 4. Never fewer than MIN_TOTAL (3): the person's other own occupations, then the closest roles in their own fields.
+  // Not wild cards (those stay honest, see the note): roles that use the same skills as a job already held.
+  for (const r of own) {
+    if (out.length >= MIN_TOTAL) break;
+    if (taken.has(r.occ.id)) continue;
+    const e = [...r.exps].sort((a, b) => (b.endYear ?? now) - (a.endYear ?? now))[0];
+    push(make(r.occ, "continue", `Ai ${yearsWord(r.months / 12)} ca „${e.role}”${e.organization ? ` la ${e.organization.split(",")[0]}` : ""}.`));
+  }
+  for (const r of own.slice(0, 3)) {
+    if (out.length >= MIN_TOTAL) break;
+    const near = nearOf(r.occ.id, 30).filter(
+      (n) => n.jaccard >= 0.12 && fieldYears.has(n.occ.field) && !taken.has(n.occ.id) && !ownIds.has(n.occ.id) && !(topGroup <= 3 && majorGroup(n.occ) >= 4),
+    );
+    for (const n of near) {
+      if (out.length >= MIN_TOTAL) break;
+      push(make(n.occ, "goal", `Lângă ce faci deja: ${lower(n.occ.ro)} folosește multe din competențele unui ${lower(r.occ.ro)}.`));
+    }
   }
 
   const wildCount = out.filter((d) => d.wild).length;

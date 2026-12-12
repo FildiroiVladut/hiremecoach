@@ -56,7 +56,8 @@ export interface FieldProposal {
  * again after NU.
  */
 export function fieldProposals(d: Draft, now = new Date()): FieldProposal[] {
-  const on = new Set<string>([...CORE_FIELDS.map((f) => f.id), ...(d.wheelExtra ?? []), ...d.domains]);
+  // A field already picked is no question; a core slice that is on the wheel but not picked still is (a new CV in another field).
+  const on = new Set<string>(d.domains);
   const byField = new Map<string, { years: number; occ: Map<string, number> }>();
   const year = now.getFullYear() + now.getMonth() / 12;
   for (const e of d.experiences) {
@@ -82,3 +83,19 @@ export function fieldProposals(d: Draft, now = new Date()): FieldProposal[] {
 }
 
 export const dismissProposal = (d: Draft, field: string): Draft => ({ ...d, wheelDismissed: [...(d.wheelDismissed ?? []), field] });
+
+/**
+ * Fields picked on the Dial that the CV shows no work in, when the CV shows work elsewhere:
+ * "Software" left from an earlier quiz under a lawyer's CV. The card proposes replacing them.
+ */
+export function staleDomains(d: Draft): FieldId[] {
+  const worked = new Set(d.experiences.filter((e) => e.kind !== "curs" && e.occupation).map((e) => e.occupation!.field));
+  if (!worked.size) return [];
+  return d.domains.filter((f) => isFieldId(f) && !worked.has(f)) as FieldId[];
+}
+
+/** "Înlocuiește": the CV's field instead of the stale ones. */
+export const replaceOnWheel = (d: Draft, field: FieldId): Draft => {
+  const stale = staleDomains(d);
+  return addToWheel({ ...d, domains: d.domains.filter((x) => !stale.includes(x as FieldId)) }, field);
+};

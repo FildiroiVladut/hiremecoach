@@ -131,7 +131,9 @@ export function QuizForm({ initial, domain = null, step: stepParam = null }: { i
       try {
         const result = await submitQuiz(toAnswers(draft));
         if (result?.error) setError(result.error);
-      } catch {
+      } catch (e) {
+        // The redirect to /profil arrives as a thrown NEXT_REDIRECT: that is success, not a crash.
+        if (String((e as { digest?: string })?.digest ?? "").startsWith("NEXT_REDIRECT")) return;
         // A crash on the server must not leave the "Analizăm…" overlay up forever.
         setError("Ceva n-a mers pe server. Răspunsurile tale sunt salvate; încearcă din nou.");
       }

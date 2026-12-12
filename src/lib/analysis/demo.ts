@@ -253,7 +253,9 @@ export function demoAnalysis(quiz: QuizAnswers, now = new Date().getFullYear()):
   });
 
   // Round 5 (P1): directions and skills from ESCO for the fields the hand roles above do not cover.
-  const handFields = new Set<string>(ROLES.flatMap((r) => r.areas));
+  // The hand roles only cover a field for a trade with its own ladder (the kitchen). Anyone else (IT, PM, analyst…) gets ESCO directions.
+  const handLadder = ROLES.some((r) => r.family !== undefined && r.family === career.family?.id && r.step !== undefined);
+  const handFields = handLadder ? new Set<string>(ROLES.flatMap((r) => r.areas)) : new Set<string>();
   const esco = escoDirections(quiz, now, { skipFields: handFields });
   const escoSkills: LocalSkill[] = esco.directions.length
     ? (quiz.escoSkills ?? [])

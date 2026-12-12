@@ -7,13 +7,14 @@ import { buildResults } from "@/lib/results";
 import { PACKS } from "@/data/packs";
 import { packsWithEsco } from "@/lib/esco/pack";
 import { loadEsco } from "./esco";
-import { confirmSkill, matchJob, resolveProfile, type JobMatch, type ResolvedProfile } from "./jobMatch";
+import { shownScore } from "./titleFit";
+import { confirmSkill, matchJob, resolveProfile, verdictOf, type JobMatch, type ResolvedProfile } from "./jobMatch";
 import { dbCache, jobById, jobsByKeys, upsertJobs, type JobRow } from "./jobStore";
 import { pickPacks } from "./pack";
 import { jobProfileOf } from "./profileFor";
 import { drawJobs, JOOBLE_DAILY_MAX, SOURCES, usageDay, type Draw, type JobScope, type Query } from "./sources/index";
-import { buildQueries, dedupeJobs, narrowed, queriesFor, type QueryLang, type SearchQuery } from "./queries";
-import { askedSources, atsAllowed, firstRole, fieldGate, isTooFar, searchedSources, searchRoles, type Gate } from "./feed";
+import { dedupeJobs, fold, narrowed, queriesFor, type QueryLang, type SearchQuery } from "./queries";
+import { askedSources, atsAllowed, firstRole, fieldGate, isTooFar, searchedSources, type Gate } from "./feed";
 import { fetchPage, fromText } from "./sources/paste";
 import { DEFAULT_SCOPE } from "./sources/types";
 import { moveEntry } from "./pipeline";
@@ -26,8 +27,9 @@ import { monthlyEur } from "@/lib/quiz/about";
 import { employersFor, outreachMessage, type Employer, type Message, type OutreachInput } from "./outreach";
 import { resolveRole } from "./queries";
 import { feedHash, filtersLine } from "./scopeKey";
-import { buildPlanQueries, planBQueries, planNames, planRoles, siteTitle } from "./plans";
-import { tiersFor, type Tier } from "./tiers";
+import { planBQueries, siteTitle } from "./plans";
+import { type Tier } from "./tiers";
+import { searchPlanOf, targetsOf } from "./searchPlan";
 import { packOf, yearsIn, yearsText } from "@/lib/cv/years";
 import { extractFacts } from "@/lib/cv/facts";
 import type { Lang } from "@/lib/tailor/lang";
@@ -113,6 +115,8 @@ export const FEED_TTL_MS = 6 * 3600_000;
 const ATTRIBUTION = new Map(SOURCES.map((s) => [s.id, s.attribution]));
 const NAMES = new Map(SOURCES.map((s) => [s.id, s.name]));
 
+export { ownTitles } from "./searchPlan";
+
 export async function profileFor(userId: string) {
   const data = await getLatestProfile(userId);
   if (!data) return null;
@@ -126,20 +130,16 @@ export async function profileFor(userId: string) {
   const directions = roles.map((r) => ({ role: r.role, interest: r.pull, estimatedInterest: r.pull }));
   const profile = resolveProfile(jobProfileOf({ quiz, skills: data.skills, directions }, searchPacks, esco), searchPacks, esco);
   const top = data.directions.find((d) => d.confirmed) ?? data.directions[0] ?? null;
-  // G2: Plan A is searched first, Plan B when A is thin. No plan at all (no directions): D1 as before.
-  const tiers = tiersFor(quiz.goals.targetRoles, roles, searchPacks);
-  const planA = planRoles(roles, tiers, "A", searchPacks);
-  const planB = planRoles(roles, tiers, "B", searchPacks);
-  // G3: per language too. Romanian sources get RO + EN titles; abroad and remote boards English ones.
-  const planQ = (plan: Tier, lang: QueryLang) => (plan === "A" && !planA.length ? buildQueries(roles, searchPacks, undefined, lang) : buildPlanQueries(roles, searchPacks, { tiers, plan, lang }));
-  const queries = { A: { ro: planQ("A", "ro"), en: planQ("A", "en") }, B: { ro: planQ("B", "ro"), en: planQ("B", "en") } };
-  const plans = { A: planA.length ? planNames(planA) : searchRoles(roles), B: planNames(planB) };
+  // G2: Plan A is searched first, Plan B when A is thin. No directions at all: the person's own titles, never nothing.
+  const { queries, plans } = searchPlanOf(quiz, roles, searchPacks);
   const searched = plans.A;
   const minSalary = quiz.about.minSalary;
   // Plan B's fields are not "too far": a Data Analyst ad is near when Data Analyst is Plan B.
   const gate = fieldGate(quiz.domains, roles, [...plans.A, ...plans.B], searchPacks, esco);
   const money = { currency: currencyOf(minSalary), floorEur: minSalary.amount > 0 ? monthlyEur(minSalary) : 0, city: romanianCity(profile.place.city) };
-  return { data, packs, profile, gate, searched, plans, queries, money, topRole: top?.role ?? null, scope: { ...DEFAULT_SCOPE, ...(quiz.goals.jobScope ?? {}), ro: true as const } };
+  // What the ads are ranked against (G4): every searched title, both plans and languages, and the person's own titles.
+  const targets = targetsOf({ plans, queries }, quiz.experiences);
+  return { data, packs, profile, gate, searched, plans, queries, targets, money, topRole: top?.role ?? null, scope: { ...DEFAULT_SCOPE, ...(quiz.goals.jobScope ?? {}), ro: true as const } };
 }
 
 /** What a card needs to talk about money (D4): the salary ads, the person's currency, minimum and Romanian city. */
@@ -150,8 +150,13 @@ export interface Money {
   city: string | null;
 }
 
-export function cardOf(row: JobRow, profile: ResolvedProfile, gate: Gate, foundWith: string | null = null, money: Money | null = null, now = new Date(), plan: Tier = "A"): Card {
+export function cardOf(row: JobRow, profile: ResolvedProfile, gate: Gate, foundWith: string | null = null, money: Money | null = null, now = new Date(), plan: Tier = "A", targets: readonly string[] = []): Card {
   const parsed = row.parsed!;
+  const match = matchJob(profile, { id: String(row.id), parsed, text: row.raw.text }, PACKS, shownRo);
+  // G4: the role the ad is for comes first; shared tech words alone don't put an engineer's ad above a PM's.
+  // Three years of paid work or more: a student job or an internship waits in the drawer.
+  const experienced = profile.experiences.reduce((a, e) => a + e.months, 0) >= 36;
+  const shown = shownScore(match.score, row.title, targets, { experienced });
   const group = parsed.occupation?.isco4.slice(0, 2) ?? null;
   const norm = normOf(parsed, row.raw);
   const key = !norm && money ? titleRole(row.title, PACKS) : null;
@@ -170,16 +175,19 @@ export function cardOf(row: JobRow, profile: ResolvedProfile, gate: Gate, foundW
     group,
     seniority: parsed.seniority,
     remote: row.remote || parsed.place.remote === "yes",
-    tooFar: isTooFar({ source: row.source, packId: parsed.packId, group }, gate),
+    tooFar: shown.title < 75 && isTooFar({ source: row.source, packId: parsed.packId, group }, gate),
     stale: row.source !== "paste" && isStale(row.postedAt?.toISOString(), now),
     floor: money ? floorFit(norm?.norm, money.floorEur) : null,
     salaryEst: key && money ? estimateOf(benchmarkForKey(money.ads, key, where ?? money.city, PACKS, now, nearCity), money.currency, money.floorEur) : null,
     stated: parsed.reqs.filter((r) => r.kind !== "inferred").length,
     foundWith: row.source === "paste" ? null : foundWith,
     plan: row.source === "paste" ? "A" : plan,
-    match: matchJob(profile, { id: String(row.id), parsed, text: row.raw.text }, PACKS, shownRo),
+    match: shown.score === match.score ? match : { ...match, score: shown.score, verdict: verdictOf(shown.score) },
   };
 }
+
+const adTitle = (t: string) => fold(t.replace(/\(\s*[mfwdxh](?:\s*\/\s*[mfwdxh])+\s*\)/gi, " ")).replace(/\s+/g, " ").trim();
+export const sameAd = (a: { title: string; company: string }, b: { title: string; company: string }) => fold(a.company) === fold(b.company) && adTitle(a.title) === adTitle(b.title);
 
 /** Requirements in Romanian on the card (B4): ESCO's label, else the pack's. */
 const shownRo = (r: { skillId: string; label: string }) => reqRo(r, PACKS, (id) => loadEsco().skills.get(id)?.ro);
@@ -301,8 +309,10 @@ export async function drawSource(userId: string, sourceId: string, scopeIn: JobS
   const cards = rows
     // D2: an ad past its own end date, or found closed, is not shown.
     .filter((r) => r.parsed && !decided.has(r.id) && !r.closedAt && !isExpired(r.raw, new Date()))
-    .map((r) => cardOf(r, p.profile, p.gate, sourceId === "ats" ? null : (by.get(r.id) ?? null), money, new Date(), plan))
-    .sort((a, b) => b.match.score - a.match.score);
+    .map((r) => cardOf(r, p.profile, p.gate, sourceId === "ats" ? null : (by.get(r.id) ?? null), money, new Date(), plan, p.targets))
+    .sort((a, b) => b.match.score - a.match.score)
+    // One ad per firm and title: Endava posts the same "Senior Data Engineer" for 8 cities (the best-scored one stays).
+    .filter((c, i, all) => all.findIndex((x) => sameAd(x, c)) === i);
   return { source: sourceId, cards: cards.filter((c) => !c.match.hidden), filtered: cards.filter((c) => c.match.hidden), error };
 }
 
@@ -368,7 +378,7 @@ export async function pasteJob(userId: string, input: string): Promise<PasteOutc
   }
   if (isExpired(job, new Date())) return { state: "blocked", reason: `Anunțul s-a închis pe ${fmtDate(job.validThrough!)}. Dacă știi că e încă deschis, lipește textul lui.` };
   const [row] = await upsertJobs([job]);
-  return { state: "ok", card: cardOf(row, p.profile, p.gate, null, { ...p.money, ads: await salaryAds() }) };
+  return { state: "ok", card: cardOf(row, p.profile, p.gate, null, { ...p.money, ads: await salaryAds() }, new Date(), "A", p.targets) };
 }
 
 /** Save (→ the pipeline, "saved") or skip (with an optional reason). Each move adds a dated line. */
@@ -418,7 +428,7 @@ export async function confirmAdjacent(userId: string, jobId: number, label: stri
       experienceKeys: [],
     });
   }
-  return cardOf(row, next, p.gate, null, { ...p.money, ads: await salaryAds() });
+  return cardOf(row, next, p.gate, null, { ...p.money, ads: await salaryAds() }, new Date(), "A", p.targets);
 }
 
 /** Saved jobs for the profile map: outlined squares next to the roles. */

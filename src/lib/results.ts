@@ -118,6 +118,20 @@ const nounOf = (lane: string) => NOUNS[lane] ?? { noun: laneName(lane), plural: 
 
 const MANAGEMENT = /management|project|proiect|operations|operațiuni|coordon|planning|planificare/i;
 
+/** The latest paid title in the main lane names the person better than the lane does ("IT Project Manager" is no "Constructor"). */
+const TITLE_NOUNS: [RegExp, string][] = [
+  [/\b(?:project|program|product|delivery)\s+manager\b|manager de (?:proiect|produs)|\bscrum master\b/i, "Coordonator"],
+  [/\banal[iy]st\b|\banalist\b/i, "Analist"],
+  [/\b(?:developer|programator|dezvoltator|engineer|inginer software)\b/i, "Dezvoltator"],
+  [/\b(?:system|sistem)\w*\s+admin|sysadmin|devops|administrator de sistem/i, "Administrator"],
+];
+function titleNoun(exps: Experience[], lane: string): string | null {
+  const latest = exps
+    .filter((e) => paid(e) && laneFor(e) === lane)
+    .sort((a, b) => Number(b.endYear === null) - Number(a.endYear === null) || (b.endYear ?? 9999) - (a.endYear ?? 9999) || b.startYear - a.startYear)[0];
+  return latest ? (TITLE_NOUNS.find(([re]) => re.test(latest.role))?.[1] ?? null) : null;
+}
+
 const PAID = new Set(["job", "freelance", "stagiu"]);
 const paid = (e: Experience) => PAID.has(e.kind);
 const orgOf = (e: Experience) => e.organization.split(/\s*,\s*/)[0];
@@ -149,7 +163,7 @@ export function lanesOf(exps: Experience[], now = new Date().getFullYear()): Res
  */
 export function archetypeOf(lanes: Results["lanes"], skills: ResultsInput["skills"], exps: Experience[]): string {
   if (!lanes.length) return "Profil în lucru";
-  const main = nounOf(lanes[0].domain).noun;
+  const main = titleNoun(exps, lanes[0].domain) ?? nounOf(lanes[0].domain).noun;
   let second: string | null = null;
   if (skills.some((s) => s.level >= 6 && MANAGEMENT.test(s.name)) && lanes[0].domain !== "operations") second = "operator";
   else if (lanes[1]) {
@@ -320,7 +334,14 @@ export function busyYearText(y: number, roles: readonly Experience[], lead: Expe
 export function cvFixesOf(input: ResultsInput, now = new Date()): Results["cvFixes"] {
   const { quizAnswers: q } = input.profile;
   const out: Results["cvFixes"] = [];
-  for (const e of q.experiences.filter((x) => x.inCv === false && x.kind !== "curs")) {
+  // Typed by hand but written in the uploaded CV (the reader missed it): not "missing from the CV".
+  const cvText = fold(q.cv.text ?? "");
+  const inText = (e: Experience) => {
+    const org = fold(orgOf(e)).trim();
+    const role = fold(titleOf(e)).trim();
+    return (org.length >= 3 && cvText.includes(org)) || (role.length >= 6 && cvText.includes(role));
+  };
+  for (const e of q.experiences.filter((x) => x.inCv === false && x.kind !== "curs" && !inText(x))) {
     out.push({ kind: "Subevaluează", text: `${titleOf(e)}${orgOf(e) ? ` la ${orgOf(e)}` : ""} (${span(e)}) lipsește din CV.`, target: e.id });
   }
   const awards = awardsInSkills(q.cv.text);
