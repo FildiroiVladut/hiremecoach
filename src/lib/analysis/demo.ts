@@ -9,6 +9,7 @@ import { ledOn, proofFor, provenBy, textOf } from "./proof";
 import { CONCEPTS, conceptsFor, type Concept } from "./synonyms";
 import { skillRo } from "@/lib/labels";
 import { PACKS } from "@/data/packs";
+import { laneFor } from "@/lib/cv/lanes";
 
 /**
  * Demo analysis, used when no Anthropic credentials are configured (for
@@ -122,9 +123,24 @@ interface Built extends AnalysisSkill {
   generic: boolean;
 }
 
+/** Fields with at least a year of work (jobs, freelance, stages; not courses or volunteering). */
+export function provenFields(exps: QuizAnswers["experiences"], now = new Date().getFullYear(), minYears = 1): Set<string> {
+  const years = new Map<string, number>();
+  for (const e of exps) {
+    if (e.kind === "curs" || e.kind === "voluntariat") continue;
+    const start = e.startYear + ((e.startMonth ?? 1) - 1) / 12;
+    const end = (e.endYear ?? now) + ((e.endYear === null ? 12 : (e.endMonth ?? 12)) - 1) / 12 + 1 / 12;
+    const lane = laneFor(e);
+    years.set(lane, (years.get(lane) ?? 0) + Math.max(0, end - start));
+  }
+  return new Set([...years].filter(([, y]) => y >= minYears).map(([l]) => l));
+}
+
 export function demoAnalysis(quiz: QuizAnswers, now = new Date().getFullYear()): Analysis {
   const exps = quiz.experiences;
   const career = readCareer(exps, now);
+  const fields = provenFields(exps, now);
+  const stray = (e: (typeof exps)[number]) => e.kind !== "curs" && !fields.has(laneFor(e)) && (e.endYear ?? now) < now - 10;
   const skills = new Map<string, Built>();
   const covered = () => new Set([...skills.values()].flatMap((s) => [...s.concepts]));
 
@@ -136,7 +152,8 @@ export function demoAnalysis(quiz: QuizAnswers, now = new Date().getFullYear()):
     const { def, concepts, declaredLevel } = opts;
     const proof = proofFor(name, { def, concepts });
     const { generic } = proof;
-    const linked = provenBy(proof, exps);
+    // An inferred skill does not come from an old one-off outside the person's fields (a summer in a pizzeria 17 years ago).
+    const linked = provenBy(proof, exps).filter((e) => declaredLevel !== null || !stray(e));
     if (declaredLevel === null && !linked.length) return;
     const ledOrTaught = ledOn(proof, linked);
     const withResult = linked.find((e) => /\d/.test(e.result));
@@ -186,9 +203,13 @@ export function demoAnalysis(quiz: QuizAnswers, now = new Date().getFullYear()):
     return [...skills.values()].find((s) => s.concepts.has(id))?.name ?? CONCEPTS.find((k) => k.id === id)?.name ?? id;
   };
 
-  const picked = new Set(quiz.domains);
+  const picked = new Set<string>(quiz.domains);
+  // Fields the person proved with work (round 5, E5): a year or more in the lane. A summer in a pizzeria proves no kitchen career.
+  const proven = fields;
   const studies = exps.filter((e) => e.kind === "curs").map(textOf).join(" ");
   const roles = ROLES.filter((r) => {
+    // A hand role needs one of its areas picked on the Dial or proven by work (E6): a lawyer never gets a kitchen.
+    if (!r.areas.some((a) => picked.has(a) || proven.has(a))) return false;
     // Without a clear trade (no paid work in a known family), every role stays.
     if (!career.family) return true;
     if (r.family === career.family.id) {

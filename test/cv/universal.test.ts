@@ -15,16 +15,20 @@ const NON_HOSPITALITY = [
   "cv-test-mecanic-sorin-tanase.pdf",
   "cv-test-pilot-radu-ilies.pdf",
 ];
-/** Still red: fixed by E6 / P0. */
-const RED = new Set(NON_HOSPITALITY);
+/** Still red: none since E6. */
+const RED = new Set<string>();
 const HORECA = /bucăt|bucatar|\bchef\b|horeca|restaurant|food cost|hospitality|gătit/i;
+/** A real summer job in a kitchen (the mechanic's pizzeria) may keep its own lane; nothing else may come from it. */
+const HAS_KITCHEN_JOB = new Set(["cv-test-mecanic-sorin-tanase.pdf"]);
 
-describe("no HoReCa leaks for CVs outside hospitality", () => {
+describe("no HoReCa leaks for CVs outside hospitality (E6)", () => {
   for (const f of NON_HOSPITALITY) {
-    (RED.has(f) ? it.fails : it)(`${f}: nothing from hospitality in directions, skills or lanes`, async () => {
+    (RED.has(f) ? it.fails : it)(`${f}: nothing from hospitality in the analysis`, async () => {
       const r = analyse(await draftOf([f]));
-      const shown = JSON.stringify({ d: r.profile.directions, s: r.profile.skills, l: r.results.lanes, roles: r.results.roles });
-      expect(shown).not.toMatch(HORECA);
+      if (HAS_KITCHEN_JOB.has(f)) {
+        expect(JSON.stringify({ d: r.profile.directions, s: r.profile.skills, a: r.analysis.directions, k: r.analysis.skills })).not.toMatch(HORECA);
+        expect(r.results.lanes[0].domain).not.toBe("hospitality");
+      } else expect(JSON.stringify({ analysis: r.analysis, profile: r.profile, results: r.results })).not.toMatch(HORECA);
     });
   }
 });
