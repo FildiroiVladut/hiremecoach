@@ -77,3 +77,12 @@ export const AnalysisSchema = z.object({
 export type Analysis = z.infer<typeof AnalysisSchema>;
 export type AnalysisSkill = z.infer<typeof AnalysisSkillSchema>;
 export type AnalysisDirection = z.infer<typeof AnalysisDirectionSchema>;
+
+/**
+ * What the local analysis adds (round 5, P0–P2), outside the AI's schema: an
+ * ESCO skill's quote, a direction's wild-card flag and fields, and the line
+ * shown when fewer than two wild cards have a bridge in the CV.
+ */
+export type LocalSkill = AnalysisSkill & { quote?: string };
+export type LocalDirection = AnalysisDirection & { wild?: boolean; areas?: string[]; heldYears?: number };
+export type LocalAnalysis = Analysis & { wildNote?: string | null };

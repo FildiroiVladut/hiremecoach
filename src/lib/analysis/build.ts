@@ -14,7 +14,7 @@ import {
   type Seniority,
   type UserSkill,
 } from "@/lib/scoring/fit";
-import type { Analysis, SKILL_CATEGORIES } from "./schema";
+import type { Analysis, LocalDirection, LocalSkill, SKILL_CATEGORIES } from "./schema";
 import { recognitionName } from "./recognitions";
 import { comboDirections, isComboRole, MAX_COMBOS } from "./combos";
 import { adjacentDirections, MAX_ADJACENT, MIN_ADJACENT_FIT, MIN_COVERAGE_PCT } from "./adjacent";
@@ -102,6 +102,16 @@ export function evidenceLine(linked: Experience[]): string {
   return sorted.slice(0, 2).map(one).join(", ") + (sorted.length > 2 ? ` +${sorted.length - 2}` : "");
 }
 
+/**
+ * The person's own occupation (an ESCO "continui" direction, P2): years in the
+ * job show its skills even where no CV line names them, so coverage starts at
+ * 50 + 5 per year (≤ 90) and the role's seniority, set from those years, fits.
+ */
+function heldRole(parts: FitParts, years: number | undefined): FitParts {
+  if (!years || years < 1) return parts;
+  return { ...parts, coverage: Math.max(parts.coverage, Math.min(90, Math.round(50 + 5 * years))), seniority: 100 };
+}
+
 export function buildProfile(
   quiz: QuizAnswers,
   ai: Analysis,
@@ -110,12 +120,13 @@ export function buildProfile(
   const byId = new Map(quiz.experiences.map((e) => [e.id, e]));
 
   const declaredOf = (name: string) => quiz.skills.find((d) => findSkill(d.name, [{ name, level: 0, enjoyment: null }]));
-  const skills: ScoredSkill[] = ai.skills.flatMap((s) => {
+  const skills: ScoredSkill[] = (ai.skills as LocalSkill[]).flatMap((s) => {
     // The AI points at experiences; only those our own patterns agree with count.
+    // An ESCO skill (round 5, E4) carries the CV line that proves it: its experiences stand.
     const proof = proofFor(s.name);
     const claimed = s.evidenceExperienceIds.map((id) => byId.get(id)).filter((e) => e !== undefined);
-    const linked = provenBy(proof, claimed);
-    const declared = declaredOf(s.name);
+    const linked = s.quote ? claimed : provenBy(proof, claimed);
+    const declared = declaredOf(s.name) ?? (s.quote ? { selfRating: null } : undefined);
     if (isRecognition(s.name, quiz.experiences) || recognitionName(s.name) || !isSkillName(s.name)) return [];
     // An inferred skill with nothing to show for it is not a skill of this person.
     if (!linked.length && !declared) return [];
@@ -131,7 +142,7 @@ export function buildProfile(
       inferred: s.inferred && !declared,
       calibration: calibrate(selfRating, level),
       marketDemand: s.marketDemand,
-      evidenceNote: linked.length ? evidenceLine(linked) : NO_PROOF,
+      evidenceNote: s.quote ? `„${s.quote}”` : linked.length ? evidenceLine(linked) : NO_PROOF,
       experienceKeys: linked.map((e) => e.id),
     }];
   });
@@ -160,7 +171,7 @@ export function buildProfile(
     .map((d) => {
       const requiredSkills = d.requiredSkills.map((r) => ({ ...r, minLevel: clamp(r.minLevel, 1, 10) }));
       const estimatedInterest = clamp(d.estimatedInterest, 1, 5);
-      const fitParts = computeFitParts(requiredSkills, userSkills, d.marketDemand, d.seniority);
+      const fitParts = heldRole(computeFitParts(requiredSkills, userSkills, d.marketDemand, d.seniority), (d as LocalDirection).heldYears);
       return {
         role: d.role,
         domain: d.domain,
@@ -174,7 +185,8 @@ export function buildProfile(
         fitParts,
         fit: Math.min(100, fitScore(fitParts, estimatedInterest) + (adjacent.bonus.get(d.role) ?? 0)),
         // A combination (B10) or an adjacent role (D5) is unexpected by definition; the rest need 60%+ from another field.
-        unexpected: combos.includes(d) || nearby.includes(d) || isUnexpected(d.outsideExperienceDomains, fitParts),
+        // An ESCO direction (P0) says itself whether it is a wild card: only with a bridge of 2+ skills from the CV.
+        unexpected: (d as LocalDirection).wild ?? (combos.includes(d) || nearby.includes(d) || isUnexpected(d.outsideExperienceDomains, fitParts)),
         explore: isExploreRole(estimatedInterest, fitParts),
         learningPath: d.learningPath,
         monthsToLearn: Math.max(0, d.monthsToLearn),

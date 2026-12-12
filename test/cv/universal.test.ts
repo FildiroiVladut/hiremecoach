@@ -276,3 +276,41 @@ describe("the profession (chapter E)", () => {
   });
 });
 
+describe("the analysis for any profession (chapter P)", () => {
+  it("P0/P1: the lawyer's directions are legal or nearby, wild cards have a bridge in the CV", async () => {
+    const r = analyse(await draftOf(["avocat-ilinca.pdf"]));
+    const dirs = r.profile.directions;
+    const roles = dirs.map((d) => d.role);
+    expect(roles).toContain("Avocat");
+    expect(roles.slice(0, 3)).toContain("Consilier juridic");
+    const near = ["Mediator", "Avocat societăți comerciale", "Ofițer politici juridice", "Consultant proprietate intelectuală", "Procuror"];
+    expect(near.filter((n) => roles.includes(n)).length).toBeGreaterThanOrEqual(2);
+    const wild = dirs.filter((d) => d.unexpected);
+    expect(wild.length).toBeGreaterThanOrEqual(2);
+    for (const d of wild) expect(d.why, d.role).toMatch(/„[^”]+” .*\(din CV\)/);
+    expect(JSON.stringify(dirs)).not.toMatch(HORECA);
+    expect(dirs.find((d) => d.role === "Avocat")!.fit).toBeGreaterThanOrEqual(70);
+  });
+
+  it("P1: the engineer gets a construction manager direction; the nurse and HR their own", async () => {
+    const roles = async (f: string) => analyse(await draftOf([f])).profile.directions.map((d) => d.role);
+    expect(await roles("inginer-constructii.txt")).toContain("Șef șantier");
+    expect((await roles("asistenta-medicala.txt"))[0]).toMatch(/^Asistent medical/);
+    expect(await roles("cv-test-hr-corina-vasilescu-moraru.pdf")).toContain("Manager resurse umane");
+    expect((await roles("cv-test-mecanic-sorin-tanase.pdf")).join(" ")).not.toMatch(/Bucătar|Curier/);
+  });
+
+  it("P2: a declared-only skill counts less than a proven one", async () => {
+    const { computeFitParts } = await import("@/lib/scoring/fit");
+    const req = [{ name: "Cercetare juridică", mandatory: true, minLevel: 6 }];
+    const proven = computeFitParts(req, [{ name: "Cercetare juridică", level: 3 * 2, enjoyment: null }], "medie", "mid");
+    const declared = computeFitParts(req, [{ name: "Cercetare juridică", level: 2 * 2, enjoyment: null }], "medie", "mid");
+    expect(proven.coverage).toBeGreaterThan(declared.coverage);
+  });
+
+  it("P3: the lawyer's player card says Jurist, not Altele", async () => {
+    const r = analyse(await draftOf(["avocat-ilinca.pdf"]));
+    expect(r.results.archetype).toMatch(/^Jurist/);
+  });
+});
+

@@ -4,7 +4,8 @@ import { estimatePull } from "@/lib/scoring/pull";
 import { findSkill, type Demand, type Seniority } from "@/lib/scoring/fit";
 import { SKILLS, type SkillDef } from "@/lib/skills/catalog";
 import { readCareer } from "./career";
-import type { Analysis, AnalysisDirection, AnalysisSkill } from "./schema";
+import type { AnalysisDirection, AnalysisSkill, LocalAnalysis, LocalSkill } from "./schema";
+import { escoDirections } from "./escoDirections";
 import { ledOn, proofFor, provenBy, textOf } from "./proof";
 import { CONCEPTS, conceptsFor, type Concept } from "./synonyms";
 import { skillRo } from "@/lib/labels";
@@ -136,7 +137,7 @@ export function provenFields(exps: QuizAnswers["experiences"], now = new Date().
   return new Set([...years].filter(([, y]) => y >= minYears).map(([l]) => l));
 }
 
-export function demoAnalysis(quiz: QuizAnswers, now = new Date().getFullYear()): Analysis {
+export function demoAnalysis(quiz: QuizAnswers, now = new Date().getFullYear()): LocalAnalysis {
   const exps = quiz.experiences;
   const career = readCareer(exps, now);
   const fields = provenFields(exps, now);
@@ -251,6 +252,25 @@ export function demoAnalysis(quiz: QuizAnswers, now = new Date().getFullYear()):
     };
   });
 
+  // Round 5 (P1): directions and skills from ESCO for the fields the hand roles above do not cover.
+  const handFields = new Set<string>(ROLES.flatMap((r) => r.areas));
+  const esco = escoDirections(quiz, now, { skipFields: handFields });
+  const escoSkills: LocalSkill[] = esco.directions.length
+    ? (quiz.escoSkills ?? [])
+        .filter((s) => ![...skills.values()].some((k) => k.name.toLowerCase() === s.name.toLowerCase()))
+        .map((s) => ({
+          name: s.name,
+          category: "Tehnic",
+          evidenceExperienceIds: s.experiences,
+          proposedLevel: s.level * 2,
+          ledOrTaught: false,
+          inferred: s.source !== "declared",
+          marketDemand: "medie",
+          evidenceNote: `„${s.quote}”`,
+          quote: s.quote,
+        }))
+    : [];
+
   // Strengths come from skills proven in practice (courses alone don't count):
   // the trade's own skills before soft skills, then by how much backs them.
   const kindOf = new Map(exps.map((e) => [e.id, e.kind]));
@@ -283,7 +303,7 @@ export function demoAnalysis(quiz: QuizAnswers, now = new Date().getFullYear()):
       `Ai ${count} și ${skills.size} skilluri identificate` +
       (top.length ? `, cele mai solide fiind ${top.slice(0, 2).map((s) => s.name).join(" și ")}.` : ".") +
       (noEvidence.length ? ` ${noEvidence.length} skilluri sunt doar declarate, fără dovezi.` : ""),
-    skills: [...skills.values()].map(({ concepts: _c, generic: _g, ...s }) => s),
+    skills: [...[...skills.values()].map(({ concepts: _c, generic: _g, ...s }) => s), ...escoSkills],
     strengths,
     gaps: noEvidence.slice(0, 3).map((s) => ({
       gap: `${s.name} nu are o dovadă concretă`,
@@ -292,6 +312,7 @@ export function demoAnalysis(quiz: QuizAnswers, now = new Date().getFullYear()):
     cvVsReality: quiz.cv.text.trim() || quiz.cv.pdfBase64
       ? ["Comparația CV-ului cu quizul se face doar în analiza cu AI."]
       : [],
-    directions,
+    directions: [...directions, ...esco.directions],
+    wildNote: esco.note,
   };
 }

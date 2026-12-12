@@ -1,6 +1,6 @@
 import { fold, sentences } from "@/lib/cv/rules/text";
 import type { OccupationGuess, ProvenSkill, SkillSource } from "./title";
-import { escoIndex, idfOf, stems } from "./index";
+import { escoIndex, idfOf, neighbours, stems } from "./index";
 
 /**
  * Skills from ESCO, only with a quote from the CV (round 5, E4). Server only.
@@ -65,6 +65,12 @@ const foldLabel = (s: string) => fold(s).replace(/\s+/g, " ").trim();
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** Half of a label's words (at least 2 of 3+, 1 of 1–2), one of them rare. */
+function loosely(t: Set<string>, line: Set<string>): boolean {
+  const hit = [...t].filter((s) => line.has(s));
+  return hit.length >= Math.max(1, Math.ceil(0.5 * t.size)) && hit.some((s) => idfOf(s).percentile >= RARE);
+}
+
 /** |T ∩ L| ≥ max(1, ⌈0.67·|T|⌉) for one of the skill's labels. */
 function covers(c: Candidate, line: Set<string>): boolean {
   for (const t of c.sets) {
@@ -95,13 +101,17 @@ export function skillsFromCv(input: SkillInput, occupations: Record<string, Occu
   const ix = escoIndex();
   const cache = new Map<string, Candidate | null>();
 
-  // 1. Candidates: the skills of each role's occupation and its two alternatives.
+  // 1. Candidates: the skills of each role's occupation, its two alternatives and its nearest ESCO neighbours
+  //    (so a wild card's bridge can be proven by the same lines, P0).
   const ids = new Set<string>();
+  const occIds = new Set<string>();
   for (const g of Object.values(occupations)) {
-    for (const occId of [g.id, ...g.alternatives.map((a) => a.id)]) {
-      const o = ix.byId.get(occId);
-      if (o) for (const s of [...o.essential, ...o.optional]) ids.add(s);
-    }
+    for (const occId of [g.id, ...g.alternatives.map((a) => a.id)]) occIds.add(occId);
+    if (!g.trainee || g.confidence >= 0.75) for (const n of neighbours(g.id, 8)) if (n.jaccard >= 0.08) occIds.add(n.occ.id);
+  }
+  for (const occId of occIds) {
+    const o = ix.byId.get(occId);
+    if (o) for (const s of [...o.essential, ...o.optional]) ids.add(s);
   }
   const candidates = [...ids].map((id) => candidateOf(id, cache)).filter((c): c is Candidate => !!c);
 
@@ -131,7 +141,18 @@ export function skillsFromCv(input: SkillInput, occupations: Record<string, Occu
 
   for (const e of work) {
     const exp = { id: e.id, years: yearsOf(e, now) };
-    for (const line of linesOf(e)) for (const c of candidates) if (covers(c, line.set)) prove(c, "cv", line.text, exp);
+    const lines = linesOf(e);
+    for (const line of lines) for (const c of candidates) if (covers(c, line.set)) prove(c, "cv", line.text, exp);
+    // The role's own occupation: its essential skills are read a little more loosely in its own lines
+    // (half of a label's words, one of them rare): "Reprezentare în fața instanțelor" shows "reprezintă clienții în instanță".
+    const own = occupations[e.id] && ix.byId.get(occupations[e.id].id);
+    if (!own) continue;
+    for (const id of own.essential) {
+      const c = candidateOf(id, cache);
+      if (!c || found.get(id)?.experiences.includes(e.id)) continue;
+      const line = lines.find((l) => c.sets.some((t) => loosely(t, l.set)));
+      if (line) prove(c, "cv", line.text, exp);
+    }
   }
   for (const e of studies) for (const line of linesOf(e)) for (const c of candidates) if (covers(c, line.set)) prove(c, "studies", line.text);
 
