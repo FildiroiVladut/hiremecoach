@@ -7,6 +7,8 @@ import type { Source } from "@/lib/cv/entry";
 import { laneName, laneOrder, OTHER_LANE, STUDY_LANE } from "@/lib/cv/lanes";
 import { BlockPanel } from "./BlockPanel";
 import { SpecSheet } from "./SpecSheet";
+import { useOccupations } from "./useOccupations";
+import { FieldCards } from "./FieldCards";
 import { useCountUp } from "./editor";
 import { Deck } from "./Deck";
 import { langOf } from "@/lib/cv/activities";
@@ -58,6 +60,19 @@ const readBase64 = (file: File) =>
   });
 
 /** The rules engine, loaded only when something is read, so pdf.js doesn't weigh on the first page. */
+/** Keeps a PDF / Word file on the server (cv_files): its id, or null. */
+async function keepFile(file: File): Promise<{ id: string; name: string } | null> {
+  if (!/\.(pdf|docx)$/i.test(file.name)) return null;
+  try {
+    const { uploadCv } = await import("@/app/actions");
+    const form = new FormData();
+    form.set("file", file);
+    return await uploadCv(form);
+  } catch {
+    return null;
+  }
+}
+
 async function readCv(input: File | string): Promise<CvImport> {
   const [{ parseCvFile, parseCvText, toCvImport }, { learned }] = await Promise.all([import("@/lib/cv/rules"), import("@/lib/cv/rules/learn")]);
   const know = { learned: learned() };
@@ -106,6 +121,7 @@ export function ProfileStep({
   total: number;
 }) {
   const now = useMemo(() => new Date(), []);
+  useOccupations(draft, onChange);
   const [selected, setSelected] = useState<string | null>(null);
   // A new block being added one question at a time.
   const [deck, setDeck] = useState<{ id: string; kicker: string; skipType: boolean; before: Draft } | null>(null);
@@ -200,7 +216,8 @@ export function ProfileStep({
     setReading(name);
     const started = Date.now();
     try {
-      const data = await readCv(input);
+      // The file is kept on the server while it is read (U8); a failed upload never stops the reading.
+      const [data, kept] = await Promise.all([readCv(input), typeof input === "string" ? null : keepFile(input)]);
       const pdf = typeof input !== "string" && /\.pdf$/i.test(input.name) ? { name: input.name, base64: await readBase64(input) } : null;
       await new Promise((r) => setTimeout(r, Math.max(0, MIN_READING_MS - (Date.now() - started))));
       if (data.scanned) {
@@ -212,7 +229,7 @@ export function ProfileStep({
         return;
       }
       const label = data.source === "linkedin" ? "LinkedIn" : shortFile(name);
-      const added = addCv(draft, data, { label, fileName: typeof input === "string" ? undefined : input.name, pdf, now });
+      const added = addCv(draft, data, { label, fileName: typeof input === "string" ? undefined : input.name, pdf, fileId: kept?.id, now });
       onChange(added.draft);
       play(draft, added);
       const firstOpen = added.draft.experiences.find((e) => added.fresh.includes(e.id) && e.state === "check");
@@ -324,6 +341,7 @@ export function ProfileStep({
 
   return (
     <div className="flex flex-col gap-8">
+      <FieldCards draft={draft} onChange={onChange} />
       <header className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="caption m-0 mb-4">

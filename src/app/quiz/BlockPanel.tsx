@@ -1,5 +1,6 @@
 "use client";
 
+import { OccupationProposal } from "./OccupationProposal";
 import { PROBABLY, sureLine } from "./questions";
 import { useState } from "react";
 import { laneName } from "@/lib/cv/lanes";
@@ -197,6 +198,7 @@ export function BlockPanel({
 
       <FollowUp exp={exp} onPatch={onPatch} />
       <AskCards exp={exp} onAnswer={onAnswer} onResolve={onResolve} />
+      {exp.occupation?.ask && <OccupationProposal role={exp.role} occupation={exp.occupation} onChange={(occupation) => onPatch({ occupation })} />}
       {clash && onParallel && <OverlapCard other={clash} onParallel={onParallel} onFix={onEdit} />}
 
       {(exp.mergedFrom?.length ?? 0) > 1 && (

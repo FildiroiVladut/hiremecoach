@@ -1,14 +1,13 @@
-import COMPANIES from "./dictionaries/companies.json";
 import { extractFacts } from "../facts";
 import PHRASES from "./dictionaries/phrases.json";
-import PLACES from "./dictionaries/places.json";
-import ROLES from "./dictionaries/roles.json";
 import type { ExperienceKind } from "@/lib/quiz/schema";
 import { roleConfidence } from "./confidence";
 import { recognitionsIn } from "./recognitions";
 import { findPeriod, findSinglePoint, stripDuration, type PeriodHit } from "./dates";
 import type { TaggedLine } from "./sections";
-import { BULLET, countMatcher, fold, trimPunct, wordsMatcher } from "./text";
+import { BULLET, countMatcher, fold, sentences, trimPunct } from "./text";
+import { hasCompanyWord, hasProjectWord, hasRoleWord, hasSeniority, hasSuffix, isDegree, isInstitution, isKnownEmployer, isOnlyPlace, SELF } from "./signals";
+import { splitTitleLine } from "./titleLine";
 import { field, type CvDocument, type Field, type ParsedEntry, type Section } from "./types";
 
 /**
@@ -30,37 +29,7 @@ export interface Knowledge {
 export const ENTRY_SECTIONS = new Set<Section>(["experience", "education", "projects", "volunteering", "certifications"]);
 const SCHOOL_SECTIONS = new Set<Section>(["education", "certifications"]);
 
-// ---------- dictionaries as matchers ----------
-
-/** Suffixes that are also ordinary words ("sa", "ii", "ab") only count in capitals: SA, II, AB. */
-const AMBIGUOUS = new Set(["sa", "ii", "ag", "ab", "nv", "sc", "oy", "bv", "spa"]);
-const bare = (s: string) => s.replace(/\./g, "").toLowerCase();
-const shortSuffixes = COMPANIES.suffixes.filter((s) => AMBIGUOUS.has(bare(s)));
-const longSuffixes = COMPANIES.suffixes.filter((s) => !AMBIGUOUS.has(bare(s)));
-const SHORT_SUFFIX = new RegExp(
-  `(?<![\\p{L}])(?:${shortSuffixes.map((s) => s.toUpperCase().replace(/\./g, "\\.?")).join("|")})\\.?(?![\\p{L}])`,
-  "u",
-);
-const hasSuffix = (s: string) => SHORT_SUFFIX.test(s) || wordsMatcher(longSuffixes.map((x) => x.replace(/\.$/, "")))(s.replace(/\./g, ""));
-const isKnownEmployer = wordsMatcher(COMPANIES.known);
-const hasCompanyWord = wordsMatcher(COMPANIES.keywords);
-const isInstitution = wordsMatcher(COMPANIES.institutions);
-const hasRoleWord = wordsMatcher(ROLES.keywords);
-const hasSeniority = wordsMatcher(ROLES.seniority);
-const isDegree = wordsMatcher(ROLES.degrees);
-const hasProjectWord = wordsMatcher(ROLES.projectWords);
-const PLACE_WORDS = [...PLACES.cities, ...PLACES.countries, ...PLACES.remote];
-const placeSet = new Set(PLACE_WORDS.map(fold));
-const SELF = /^(freelance|freelancer|self[- ]employed|independent|pfa|contractor|colaborator|proiect personal|personal project)$/i;
-
-/** Only places: "Bucharest", "Cluj-Napoca, Romania", "Remote". */
-const isOnlyPlace = (s: string) => {
-  const parts = fold(s)
-    .split(/\s*[,/]\s*|\s+-\s+/)
-    .map((p) => p.trim())
-    .filter(Boolean);
-  return parts.length > 0 && parts.every((p) => placeSet.has(p));
-};
+// ---------- dictionaries as matchers (signals.ts) ----------
 
 export const fragmentKey = (s: string) => fold(trimPunct(s)).replace(/\s+/g, " ");
 
@@ -109,7 +78,6 @@ function scoreFragment(f: Fragment, section: Section, know: Knowledge): Scores {
 
 // Lowercase "la" only: "La Ripa" is a restaurant, "bucătar la Grano" a connector.
 const CONNECTOR = /\s+(?:[Aa]t|AT|@|la|în cadrul|in cadrul)\s+/;
-const STRONG_SEP = /\s+[—–\-/]\s+|\s*[|·]\s*/;
 const DASH_SEP = /(\s+[—–\-/]\s+)/;
 
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
@@ -312,6 +280,35 @@ export function classifyHeader(
   return { organization: make("company"), title: make("title"), location: make("location") };
 }
 
+/** Header lines wrapped inside a bracket or after "&" / "," are one line: "… SRL (service autorizat VW" + "Group), Pitești". */
+export function joinWrapped(lines: string[]): string[] {
+  const out: string[] = [];
+  for (const l of lines) {
+    const last = out[out.length - 1];
+    const open = last !== undefined && (last.match(/\(/g)?.length ?? 0) > (last.match(/\)/g)?.length ?? 0);
+    if (last !== undefined && (open || /[&,]$/.test(last.trim()))) out[out.length - 1] = `${last} ${l.trim()}`;
+    else out.push(l);
+  }
+  return out;
+}
+
+/**
+ * The forms of titleLine.ts, for a header that is one line. A fragment the
+ * person corrected before keeps the scoring path, which reads their answers.
+ */
+function titleLineHeader(lines: string[], section: Section, know: Knowledge): HeaderFields | null {
+  const joined = joinWrapped(lines);
+  if (joined.length !== 1) return null;
+  const t = splitTitleLine(joined[0], SCHOOL_SECTIONS.has(section));
+  if (!t) return null;
+  if (know.learned?.size && [t.title, t.organization, t.location].some((x) => x && know.learned!.has(fragmentKey(x)))) return null;
+  return {
+    title: field(t.title, t.titleSure),
+    organization: field(t.organization, t.orgSure),
+    location: field(t.location, t.location ? 0.8 : 0),
+  };
+}
+
 // ---------- summary and result ----------
 
 /**
@@ -336,11 +333,7 @@ export function paragraphs(lines: string[]): string[] {
 }
 
 /** Sentences, and the clauses after a ";", so a result is one fact rather than a whole paragraph. */
-const sentencesOf = (p: string) =>
-  p
-    .split(/(?<=[.!?])\s+(?=[\p{Lu}\d])|(?<=;)\s+/u)
-    .map((s) => s.trim())
-    .filter(Boolean);
+const sentencesOf = (p: string) => sentences(p, { clauses: true });
 
 const RESULT_HINT =
   /%|\+|\b\d+\s?x\b|clien[țt]i|v[âa]nz[ăa]ri|sales|revenue|venit|cifr[ăa] de afaceri|lei|ron|€|\$|eur|usd|utilizatori|users|comenzi|orders|covers|guests|invita[țt]i|porții|staff|team|echip|led|condus|coordon|economi|saved|reduc|cre[șs]t|grew|increase|rating/i;
@@ -398,10 +391,28 @@ function pickSummary(sentences: string[]): string {
 
 // ---------- kinds ----------
 
+/**
+ * Stages: a placement, stage, internship, traineeship or a season in someone
+ * else's kitchen. Romanian "intern" after a noun is an adjective ("training
+ * intern", "audit intern"): only "intern" as the role word itself counts.
+ */
+const STAGE_WORDS =
+  /\bplacements?\b|\bstag(?:e|iu|iul|ii)\b|\bstagiar|\binternship|^intern\b|[—–|,·:]\s*intern\b|\bintern\s+(?:la|at|@)\s|\bstage in\b|summer season|sezonul de var|\btrainee(?:ship)?\b|vacation (?:scheme|placement)|summer associate|\bclerkship|\bpractic[aă](?![\p{L}])|\bucenic|\bapprentice/iu;
+const NOT_STAGE = /medic rezident|resident (?:doctor|physician)|\brezident\b/i;
+const SECONDMENT = /\bsecondment\b|\bseconded\b|\bdeta[sș]are(?![\p{L}])|\bdeta[sș]at[ăa]?(?![\p{L}])|\bsent over by\b|\btrimis[ăa]? de\b/iu;
+const SECONDED_FROM = /(?:sent over by|seconded (?:from|by)|on secondment from|trimis[ăa]? de(?: la)?|deta[sș]at[ăa]? de la|deta[sș]are de la)\s+(.+?)(?=\s+(?:under|pe|for|to|în|in|as|ca|la|unde|where)\b|[.;(]|$)/iu;
+
+/** The firm a secondment came from, when the text names it. */
+export function secondedFrom(text: string): string | undefined {
+  if (!SECONDMENT.test(text)) return undefined;
+  const m = text.match(SECONDED_FROM);
+  return m ? trimPunct(m[1]) : "";
+}
+
+/** The kind, from the title line only (role + organization): a bullet saying "training intern" never makes a stage. */
 export function kindFor(section: Section, header: string): Field<ExperienceKind> {
   if (/volunt/i.test(header)) return field("voluntariat", 0.85);
-  // Stages: a placement, stage, internship or a season in someone else's kitchen.
-  if (/\bplacements?\b|\bstag(?:e|iu|ii)\b|\bstagiar|\binternship|\bintern\b|\bstage in\b|summer season|sezonul de var/i.test(header)) return field("stagiu", 0.8);
+  if (STAGE_WORDS.test(header) && !NOT_STAGE.test(header)) return field("stagiu", 0.8);
   if (/freelanc|self[- ]employed|independent|\bpfa\b|contractor|colaborator/i.test(header)) return field("freelance", 0.85);
   if (section === "projects") return field("proiect", 0.9);
   if (section === "education" || section === "certifications") return field("curs", 0.9);
@@ -421,6 +432,39 @@ interface Anchor {
 }
 
 const isShortLine = (t: string) => t.length < 90 && !/[.;]$/.test(t);
+
+/** Drops an empty "()" and a bracket left open or closed alone at the end once the period is cut out. */
+function balance(s: string): string {
+  let t = s.replace(/\(\s*\)/g, " ").trim();
+  const open = (t.match(/\(/g) ?? []).length;
+  const close = (t.match(/\)/g) ?? []).length;
+  if (open > close) t = t.replace(/\(\s*$/, "");
+  if (close > open) t = t.replace(/\)\s*$/, "");
+  return t;
+}
+
+/** A line that names a traineeship first: "Stagiu clinic: Spitalul X (vara 2013)." is an entry of its own. */
+export const STAGE_START = /^[•\-–*\s]*(?:stagiu|stagiul|practic[aă]|internship|erasmus internship|vacation scheme|summer internship|traineeship)(?![\p{L}])/iu;
+
+/**
+ * A period that belongs to the sentence around it, not a header: in brackets
+ * ("Paralegal, Cabinet X (2012–14) — …"), or in the middle of a bullet or of a
+ * long line ("… zero zile de grevă în 2023–2024."). Those are read by the
+ * container split (split.ts), never as anchors of their own.
+ */
+function insideText(text: string, hit: PeriodHit): boolean {
+  if (STAGE_START.test(text) && !BULLET.test(text)) return false;
+  const before = text.slice(0, hit.index);
+  const after = trimPunct(text.slice(hit.index + hit.text.length).replace(/^\s*\)/, ""));
+  const inBrackets = (before.match(/\(/g)?.length ?? 0) > (before.match(/\)/g)?.length ?? 0);
+  // "Licență, Marketing · (2014 - 2017)": brackets closing a short header line are still the header's period.
+  if (inBrackets && (after.length > 0 || BULLET.test(text) || text.length >= 90)) return true;
+  const mid = before.replace(BULLET, "").trim().length > 0 && after.length > 0;
+  const bullet = BULLET.test(text) && before.replace(BULLET, "").trim().length > 0;
+  // A wrapped line of a paragraph ("hotelului; vara 2005 la BRV Bank …") starts in lower case or holds a ";" before the period.
+  const continued = mid && (/^\p{Ll}/u.test(text.trim()) || before.includes(";"));
+  return bullet || continued || (mid && text.length >= 90 && /[.;]\s*$/.test(text)) || /[.;]\s*$/.test(text) && before.replace(BULLET, "").trim().split(/\s+/).length > 6;
+}
 
 /** Builds entries from tagged lines. */
 export function readEntries(doc: CvDocument, tagged: TaggedLine[], know: Knowledge = {}, now = new Date()): ParsedEntry[] {
@@ -443,7 +487,10 @@ export function readEntries(doc: CvDocument, tagged: TaggedLine[], know: Knowled
       if (single && (SCHOOL_SECTIONS.has(section) || titleSized || (around && /\s?·\s|\s[—–|]\s/.test(around)))) hit = single;
     }
     if (!hit) continue;
-    const rest = trimPunct(stripDuration(text.slice(0, hit.index) + " " + text.slice(hit.index + hit.text.length)).replace(/[()]\s*$/, ""));
+    if (insideText(text, hit)) continue;
+    const restRaw = trimPunct(balance(stripDuration(text.slice(0, hit.index) + " " + text.slice(hit.index + hit.text.length))));
+    // "2019–2021 (part-time)": a note about the period, not a header.
+    const rest = /^\([^()]*\)$/.test(restRaw) ? "" : restRaw;
     anchors.push({ at: t.index, hit, section, rest, above: [], below: [] });
   }
 
@@ -513,14 +560,20 @@ export function readEntries(doc: CvDocument, tagged: TaggedLine[], know: Knowled
     ];
     // A title set larger than the body text counts as emphasised, like bold.
     const emphasised = headerLines.map((l) => ({ text: l.text, bold: l.bold || (doc.layout && l.fontSize > doc.bodySize + 0.5) }));
-    const header = classifyHeader(emphasised, a.section, know);
+    const header = titleLineHeader(headerLines.map((l) => l.text), a.section, know) ?? classifyHeader(emphasised, a.section, know);
     if (!header.title.value && !header.organization.value) return;
     const paras = paragraphs(desc);
     const sentences = paras.flatMap(sentencesOf);
     const result = pickResult(sentences);
     const rest = sentences.filter((s) => s.replace(/[.;]$/, "") !== result);
     const summary = pickSummary(rest.length ? rest : sentences);
-    const kind = kindFor(a.section, `${headerLines.map((l) => l.text).join(" ")} ${desc.join(" ")}`);
+    const titleLine = headerLines.map((l) => l.text).join(" ");
+    let kind = kindFor(a.section, titleLine);
+    // The one stage signal read from the description: a season in someone else's kitchen (chef CVs, round 4).
+    if (kind.value === "job" && /summer season|sezonul de var/i.test(desc.join(" "))) kind = field("stagiu", 0.8);
+    // A secondment is a job at the host firm, sent by the employer: never a stage.
+    const seconded = secondedFrom(`${titleLine} ${desc.join(" ")}`);
+    if (seconded !== undefined && kind.value === "stagiu") kind = field("job", 0.75);
     entries.push({
       kind,
       organization: header.organization,
@@ -536,6 +589,7 @@ export function readEntries(doc: CvDocument, tagged: TaggedLine[], know: Knowled
       descriptionText: desc.join(" "),
       yearOnly: a.hit.yearOnly,
       recognitions: [...new Set(recognitions)],
+      ...(seconded ? { secondedFrom: seconded } : {}),
       section: a.section,
     });
   });

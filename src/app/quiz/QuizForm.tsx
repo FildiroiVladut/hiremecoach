@@ -17,7 +17,9 @@ import { TierPicker } from "./TierPicker";
 import { DEFAULT_SCOPE } from "@/lib/jobs/sources/types";
 import { langOf } from "@/lib/cv/activities";
 import { DomainDial } from "@/components/DomainDial";
-import { DOMAINS } from "@/lib/quiz/domains";
+import { AddDomain } from "@/components/AddDomain";
+import { addToWheel, removeFromWheel, seedLine, wheelFields } from "./wheel";
+import { FieldCards } from "./FieldCards";
 import {
   emptyDraft,
   emptyExperience,
@@ -189,12 +191,17 @@ export function QuizForm({ initial, domain = null, step: stepParam = null }: { i
         {step === 0 && (
           <>
             <StepTitle title="Unde te vezi lucrând" lead="Alege pe roată unul sau mai multe domenii. Le folosim ca să ordonăm direcțiile și joburile." />
+            <FieldCards draft={draft} onChange={setDraft} />
             <DomainDial
               selected={draft.domains}
+              fields={wheelFields(draft)}
               onToggle={(id) => set("domains", draft.domains.includes(id) ? draft.domains.filter((x) => x !== id) : [...draft.domains, id])}
+              onRemove={(id) => setDraft((d) => removeFromWheel(d, id))}
+              hub={(id) => seedLine(draft, id)}
             />
+            <AddDomain added={draft.wheelExtra?.length ?? 0} onPick={({ field, occupation }) => setDraft((d) => addToWheel(d, field, occupation))} />
             <div className="flex flex-wrap gap-2" aria-label="Domenii alese">
-              {DOMAINS.filter((d) => draft.domains.includes(d.id)).map((d) => (
+              {wheelFields(draft).filter((d) => draft.domains.includes(d.id)).map((d) => (
                 <button key={d.id} type="button" className="chip" aria-pressed="true" onClick={() => set("domains", draft.domains.filter((x) => x !== d.id))}>
                   {d.name} ×
                 </button>

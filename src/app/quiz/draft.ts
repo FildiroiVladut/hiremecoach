@@ -1,9 +1,10 @@
 import type { ExperienceKind, QuizAnswers } from "@/lib/quiz/schema";
+import type { OccupationGuess, ProvenSkill, SkillSource } from "@/lib/esco/title";
 import type { Fact } from "@/lib/cv/facts";
 import type { Field } from "@/lib/cv/rules";
 import type { Source } from "@/lib/cv/entry";
 import { NO_SALARY, type About } from "@/lib/quiz/about";
-import { DOMAINS, type DomainId } from "@/lib/quiz/domains";
+import { fieldById, isFieldId } from "@/data/esco/fields";
 import { profileStrength } from "./strength";
 
 /**
@@ -67,6 +68,10 @@ export interface DraftExperience {
   answered?: string[];
   /** Stands for several jobs ("Earlier career"): dropped once other blocks hold them. */
   container?: boolean;
+  /** A secondment: the firm that sent the person ("Dumitrescu, Vlad & Asociații"). */
+  secondedFrom?: string;
+  /** The ESCO occupation (round 5, E2), from understandCv or the person's answer. */
+  occupation?: OccupationGuess;
 }
 
 export type EditedField = "kind" | "role" | "organization" | "location" | "period" | "description";
@@ -113,12 +118,25 @@ export interface DraftSkill {
   example?: string;
   /** The experience the person says proves it (its draft id), picked in the shelf's editor (r4 E5). */
   from?: string;
+  /** Added from the CV's skills (E4): where it came from and the line that shows it. */
+  source?: SkillSource;
+  quote?: string;
 }
 
 export interface Draft {
+  /** Skills read from the CV, each with its quote (round 5, E4): suggestions until the person adds them. */
+  escoSkills?: ProvenSkill[];
+  /** ESCO skills the person dismissed from the suggestions. */
+  escoDismissed?: string[];
   /** The step the person was on (its key), so a reload comes back to it (C1). */
   step?: string;
   domains: string[];
+  /** Fields the person added to the Dial (W2), at most 4. */
+  wheelExtra?: string[];
+  /** An occupation picked in the add-domain search, per field: the hub says "JURIDIC · AVOCAT" (W3). */
+  wheelSeeds?: Record<string, string>;
+  /** Fields the CV proposed and the person said NU to (W4). */
+  wheelDismissed?: string[];
   /** Everything loaded on the timeline: CVs, LinkedIn exports, sentences. */
   sources: Source[];
   /** Gaps the person said were nothing to add ("from|to" in months). */
@@ -127,7 +145,7 @@ export interface Draft {
   experiences: DraftExperience[];
   skills: DraftSkill[];
   goals: QuizAnswers["goals"];
-  cv: { text: string; pdfName: string | null; pdfBase64: string | null };
+  cv: { text: string; pdfName: string | null; pdfBase64: string | null } & Partial<Pick<QuizAnswers["cv"], "fileId" | "headline" | "summary" | "declared">>;
   /** Open questions about the history read from the CV. */
   cvIssues: DraftIssue[];
   /** How the CV was read: "europass", "linkedin" or "generic". */
@@ -301,7 +319,8 @@ export function stepError(step: StepKey, d: Draft): string | null {
 
 export function toAnswers(d: Draft): QuizAnswers {
   return {
-    domains: d.domains.filter((x): x is DomainId => DOMAINS.some((dom) => dom.id === x)),
+    domains: d.domains.filter(isFieldId),
+    ...(d.wheelExtra?.length ? { wheelExtra: d.wheelExtra.filter(isFieldId).slice(0, 4) } : {}),
     about: d.about,
     experiences: d.experiences.map((e) => ({
       id: e.id,
@@ -320,6 +339,8 @@ export function toAnswers(d: Draft): QuizAnswers {
       result: e.result.trim(),
       ...(e.facts?.length ? { facts: e.facts } : {}),
       ...(e.metricProposed ? { metricProposed: true } : {}),
+      ...(e.secondedFrom ? { secondedFrom: e.secondedFrom } : {}),
+      ...(e.occupation ? { occupation: e.occupation } : {}),
       enjoyment: e.enjoyment,
       ...(d.sources?.length ? { inCv: inCvFile(d, e) } : {}),
     })),
@@ -328,7 +349,16 @@ export function toAnswers(d: Draft): QuizAnswers {
       .filter((s) => s.name.trim())
       .map((s) => ({ name: s.name.trim(), years: Number(s.years) || 0, selfRating: s.proposed ? null : s.selfRating, ...(s.example?.trim() ? { example: s.example.trim().slice(0, 300) } : {}) })),
     goals: d.goals,
-    cv: { text: d.cv.text, pdfBase64: d.cv.pdfBase64, pdfName: d.cv.pdfName },
+    ...(d.escoSkills?.length ? { escoSkills: d.escoSkills.filter((s) => !d.escoDismissed?.includes(s.id)) } : {}),
+    cv: {
+      text: d.cv.text,
+      pdfBase64: d.cv.pdfBase64,
+      pdfName: d.cv.pdfName,
+      ...(d.cv.fileId ? { fileId: d.cv.fileId } : {}),
+      ...(d.cv.headline ? { headline: d.cv.headline } : {}),
+      ...(d.cv.summary ? { summary: d.cv.summary } : {}),
+      ...(d.cv.declared?.length ? { declared: d.cv.declared } : {}),
+    },
   };
 }
 
@@ -349,7 +379,10 @@ export const hasExperiences = (d: Draft) => d.experiences.some((e) => !isBlank(e
  * changes nothing, and a field already picked is not added twice.
  */
 export function withLandingDomain(draft: Draft, id: string | null): { draft: Draft; step: StepKey | null } {
-  if (!id || !DOMAINS.some((d) => d.id === id)) return { draft, step: null };
-  const domains = draft.domains.includes(id as DomainId) ? draft.domains : [...draft.domains, id as DomainId];
-  return { draft: { ...draft, domains }, step: "domenii" };
+  if (!id || !isFieldId(id)) return { draft, step: null };
+  const domains = draft.domains.includes(id) ? draft.domains : [...draft.domains, id];
+  // A field that is not on the wheel by default comes with its slice (W3).
+  const core = fieldById(id)?.core;
+  const wheelExtra = core || draft.wheelExtra?.includes(id) ? draft.wheelExtra : [...(draft.wheelExtra ?? []), id].slice(-4);
+  return { draft: { ...draft, domains, ...(wheelExtra ? { wheelExtra } : {}) }, step: "domenii" };
 }

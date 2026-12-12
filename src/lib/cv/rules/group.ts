@@ -13,7 +13,7 @@ import { field, type ParsedEntry } from "./types";
 export const GROUP_SEP = " · ";
 
 export const GROUP_TITLE =
-  /^(?:earlier|previous|prior|other|additional|selected)\s+(?:career|experience|roles|positions|work|jobs)\b|^experien[tț](?:a|ă|e)\s+(?:anterioar|anterioare|timpuri)|^alte\s+(?:experien|joburi|roluri)|^roluri\s+anterioare|^(?:înainte|inainte)\b/i;
+  /^(?:earlier|previous|prior|other|additional|selected)\s+(?:career|experience|roles|positions|work|jobs)\b|^experien[tț](?:a|ă|e)\s+(?:anterioar|anterioare|timpuri)|^alte\s+(?:experien|joburi|roluri)|^roluri\s+anterioare|^(?:înainte|inainte)\b|^early\s+career\b|^stagii\s+(?:[șs]i|and)\s+(?:începuturi|inceputuri)|^(?:începuturi|inceputuri)\b|^primele\s+joburi/i;
 
 const hasRoleWord = wordsMatcher(ROLES.keywords);
 

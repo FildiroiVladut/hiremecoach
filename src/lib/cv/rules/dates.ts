@@ -21,6 +21,8 @@ const MONTHS: [string, number][] = [
   ["octombrie", 10], ["october", 10], ["oct", 10],
   ["noiembrie", 11], ["november", 11], ["noi", 11], ["nov", 11],
   ["decembrie", 12], ["december", 12], ["dec", 12],
+  // German: "Okt. 2016 – Jan. 2018" (mai, jan, feb, apr, aug, sep, nov are shared above).
+  ["januar", 1], ["februar", 2], ["marz", 3], ["mrz", 3], ["juni", 6], ["juli", 7], ["oktober", 10], ["okt", 10], ["dezember", 12], ["dez", 12],
 ];
 const MONTH_NUM = new Map(MONTHS);
 const MON = MONTHS.map(([m]) => m)
@@ -30,6 +32,7 @@ const MON = MONTHS.map(([m]) => m)
 const YEAR = "(?:19|20)\\d{2}(?!\\d)";
 const POINT =
   `(?:(?<![\\p{L}])(?:${MON})\\.?\\s*,?\\s*${YEAR}` + // mar. 2021, martie 2021
+  `|(?<![\\p{L}])(?:${MON})\\.?\\s*['’]\\d{2}(?!\\d)` + // Sep '17
   `|(?<!\\d)(?:\\d{1,2}[./])?\\d{1,2}[./]\\s?${YEAR}` + // 03/2021, 3.2021, 01/03/2021
   `|(?<!\\d)${YEAR}[-./](?:0[1-9]|1[0-2])(?!\\d)` + // 2021-03
   `|(?<!\\d)${YEAR})`;
@@ -60,11 +63,15 @@ export interface PeriodHit {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
+/** A two-digit year: 20yy up to this year's yy, 19yy above it ("Sep '17" → 2017, "'98" → 1998). */
+const fullYear = (yy: number, now = new Date()) => (yy <= now.getFullYear() % 100 ? 2000 + yy : 1900 + yy);
+
 /** One folded point → year and month (null when only the year is written). */
 function readPoint(p: string): { y: number; m: number | null } | null {
   const year = p.match(/(?:19|20)\d{2}/);
-  if (!year) return null;
-  const y = Number(year[0]);
+  const short = year ? null : p.match(/['’](\d{2})$/);
+  if (!year && !short) return null;
+  const y = year ? Number(year[0]) : fullYear(Number(short![1]));
   const name = p.match(new RegExp(`^(${MON})`, "u"));
   if (name) return { y, m: MONTH_NUM.get(name[1]) ?? null };
   const iso = p.match(/^\d{4}[-./](\d{2})/);
@@ -84,9 +91,64 @@ const nowYm = (now: Date) => `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
 /** Removes a trailing duration ("(3 years 9 months)"), which is not a date. */
 export const stripDuration = (s: string) => s.replace(DURATION, "");
 
-/** A period in a line, if there is a valid one. */
+/**
+ * Shorter forms of a period, each read into start and end months:
+ * "iul–aug 2013" (months share the year after them), "vara 2011" (June–August),
+ * "2014/15" (an academic year, September–June), "2012–14" (a short end year).
+ */
+const SHORT_FORMS: { re: RegExp; read: (m: RegExpMatchArray, now: Date) => { start: string; end: string; yearOnly: boolean } | null }[] = [
+  {
+    re: new RegExp(`(?<![\\p{L}])(${MON})\\.?\\s*[-–—]\\s*(${MON})\\.?\\s*,?\\s*(${YEAR})`, "u"),
+    read: (m) => {
+      const y = Number(m[3]);
+      const [a, b] = [MONTH_NUM.get(m[1])!, MONTH_NUM.get(m[2])!];
+      return b >= a ? { start: `${y}-${pad(a)}`, end: `${y}-${pad(b)}`, yearOnly: false } : null;
+    },
+  },
+  {
+    re: new RegExp(`(?<![\\p{L}])(?:vara|in vara|summer|vacanta de vara)\\s+(?:lui\\s+|of\\s+)?(${YEAR})`, "u"),
+    read: (m) => ({ start: `${m[1]}-06`, end: `${m[1]}-08`, yearOnly: false }),
+  },
+  {
+    re: new RegExp(`(?<!\\d)(${YEAR})\\s*/\\s*((?:19|20)?\\d{2})(?!\\d)`, "u"),
+    read: (m) => {
+      const a = Number(m[1]);
+      const b = m[2].length === 2 ? Math.floor(a / 100) * 100 + Number(m[2]) : Number(m[2]);
+      return b === a + 1 ? { start: `${a}-09`, end: `${b}-06`, yearOnly: false } : null;
+    },
+  },
+  {
+    re: new RegExp(`(?<!\\d)(${YEAR})\\s*[-–—]\\s*(\\d{2})(?![\\d./])`, "u"),
+    read: (m) => {
+      const a = Number(m[1]);
+      const b = Math.floor(a / 100) * 100 + Number(m[2]);
+      return b > a ? { start: `${a}-01`, end: `${b}-12`, yearOnly: true } : null;
+    },
+  },
+];
+
+function shortForm(line: string, folded: string, now: Date): PeriodHit | null {
+  let best: PeriodHit | null = null;
+  for (const { re, read } of SHORT_FORMS) {
+    const m = folded.match(re);
+    if (!m || m.index === undefined || (best && best.index <= m.index)) continue;
+    const r = read(m, now);
+    if (!r || r.start > nowYm(now) || Number(r.start.slice(0, 4)) < 1970) continue;
+    best = { text: line.slice(m.index, m.index + m[0].length), index: m.index, start: r.start, end: r.end, ongoing: false, yearOnly: r.yearOnly, confidence: r.yearOnly ? 0.7 : 0.9 };
+  }
+  return best;
+}
+
+/** A period in a line, if there is a valid one: the first one written, in any of the forms above. */
 export function findPeriod(line: string, now = new Date()): PeriodHit | null {
   const folded = fold(line);
+  const long = fullPeriod(line, folded, now);
+  const short = shortForm(line, folded, now);
+  if (long && short) return short.index < long.index ? short : long;
+  return long ?? short;
+}
+
+function fullPeriod(line: string, folded: string, now: Date): PeriodHit | null {
   const m = folded.match(PERIOD);
   if (!m || m.index === undefined) return null;
   const a = readPoint(m[1]);

@@ -1,0 +1,32 @@
+{
+ "lanes": [
+  "HoReCa:hospitality:11",
+  "Software:software:2"
+ ],
+ "archetype": "Chef-operator",
+ "directions": [
+  "Head Chef|84|",
+  "Customer success în food-tech|79|U",
+  "Private Chef|76|",
+  "Chef R&D / dezvoltare meniuri|74|",
+  "Private chef pe iaht sau în casă privată|72|U",
+  "F&B / Culinary Manager|71|",
+  "Implementare software HoReCa (POS, stocuri)|60|U",
+  "Operațiuni food-tech / dark kitchens|54|U"
+ ],
+ "skills": [
+  "Gătit profesional:10",
+  "Leadership echipă:8",
+  "Bucătărie italiană:8",
+  "Dezvoltare meniuri:7",
+  "Operațiuni bucătărie:7",
+  "Evenimente și banqueting:6",
+  "Bucătărie creativă / fusion:6",
+  "Food cost și reducerea risipei:6",
+  "Relații cu clienții:5",
+  "Paste proaspete:5",
+  "Pește și fructe de mare:5",
+  "Fine dining:5",
+  "Private dining:5"
+ ]
+}

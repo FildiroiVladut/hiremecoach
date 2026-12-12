@@ -26,6 +26,8 @@ export function openQuestions(e: DraftExperience): OpenQuestion[] {
     const c = e.check?.[f];
     if (c && c.confidence < PROBABLY && !out.some((q) => q.field === f)) out.push({ id: `unsure:${f}`, field: f, from: "unsure" });
   }
+  // "Am înțeles așa. Corect?" (E3): one of the five proposals that ask.
+  if (e.occupation?.ask && !e.occupation.confirmed) out.push({ id: "occupation", field: null, from: "ask" });
   if (!e.role.trim() && !out.some((q) => q.field === "role")) out.push({ id: "missing:role", field: "role", from: "missing" });
   if (!e.startYear && !out.some((q) => q.field === "period")) out.push({ id: "missing:period", field: "period", from: "missing" });
   return out;

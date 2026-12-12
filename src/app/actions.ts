@@ -7,12 +7,67 @@ import { buildProfile } from "@/lib/analysis/build";
 import { AnalysisError, analyzeWithClaude, hasClaudeCredentials } from "@/lib/analysis/claude";
 import { demoAnalysis } from "@/lib/analysis/demo";
 import { saveGrouping, saveProfile, saveRoleTier, updateDirection } from "@/lib/profiles";
+import { CV_FILE_MAX, cvMime, storeCvFile } from "@/lib/cvFiles";
 import { repeatedError } from "@/lib/quiz/repeated";
-import { QuizAnswersSchema } from "@/lib/quiz/schema";
+import { OccupationSchema, QuizAnswersSchema } from "@/lib/quiz/schema";
+import type { OccupationGuess, ProvenSkill } from "@/lib/esco/title";
 import { ensureUserId, getUserId } from "@/lib/session";
 import { getResultsLanguage, RESULTS_LANGUAGES, saveResultsLanguage } from "@/lib/settings";
 
 export type SubmitResult = { error: string } | undefined;
+
+/**
+ * Keeps the uploaded CV file (U8) the moment it is read, so "CV vs realitate"
+ * and the download link have it. Returns its id, or null when it can't be kept
+ * (too large, not a PDF / Word file): reading the CV never depends on this.
+ */
+export async function uploadCv(form: FormData): Promise<{ id: string; name: string } | null> {
+  const file = form.get("file");
+  if (!(file instanceof File)) return null;
+  const mime = cvMime(file.name);
+  if (!mime || file.size > CV_FILE_MAX) return null;
+  try {
+    const userId = await ensureUserId();
+    const id = await storeCvFile(userId, { name: file.name, mime, bytes: Buffer.from(await file.arrayBuffer()) });
+    return { id, name: file.name };
+  } catch (error) {
+    console.error("cv upload failed", error);
+    return null;
+  }
+}
+
+const UnderstandSchema = z.object({
+  headline: z.string().max(400).optional(),
+  experiences: z
+    .array(
+      z.object({
+        id: z.string().max(40),
+        kind: z.string().max(20),
+        role: z.string().max(200),
+        organization: z.string().max(200),
+        description: z.string().max(4000).optional(),
+        result: z.string().max(600).optional(),
+        startYear: z.union([z.string(), z.number()]).nullish(),
+        endYear: z.union([z.string(), z.number()]).nullish(),
+        ongoing: z.boolean().optional(),
+        occupation: OccupationSchema.nullish(),
+      }),
+    )
+    .max(60),
+  declared: z.array(z.object({ name: z.string().max(160), quote: z.string().max(200) })).max(120).optional(),
+});
+
+/**
+ * Role → ESCO occupation for each experience (round 5, E2): runs on the server,
+ * where the ESCO index lives, after a CV is read and when a role changes.
+ */
+export async function understandCv(input: z.input<typeof UnderstandSchema>): Promise<{ occupations: Record<string, OccupationGuess>; skills: ProvenSkill[] }> {
+  const parsed = UnderstandSchema.safeParse(input);
+  if (!parsed.success) return { occupations: {}, skills: [] };
+  const [{ understand }, { skillsFromCv }] = await Promise.all([import("@/lib/esco/understand"), import("@/lib/esco/skills")]);
+  const occupations = understand(parsed.data);
+  return { occupations, skills: skillsFromCv(parsed.data, occupations) };
+}
 
 /** Phase 1 → 2: validate the quiz, analyze it, save a new profile version, show the results. */
 export async function submitQuiz(raw: unknown): Promise<SubmitResult> {

@@ -5,6 +5,7 @@ import type { PipelineStatus, SkipReason } from "@/lib/db/schema";
 import { getLatestProfile } from "@/lib/profiles";
 import { buildResults } from "@/lib/results";
 import { PACKS } from "@/data/packs";
+import { packsWithEsco } from "@/lib/esco/pack";
 import { loadEsco } from "./esco";
 import { confirmSkill, matchJob, resolveProfile, type JobMatch, type ResolvedProfile } from "./jobMatch";
 import { dbCache, jobById, jobsByKeys, upsertJobs, type JobRow } from "./jobStore";
@@ -117,24 +118,26 @@ export async function profileFor(userId: string) {
   if (!data) return null;
   const esco = loadEsco();
   const quiz = data.profile.quizAnswers;
-  const packs = pickPacks({ domains: quiz.domains }, PACKS);
+  // A profession without a hand pack searches with an ESCO pack of the person's occupations (round 5, E7).
+  const searchPacks = packsWithEsco(PACKS, quiz.domains, quiz.experiences.flatMap((e) => (e.occupation ? [e.occupation.id] : [])));
+  const packs = pickPacks({ domains: quiz.domains }, searchPacks);
   // The pull the map shows (estimated or set by the person), so a saved job sits where its role does.
   const roles = buildResults(data).roles;
   const directions = roles.map((r) => ({ role: r.role, interest: r.pull, estimatedInterest: r.pull }));
-  const profile = resolveProfile(jobProfileOf({ quiz, skills: data.skills, directions }, PACKS, esco), PACKS, esco);
+  const profile = resolveProfile(jobProfileOf({ quiz, skills: data.skills, directions }, searchPacks, esco), searchPacks, esco);
   const top = data.directions.find((d) => d.confirmed) ?? data.directions[0] ?? null;
   // G2: Plan A is searched first, Plan B when A is thin. No plan at all (no directions): D1 as before.
-  const tiers = tiersFor(quiz.goals.targetRoles, roles, PACKS);
-  const planA = planRoles(roles, tiers, "A", PACKS);
-  const planB = planRoles(roles, tiers, "B", PACKS);
+  const tiers = tiersFor(quiz.goals.targetRoles, roles, searchPacks);
+  const planA = planRoles(roles, tiers, "A", searchPacks);
+  const planB = planRoles(roles, tiers, "B", searchPacks);
   // G3: per language too. Romanian sources get RO + EN titles; abroad and remote boards English ones.
-  const planQ = (plan: Tier, lang: QueryLang) => (plan === "A" && !planA.length ? buildQueries(roles, PACKS, undefined, lang) : buildPlanQueries(roles, PACKS, { tiers, plan, lang }));
+  const planQ = (plan: Tier, lang: QueryLang) => (plan === "A" && !planA.length ? buildQueries(roles, searchPacks, undefined, lang) : buildPlanQueries(roles, searchPacks, { tiers, plan, lang }));
   const queries = { A: { ro: planQ("A", "ro"), en: planQ("A", "en") }, B: { ro: planQ("B", "ro"), en: planQ("B", "en") } };
   const plans = { A: planA.length ? planNames(planA) : searchRoles(roles), B: planNames(planB) };
   const searched = plans.A;
   const minSalary = quiz.about.minSalary;
   // Plan B's fields are not "too far": a Data Analyst ad is near when Data Analyst is Plan B.
-  const gate = fieldGate(quiz.domains, roles, [...plans.A, ...plans.B], PACKS, esco);
+  const gate = fieldGate(quiz.domains, roles, [...plans.A, ...plans.B], searchPacks, esco);
   const money = { currency: currencyOf(minSalary), floorEur: minSalary.amount > 0 ? monthlyEur(minSalary) : 0, city: romanianCity(profile.place.city) };
   return { data, packs, profile, gate, searched, plans, queries, money, topRole: top?.role ?? null, scope: { ...DEFAULT_SCOPE, ...(quiz.goals.jobScope ?? {}), ro: true as const } };
 }

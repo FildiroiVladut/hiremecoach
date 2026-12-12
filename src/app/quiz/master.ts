@@ -172,6 +172,7 @@ export function blockFrom(entries: SourceEntry[], prev: DraftExperience): DraftE
     facts: c.facts,
     recognitions: c.recognitions,
     container: c.container,
+    ...(c.secondedFrom ? { secondedFrom: c.secondedFrom } : {}),
     fromCv: entries.some((e) => !isTextSource(e.source)),
     check,
     sources: [...new Set(entries.map((e) => e.source))],
@@ -642,7 +643,13 @@ export function sourceId(d: Pick<Draft, "sources">, prefix: "cv" | "li" | "txt" 
 export function addCv(
   d: Draft,
   data: CvImport,
-  { label, fileName, pdf = null, now = new Date() }: { label: string; fileName?: string; pdf?: { name: string; base64: string } | null; now?: Date },
+  {
+    label,
+    fileName,
+    pdf = null,
+    fileId,
+    now = new Date(),
+  }: { label: string; fileName?: string; pdf?: { name: string; base64: string } | null; fileId?: string | null; now?: Date },
 ): Added {
   const kind = data.source === "linkedin" ? "linkedin" : "cv";
   const id = sourceId(d, kind === "linkedin" ? "li" : "cv");
@@ -673,11 +680,27 @@ export function addCv(
       ...added.draft,
       about: { ...d.about, languages: d.about.languages.length ? d.about.languages : parseLanguages(data.languages) },
       skills: [...d.skills, ...skills],
-      cv: pdf && !d.cv.pdfBase64 ? { ...d.cv, pdfName: pdf.name, pdfBase64: pdf.base64 } : { ...d.cv, text: d.cv.text.trim() || data.text },
+      cv: {
+        // The text always, the PDF too when there is one (U8): "CV vs realitate" compares the text, never an empty one.
+        ...d.cv,
+        text: d.cv.text.trim() || data.text,
+        ...(pdf && !d.cv.pdfBase64 ? { pdfName: pdf.name, pdfBase64: pdf.base64 } : {}),
+        ...(fileId && !d.cv.fileId ? { fileId } : {}),
+        // What the CV says about the person as a whole fills an empty slot only (U7): headline, profile paragraph, skills section.
+        ...(!d.cv.headline && data.headline ? { headline: data.headline } : {}),
+        ...(!d.cv.summary && data.summary ? { summary: data.summary } : {}),
+        ...(data.declared?.length ? { declared: mergeDeclared(d.cv.declared ?? [], data.declared) } : {}),
+      },
       cvIssues: [...d.cvIssues.filter((i) => i.type === "no-summary"), ...issues],
       cvSource: data.source,
     },
   };
+}
+
+/** Skills section items of several CVs, once each by name. */
+function mergeDeclared(a: NonNullable<Draft["cv"]["declared"]>, b: NonNullable<Draft["cv"]["declared"]>) {
+  const seen = new Set(a.map((x) => x.name.toLowerCase()));
+  return [...a, ...b.filter((x) => !seen.has(x.name.toLowerCase()))].slice(0, 40);
 }
 
 /** The whole CV in one call: "replace" starts the timeline over, "add" keeps what's there. */
@@ -714,11 +737,22 @@ export function overlapsFor(d: Draft, id: string, now = new Date()): DraftExperi
       b.kind !== "curs" &&
       !a.parallelWith?.includes(b.id) &&
       !b.parallelWith?.includes(a.id) &&
+      !secondedPair(a, b) &&
       !onlySharedYear(periodOfBlock(a)!, periodOfBlock(b)!, now) &&
       realOverlap(a, b, spans.get(a.id) ?? null, spans.get(b.id) ?? null),
   );
 }
 
+
+/** A secondment and the firm that sent the person run in parallel by nature: never asked. */
+export function secondedPair(a: Pick<DraftExperience, "organization" | "secondedFrom">, b: Pick<DraftExperience, "organization" | "secondedFrom">): boolean {
+  const from = (x: typeof a, y: typeof a) => {
+    const s = normOrg(x.secondedFrom ?? "");
+    const o = normOrg(y.organization);
+    return !!s && !!o && (o.includes(s) || s.includes(o));
+  };
+  return from(a, b) || from(b, a);
+}
 
 /** "Yes, in parallel": stored on both blocks, so neither asks again. */
 export function markParallel(d: Draft, a: string, b: string): Draft {

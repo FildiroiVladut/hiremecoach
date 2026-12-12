@@ -1,0 +1,11 @@
+[
+  { "organization": "Autodrom Nord SRL", "title": "Tehnician diagnoză / Diagnostic Technician", "start": "2021-05", "end": null },
+  { "organization": "Service RapidCar SRL", "title": "Mecanic auto", "start": "2018-03", "end": "2021-04" },
+  { "organization": "Werkstatt Bauer GmbH", "title": "Kfz-Mechatroniker", "start": "2016-10", "end": "2018-01" },
+  { "organization": "Service Doi Frați SRL", "title": "Mecanic și vulcanizare", "start": "2013-01", "end": "2016-12" },
+  { "organization": "Expres Colet SRL", "title": "Curier", "start": "2012-01", "end": "2013-12" },
+  { "organization": "Service Auto Moldovan", "title": "Ucenic mecanic auto", "start": "2010-01", "end": "2012-12" },
+  { "organization": "Pizzeria Bella Napoli", "title": "Ajutor de bucătar", "start": "2009-06", "end": "2009-08" },
+  { "organization": "Dacia Mioveni", "title": "Practică (atelier reparații)", "start": "2009-01", "end": "2009-12" },
+  { "organization": "Liceul Tehnologic Auto Pitești", "title": "Mecanic auto, calificare nivel 3", "start": "2006-01", "end": "2010-12" }
+]

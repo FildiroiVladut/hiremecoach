@@ -2,6 +2,7 @@ import type { CvDraft } from "@/lib/tailor/cv";
 import type { Letter } from "@/lib/tailor/letter";
 import type { CvStyle } from "@/lib/tailor/style";
 import {
+  customType,
   boolean,
   index,
   integer,
@@ -14,7 +15,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { QuizAnswers } from "@/lib/quiz/schema";
+import type { StoredQuiz } from "@/lib/quiz/schema";
 import type { FitParts, RequiredSkill } from "@/lib/scoring/fit";
 import type { ParsedJob } from "@/lib/jobs/parse";
 import type { SourcedJob } from "@/lib/jobs/sources/types";
@@ -34,13 +35,34 @@ export const users = pgTable("users", {
   resultsLanguage: text("results_language").$type<"ro" | "en">(),
 });
 
+/** Raw bytes (Postgres bytea): node Buffer in, Buffer out. */
+const bytea = customType<{ data: Buffer; driverData: Buffer | Uint8Array }>({
+  dataType: () => "bytea",
+  fromDriver: (v) => Buffer.from(v),
+});
+
+/** The CV file the person uploaded (PDF or Word), once per distinct file: "CV vs realitate" and the download link read it. */
+export const cvFiles = pgTable(
+  "cv_files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    mime: text("mime").notNull(),
+    bytes: bytea("bytes").notNull(),
+    sha256: text("sha256").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("cv_files_user_sha").on(t.userId, t.sha256)],
+);
+
 /** Every quiz submission is a new version, so the profile's evolution stays visible. */
 export const profiles = pgTable("profiles", {
   id: serial("id").primaryKey(),
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   version: integer("version").notNull(),
   /** Quiz answers without the CV PDF bytes. */
-  quizAnswers: jsonb("quiz_answers").$type<Omit<QuizAnswers, "cv"> & { cv: { text: string; pdfName: string | null } }>().notNull(),
+  quizAnswers: jsonb("quiz_answers").$type<StoredQuiz>().notNull(),
   summary: text("summary").notNull(),
   strengths: jsonb("strengths").$type<string[]>().notNull(),
   gaps: jsonb("gaps").$type<{ gap: string; howToClose: string }[]>().notNull(),

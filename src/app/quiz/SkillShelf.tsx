@@ -5,7 +5,8 @@ import { PACKS } from "@/data/packs";
 import { skillRo } from "@/lib/labels";
 import type { Draft, DraftExperience, DraftSkill } from "./draft";
 import { LikedBars } from "./editor";
-import { applyProposals, farFromEvidence, skillEvidence, suggestSkills } from "./skills";
+import { applyProposals, farFromEvidence, mainConcept, skillEvidence, suggestSkills } from "./skills";
+import { SOURCE_CHIP, type ProvenSkill } from "@/lib/esco/title";
 
 /**
  * "Raftul" (B3): the skills step as a deck. One skill at a time, its evidence
@@ -263,6 +264,8 @@ export function SkillShelf({ draft, onChange }: { draft: Draft; onChange: (d: Dr
         </div>
       )}
 
+      <FromCv draft={draft} onChange={onChange} />
+
       {suggestions.length > 0 && (
         <p className="m-0 text-sm text-muted">
           Poate și:{" "}
@@ -358,5 +361,50 @@ function SkillEditor({
         </button>
       </div>
     </form>
+  );
+}
+
+/**
+ * "Din CV-ul tău" (round 5, E4): the skills the CV shows, each with its source
+ * chip and the line that shows it. The person adds or dismisses each; nothing
+ * counts as proven without its quote.
+ */
+function FromCv({ draft, onChange }: { draft: Draft; onChange: (d: Draft) => void }) {
+  const [all, setAll] = useState(false);
+  const taken = new Set(draft.skills.flatMap((s) => [s.name.trim().toLowerCase(), mainConcept(s.name)]).filter(Boolean));
+  const open = (draft.escoSkills ?? []).filter((s) => !draft.escoDismissed?.includes(s.id) && !taken.has(s.name.toLowerCase()) && !taken.has(mainConcept(s.name) ?? "\u0000"));
+  if (!open.length) return null;
+  const shown = all ? open : open.slice(0, 8);
+  const add = (s: ProvenSkill) =>
+    onChange({ ...draft, skills: [...draft.skills, { name: s.name, years: "", selfRating: null, source: s.source, quote: s.quote, ...(s.experiences[0] ? { from: s.experiences[0] } : {}) }] });
+  const dismiss = (s: ProvenSkill) => onChange({ ...draft, escoDismissed: [...(draft.escoDismissed ?? []), s.id] });
+  return (
+    <section aria-label="Din CV-ul tău" className="flex flex-col gap-1">
+      <p className="caption m-0">Din CV-ul tău · {open.length}</p>
+      <ul className="m-0 flex list-none flex-col p-0">
+        {shown.map((s) => (
+          <li key={s.id} className="flex items-start gap-3 border-t border-line py-2">
+            <span className="mt-0.5 shrink-0 font-mono text-[9px] tracking-[.08em] text-muted">{SOURCE_CHIP[s.source]}</span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-[14px] text-bone">{s.name}</span>
+              <span className="truncate font-mono text-[10px] text-muted" title={s.quote}>
+                „{s.quote}”
+              </span>
+            </span>
+            <button type="button" className="chip !min-h-7 !text-[10px]" onClick={() => add(s)} aria-label={`Adaugă ${s.name}`}>
+              + Adaugă
+            </button>
+            <button type="button" className="chip !min-h-7 !text-[10px]" onClick={() => dismiss(s)} aria-label={`Nu, fără ${s.name}`}>
+              ✕
+            </button>
+          </li>
+        ))}
+      </ul>
+      {open.length > shown.length && (
+        <button type="button" className="self-start font-mono text-[10px] text-muted underline underline-offset-4" onClick={() => setAll(true)}>
+          Arată toate {open.length}
+        </button>
+      )}
+    </section>
   );
 }

@@ -9,13 +9,71 @@ const splitList = (line: string) => {
   const body = line
     .replace(/^[^:]{2,30}:\s*/, "") // "Tehnic: Python, SQL"
     .replace(new RegExp(`\\s*[-–:]\\s*(${LEVEL})\\b`, "gi"), ""); // "Python - mediu"
-  const parts = /[·•|▪●]/.test(body) ? body.split(/\s*[·•|▪●]\s*/) : body.split(/\s*[,;]\s*|\s+-\s+/);
+  const parts = /[·•|▪●]/.test(body) ? outsideBrackets(body, /\s*[·•|▪●]\s*/) : outsideBrackets(body, /\s*[,;]\s*|\s+-\s+/);
   return parts
-    .map((s) => s.replace(BULLET, "").replace(/\s*[(\[].*?[)\]]\s*/g, " ").trim())
+    .map((s) => s.replace(BULLET, "").replace(/\s*[(\[].*?[)\]]\s*/g, " ").replace(/[.\s]+$/, "").trim())
     .filter((s) => s.length >= 2 && s.length <= 50 && !/^\d+$/.test(s) && !new RegExp(`^(${LEVEL})$`, "i").test(s));
 };
 
+/** "arbitraj internațional (ICC, LCIA, CCIR), FIDIC" → never split inside the brackets. */
+function outsideBrackets(s: string, sep: RegExp): string[] {
+  const masked = s.replace(/\([^()]*\)|\[[^\]]*\]/g, (m) => "\u0000".repeat(m.length));
+  const out: string[] = [];
+  let last = 0;
+  for (const m of masked.matchAll(new RegExp(sep.source, "g"))) {
+    out.push(s.slice(last, m.index));
+    last = m.index! + m[0].length;
+  }
+  out.push(s.slice(last));
+  return out;
+}
+
 const hasListMark = (l: string) => /[·•|▪●,;]/.test(l);
+
+/** A line inside a skills section that is really another section: "Limbi: …", "Languages: …", "Permis B, C". */
+export const LANGUAGE_LINE = /^\s*(?:limbi(?:\s+str[aă]ine)?|languages?|limbi vorbite)\s*:/iu;
+const OTHER_LINE = /^\s*(?:permis|driving licen[cs]e|carnet)\b|^\s*atestat\b/iu;
+const TOOLS_LINE = /^\s*(?:tools?|instrumente|software|programe|aplica[tț]ii|tech(?:nologies)?)\s*:/iu;
+
+/** Lines of a skills section that are skills (not a languages or licence line). */
+export const skillLines = (lines: string[]) => lines.filter((l) => !LANGUAGE_LINE.test(l) && !OTHER_LINE.test(l));
+
+/**
+ * Every item of a skills section with the line it came from (≤ 120 characters,
+ * cut at a word): the quote that shows it is declared. "Tools:" items are tools.
+ */
+export function declaredSkills(lines: string[]): { name: string; quote: string; tool?: boolean }[] {
+  const joined: string[] = [];
+  for (const line of skillLines(lines)) {
+    const last = joined[joined.length - 1];
+    if (last !== undefined && (/[&,\-–/(]$/.test(last) || /^\p{Ll}/u.test(line) || (last.match(/\(/g)?.length ?? 0) > (last.match(/\)/g)?.length ?? 0))) joined[joined.length - 1] = `${last} ${line}`;
+    else joined.push(line);
+  }
+  const out: { name: string; quote: string; tool?: boolean }[] = [];
+  const seen = new Set<string>();
+  for (const line of joined) {
+    const tool = TOOLS_LINE.test(line);
+    for (const name of splitList(line)) {
+      const k = name.toLowerCase();
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push({ name, quote: quoteAround(line, name), ...(tool ? { tool } : {}) });
+    }
+  }
+  return out.slice(0, 40);
+}
+
+/** ≤ 120 characters of the line around a phrase, cut at words. */
+export function quoteAround(line: string, phrase: string, max = 120): string {
+  const text = line.replace(BULLET, "").replace(/\s+/g, " ").trim();
+  if (text.length <= max) return text;
+  const at = Math.max(0, text.toLowerCase().indexOf(phrase.toLowerCase()));
+  let from = Math.max(0, at - Math.floor((max - phrase.length) / 2));
+  from = from > 0 ? text.indexOf(" ", from) + 1 : 0;
+  let cut = text.slice(from, from + max);
+  if (from + max < text.length) cut = cut.slice(0, cut.lastIndexOf(" "));
+  return `${from > 0 ? "…" : ""}${cut.trim()}${from + max < text.length ? "…" : ""}`;
+}
 
 /**
  * A skills section: joins wrapped lines, skips group labels ("Cuisine" above a

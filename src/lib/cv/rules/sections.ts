@@ -18,7 +18,21 @@ const headingKey = (text: string) =>
     .replace(/\s*&\s*/g, " and ")
     .replace(/\s+si\s+/g, " si ");
 
-export const sectionOf = (text: string): Section | null => DICT.get(headingKey(text)) ?? null;
+/**
+ * A heading may hold two languages: "EDUCAȚIE / EDUCATION", "Skills | Competențe",
+ * "PROFIL · PROFILE". Either half names the section; the whole line is tried first.
+ */
+export const sectionOf = (text: string): Section | null => {
+  const whole = DICT.get(headingKey(text));
+  if (whole) return whole;
+  const halves = text.split(/\s+\/\s+|\s*\|\s*|\s+·\s+/).filter((h) => h.trim());
+  if (halves.length < 2) return null;
+  for (const h of halves) {
+    const s = DICT.get(headingKey(h));
+    if (s) return s;
+  }
+  return null;
+};
 
 export interface HeadingScore {
   score: number;

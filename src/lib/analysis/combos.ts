@@ -1,5 +1,6 @@
 import COMBO_DATA from "@/data/packs/combos.json";
-import { DOMAIN_IDS, type DomainId } from "@/lib/quiz/domains";
+import { DOMAIN_IDS } from "@/lib/quiz/domains";
+import type { FieldId } from "@/data/esco/fields";
 import type { QuizAnswers } from "@/lib/quiz/schema";
 import { laneFor } from "@/lib/cv/lanes";
 import { DEMAND_LEVELS, findSkill, SENIORITIES } from "@/lib/scoring/fit";
@@ -36,7 +37,7 @@ export const MAX_COMBOS = 2;
 export { isComboRole } from "./comboRoles";
 
 /** Dial fields the person picked and has paid work in. */
-export function fieldsWithEvidence(quiz: Pick<QuizAnswers, "domains" | "experiences">): DomainId[] {
+export function fieldsWithEvidence(quiz: Pick<QuizAnswers, "domains" | "experiences">): FieldId[] {
   const worked = new Set(quiz.experiences.filter((e) => e.kind !== "curs").map((e) => laneFor(e)));
   return quiz.domains.filter((d) => worked.has(d));
 }

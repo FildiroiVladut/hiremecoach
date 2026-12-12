@@ -1,5 +1,6 @@
 "use client";
 
+import { OccupationProposal } from "./OccupationProposal";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { strongestFact } from "@/lib/cv/facts";
 import type { Lang } from "@/lib/cv/freetext";
@@ -189,6 +190,7 @@ export function SpecSheet({
               ))}
             </div>
           )}
+          <OccupationProposal role={exp.role} occupation={exp.occupation} onChange={(occupation) => onChange({ occupation })} />
         </Tile>
 
         <Tile n={2} name="Tip" {...tile("kind")} place="lg:col-start-2 lg:row-start-1">
@@ -234,6 +236,9 @@ export function SpecSheet({
             aria-label="Oraș"
             onChange={(e) => onChange({ location: e.target.value })}
           />
+          {exp.secondedFrom !== undefined && (
+            <p className="m-0 font-mono text-[9px] uppercase tracking-[.08em] text-muted">Detașare{exp.secondedFrom ? ` de la ${exp.secondedFrom}` : ""}</p>
+          )}
           {quote && <p className="label m-0 !text-[9px] !text-bone">✓ Preluat din ce ai scris</p>}
           {quote && <Quote q={quote} />}
           {!exp.organization && (

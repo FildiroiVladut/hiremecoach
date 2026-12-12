@@ -54,7 +54,9 @@ const decode = (s: string) =>
 /** Word: paragraphs from mammoth's HTML. A heading style or a paragraph all in bold counts as bold. */
 export async function readDocx(data: ArrayBuffer): Promise<CvDocument> {
   const mammoth = await import("mammoth");
-  const { value: html } = await mammoth.convertToHtml({ arrayBuffer: data } as Parameters<typeof mammoth.convertToHtml>[0]);
+  // mammoth reads `arrayBuffer` in the browser build and `buffer` in Node (tests, server): pass the one that fits.
+  const input = typeof window === "undefined" && typeof Buffer !== "undefined" ? { buffer: Buffer.from(data) } : { arrayBuffer: data };
+  const { value: html } = await mammoth.convertToHtml(input as Parameters<typeof mammoth.convertToHtml>[0]);
   const lines: Line[] = [];
   const blocks = html.match(/<(h[1-6]|p|li)[^>]*>[\s\S]*?<\/\1>/g) ?? [];
   for (const block of blocks) {

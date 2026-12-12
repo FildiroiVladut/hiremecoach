@@ -1,0 +1,123 @@
+[
+ {
+  "kind": {
+   "value": "freelance",
+   "confidence": 0.85,
+   "candidates": []
+  },
+  "title": "Private Chef",
+  "organization": "Freelance",
+  "start": "2026-01",
+  "end": null
+ },
+ {
+  "kind": {
+   "value": "stagiu",
+   "confidence": 0.85,
+   "candidates": []
+  },
+  "title": "Chef de Partie",
+  "organization": "Fine-dining placements",
+  "start": "2026-01",
+  "end": "2026-12"
+ },
+ {
+  "kind": {
+   "value": "job",
+   "confidence": 0.8,
+   "candidates": []
+  },
+  "title": "Sous Chef",
+  "organization": "Forno Verde",
+  "start": "2025-01",
+  "end": "2026-12"
+ },
+ {
+  "kind": {
+   "value": "job",
+   "confidence": 0.8,
+   "candidates": []
+  },
+  "title": "Head Chef",
+  "organization": "Pescaria",
+  "start": "2024-01",
+  "end": "2025-12"
+ },
+ {
+  "kind": {
+   "value": "job",
+   "confidence": 0.8,
+   "candidates": []
+  },
+  "title": "Head Chef",
+  "organization": "Mornings, Lakeside Country Club",
+  "start": "2022-01",
+  "end": "2024-12"
+ },
+ {
+  "kind": {
+   "value": "job",
+   "confidence": 0.8,
+   "candidates": []
+  },
+  "title": "Executive & Head Chef",
+  "organization": "Lotus",
+  "start": "2021-01",
+  "end": "2022-12"
+ },
+ {
+  "kind": {
+   "value": "job",
+   "confidence": 0.8,
+   "candidates": []
+  },
+  "title": "Head Chef",
+  "organization": "Petit Bistro",
+  "start": "2020-01",
+  "end": "2021-12"
+ },
+ {
+  "kind": {
+   "value": "job",
+   "confidence": 0.8,
+   "candidates": []
+  },
+  "title": "Chef de Partie",
+  "organization": "Origami",
+  "start": "2017-01",
+  "end": "2020-12"
+ },
+ {
+  "kind": {
+   "value": "job",
+   "confidence": 0.8,
+   "candidates": []
+  },
+  "title": "Cook",
+  "organization": "Tavola",
+  "start": "2017-01",
+  "end": "2020-12"
+ },
+ {
+  "kind": {
+   "value": "job",
+   "confidence": 0.8,
+   "candidates": []
+  },
+  "title": "Line Cook",
+  "organization": "Grill House",
+  "start": "2017-01",
+  "end": "2020-12"
+ },
+ {
+  "kind": {
+   "value": "curs",
+   "confidence": 0.9,
+   "candidates": []
+  },
+  "title": "Bachelor's, Economic Informatics",
+  "organization": "Bucharest University of Economic Studies",
+  "start": "2018-01",
+  "end": "2018-12"
+ }
+]
