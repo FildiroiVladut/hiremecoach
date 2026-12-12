@@ -78,7 +78,6 @@ function scoreFragment(f: Fragment, section: Section, know: Knowledge): Scores {
 
 // Lowercase "la" only: "La Ripa" is a restaurant, "bucătar la Grano" a connector.
 const CONNECTOR = /\s+(?:[Aa]t|AT|@|la|în cadrul|in cadrul)\s+/;
-const STRONG_SEP = /\s+[—–\-/]\s+|\s*[|·]\s*/;
 const DASH_SEP = /(\s+[—–\-/]\s+)/;
 
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
@@ -398,9 +397,9 @@ function pickSummary(sentences: string[]): string {
  * intern", "audit intern"): only "intern" as the role word itself counts.
  */
 const STAGE_WORDS =
-  /\bplacements?\b|\bstag(?:e|iu|iul|ii)\b|\bstagiar|\binternship|^intern\b|[—–|,·:]\s*intern\b|\bintern\s+(?:la|at|@)\s|\bstage in\b|summer season|sezonul de var|\btrainee(?:ship)?\b|vacation (?:scheme|placement)|summer associate|\bclerkship|\bpractic[aă]\b|\bpractica de vara\b|\bucenic|\bapprentice/i;
+  /\bplacements?\b|\bstag(?:e|iu|iul|ii)\b|\bstagiar|\binternship|^intern\b|[—–|,·:]\s*intern\b|\bintern\s+(?:la|at|@)\s|\bstage in\b|summer season|sezonul de var|\btrainee(?:ship)?\b|vacation (?:scheme|placement)|summer associate|\bclerkship|\bpractic[aă](?![\p{L}])|\bucenic|\bapprentice/iu;
 const NOT_STAGE = /medic rezident|resident (?:doctor|physician)|\brezident\b/i;
-const SECONDMENT = /\bsecondment\b|\bseconded\b|\bdeta[sș]are\b|\bdeta[sș]at[ăa]?\b|\bsent over by\b|\btrimis[ăa]? de\b/i;
+const SECONDMENT = /\bsecondment\b|\bseconded\b|\bdeta[sș]are(?![\p{L}])|\bdeta[sș]at[ăa]?(?![\p{L}])|\bsent over by\b|\btrimis[ăa]? de\b/iu;
 const SECONDED_FROM = /(?:sent over by|seconded (?:from|by)|on secondment from|trimis[ăa]? de(?: la)?|deta[sș]at[ăa]? de la|deta[sș]are de la)\s+(.+?)(?=\s+(?:under|pe|for|to|în|in|as|ca|la|unde|where)\b|[.;(]|$)/iu;
 
 /** The firm a secondment came from, when the text names it. */
@@ -434,8 +433,18 @@ interface Anchor {
 
 const isShortLine = (t: string) => t.length < 90 && !/[.;]$/.test(t);
 
+/** Drops an empty "()" and a bracket left open or closed alone at the end once the period is cut out. */
+function balance(s: string): string {
+  let t = s.replace(/\(\s*\)/g, " ").trim();
+  const open = (t.match(/\(/g) ?? []).length;
+  const close = (t.match(/\)/g) ?? []).length;
+  if (open > close) t = t.replace(/\(\s*$/, "");
+  if (close > open) t = t.replace(/\)\s*$/, "");
+  return t;
+}
+
 /** A line that names a traineeship first: "Stagiu clinic: Spitalul X (vara 2013)." is an entry of its own. */
-export const STAGE_START = /^[•\-–*\s]*(?:stagiu|stagiul|practic[aă]|internship|erasmus internship|vacation scheme|summer internship|traineeship)\b/iu;
+export const STAGE_START = /^[•\-–*\s]*(?:stagiu|stagiul|practic[aă]|internship|erasmus internship|vacation scheme|summer internship|traineeship)(?![\p{L}])/iu;
 
 /**
  * A period that belongs to the sentence around it, not a header: in brackets
@@ -444,7 +453,7 @@ export const STAGE_START = /^[•\-–*\s]*(?:stagiu|stagiul|practic[aă]|intern
  * container split (split.ts), never as anchors of their own.
  */
 function insideText(text: string, hit: PeriodHit): boolean {
-  if (STAGE_START.test(text)) return false;
+  if (STAGE_START.test(text) && !BULLET.test(text)) return false;
   const before = text.slice(0, hit.index);
   const after = trimPunct(text.slice(hit.index + hit.text.length).replace(/^\s*\)/, ""));
   const inBrackets = (before.match(/\(/g)?.length ?? 0) > (before.match(/\)/g)?.length ?? 0);
@@ -452,7 +461,9 @@ function insideText(text: string, hit: PeriodHit): boolean {
   if (inBrackets && (after.length > 0 || BULLET.test(text) || text.length >= 90)) return true;
   const mid = before.replace(BULLET, "").trim().length > 0 && after.length > 0;
   const bullet = BULLET.test(text) && before.replace(BULLET, "").trim().length > 0;
-  return bullet || (mid && text.length >= 90) || /[.;]\s*$/.test(text) && before.replace(BULLET, "").trim().split(/\s+/).length > 6;
+  // A wrapped line of a paragraph ("hotelului; vara 2005 la BRV Bank …") starts in lower case or holds a ";" before the period.
+  const continued = mid && (/^\p{Ll}/u.test(text.trim()) || before.includes(";"));
+  return bullet || continued || (mid && text.length >= 90 && /[.;]\s*$/.test(text)) || /[.;]\s*$/.test(text) && before.replace(BULLET, "").trim().split(/\s+/).length > 6;
 }
 
 /** Builds entries from tagged lines. */
@@ -477,7 +488,9 @@ export function readEntries(doc: CvDocument, tagged: TaggedLine[], know: Knowled
     }
     if (!hit) continue;
     if (insideText(text, hit)) continue;
-    const rest = trimPunct(stripDuration(text.slice(0, hit.index) + " " + text.slice(hit.index + hit.text.length)).replace(/[()]\s*$/, ""));
+    const restRaw = trimPunct(balance(stripDuration(text.slice(0, hit.index) + " " + text.slice(hit.index + hit.text.length))));
+    // "2019–2021 (part-time)": a note about the period, not a header.
+    const rest = /^\([^()]*\)$/.test(restRaw) ? "" : restRaw;
     anchors.push({ at: t.index, hit, section, rest, above: [], below: [] });
   }
 

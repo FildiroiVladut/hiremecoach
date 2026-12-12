@@ -29,7 +29,57 @@ describe("no HoReCa leaks for CVs outside hospitality", () => {
   }
 });
 
+const entriesOf = async (f: string) => {
+  const { parseDocument } = await import("@/lib/cv/rules");
+  const { readFixture, NOW } = await import("./pipeline");
+  return parseDocument(await readFixture(f), {}, NOW).entries;
+};
+const row = (e: { title: { value: string }; organization: { value: string }; start: string | null; end: string | null; ongoing: boolean; kind: { value: string } }) =>
+  `${e.kind.value}|${e.title.value}|${e.organization.value}|${e.start}|${e.ongoing ? "now" : e.end}`;
+
 describe("the reader (chapter U)", () => {
+  it.each(["avocat-ilinca.pdf", "avocat-ilinca-docx.docx"])("U5: %s splits 'Earlier career' into its 5 roles, each with its own period and kind", async (f) => {
+    const rows = (await entriesOf(f)).map(row);
+    for (const r of [
+      "job|Paralegal|Cabinet Avocat Mihai Ciobanu|2012-01|2014-12",
+      "job|Legal assistant|Ministerul Justiției al Republicii Moldova|2011-06|2011-08",
+      "freelance|Traducător freelance EN/RO/RU||2010-01|2013-12",
+      "stagiu|Vacation scheme|Ashby Marlowe LLP|2015-07|2015-07",
+      "voluntariat|Volunteer adviser|University of Bristol Law Clinic|2014-09|2015-06",
+    ]) expect(rows).toContain(r);
+    expect(rows.some((r) => /Earlier career/.test(r))).toBe(false);
+  });
+
+  it("U4: lawyer kinds and the Northbridge secondment", async () => {
+    const es = await entriesOf("avocat-ilinca.pdf");
+    const by = (t: string) => es.find((e) => e.title.value === t)!;
+    expect(by("Senior Associate").kind.value).toBe("job");
+    expect(by("Avocat stagiar").kind.value).toBe("stagiu");
+    expect(by("Legal team").kind.value).toBe("job");
+    expect(by("Legal team").secondedFrom).toBe("Dumitrescu, Vlad & Asociații");
+  });
+
+  it("U5: engineer splits 'Stagii și începuturi' into 3 roles", async () => {
+    const rows = (await entriesOf("inginer-constructii.txt")).map(row);
+    for (const r of [
+      "stagiu|Practica de vara|Hidroconstructia SA|2013-07|2013-08",
+      "job|Tehnician topograf|Topo Expert SRL|2014-01|2015-12",
+      "stagiu|Erasmus internship|Bouygues Construction|2016-02|2016-04",
+    ]) expect(rows).toContain(r);
+  });
+
+  it("U5: HR promotion block becomes two roles at Telcova; the unmarked BRV Bank summer is a stage", async () => {
+    const rows = (await entriesOf("cv-test-hr-corina-vasilescu-moraru.pdf")).map(row);
+    expect(rows).toContain("job|HR Generalist|Telcova SA|2012-03|2014-05");
+    expect(rows).toContain("job|HR Business Partner|Telcova SA|2014-06|2016-08");
+    expect(rows.find((r) => r.includes("BRV Bank"))).toMatch(/^stagiu\|Stagiu\|BRV Bank\|2005-0[67]\|2005-08$/);
+  });
+
+  it("U4: nurse 'Stagiu clinic' and mechanic's Dacia practice are stages", async () => {
+    expect((await entriesOf("asistenta-medicala.txt")).map(row)).toContain("stagiu|Stagiu clinic|Spitalul de Pediatrie Iași|2013-06|2013-08");
+    expect((await entriesOf("cv-test-mecanic-sorin-tanase.pdf")).map(row)).toContain("stagiu|Practică|Dacia Mioveni|2009-01|2009-12");
+  });
+
   it("U6: the Senior Associate result keeps '2–40 mil. EUR'", async () => {
     const { parseDocument } = await import("@/lib/cv/rules");
     const { readFixture, NOW } = await import("./pipeline");
