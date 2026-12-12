@@ -12,9 +12,9 @@ import { SOURCE_CHIP, type ProvenSkill } from "@/lib/esco/title";
  * "Raftul" (B3): the skills step as a deck. One skill at a time, its evidence
  * under it and what the evidence says as a ghost bar; the person answers with
  * the same five bars as "Cât ți-a plăcut" (or keys 1–5). Each answer lands in a
- * small wall at the bottom. Del = not mine, → = skip. Years are not edited
- * here: they come from the experiences. A tile of the wall opens an editor in
- * place (name, level, proof, delete); under the wall, "Poate și" offers up to
+ * small grid at the bottom. Del = not mine, → = skip. Years are not edited
+ * here: they come from the experiences. A tile of the grid opens an editor in
+ * place (name, level, proof, delete); under the grid, "Poate și" offers up to
  * five skills from the person's own fields (r4 E5).
  */
 
@@ -220,9 +220,9 @@ export function SkillShelf({ draft, onChange }: { draft: Draft; onChange: (d: Dr
         )}
       </div>
 
-      {/* The wall being built: one tile per skill, filled to the answer. A click opens the tile's editor in place. */}
+      {/* The grid being built: one tile per skill, filled to the answer. A click opens the tile's editor in place. */}
       {skills.length > 0 && (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-[3px] sm:grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))]" aria-label="Zidul tău, pe măsură ce răspunzi">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-[3px] sm:grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))]" aria-label="Skillurile tale, pe măsură ce răspunzi">
           {skills.map((x, j) =>
             editing === j ? (
               <SkillEditor

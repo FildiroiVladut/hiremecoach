@@ -314,3 +314,17 @@ describe("the analysis for any profession (chapter P)", () => {
   });
 });
 
+
+describe("Amprenta ta on real CVs", () => {
+  it("lawyer: legal skills only, Arbitraj internațional with Rol + Diplomă + CV, FIDIC underrated at 2/5", async () => {
+    const { ratingsOf, withMarks, radarOf, isUnder } = await import("@/lib/amprenta");
+    const r = analyse(await draftOf(["avocat-ilinca.pdf"]));
+    const all = withMarks(ratingsOf(r.results.skills, r.quiz.experiences, r.quiz.cv.text ?? ""), []);
+    const { spokes } = radarOf(all);
+    expect(JSON.stringify(spokes.map((s) => s.name))).not.toMatch(HORECA);
+    const arb = all.find((s) => /^arbitraj/i.test(s.name))!;
+    expect([...new Set(arb.evidence.map((e) => e.kind))].sort()).toEqual(["CERT", "CV", "EXP"]);
+    const fidic = all.find((s) => /fidic/i.test(s.name))!;
+    expect(isUnder({ ...fidic, selfRating: 2 })).toBe(true);
+  });
+});

@@ -518,8 +518,15 @@
 @keyframes marker-pop { from { scale: 0.6; opacity: 0; } }
 [data-intro] .fit-seg { animation: seg-in 0.12s ease-out both; }
 @keyframes seg-in { from { opacity: 0; } }
-[data-intro] .wall-fill { animation: wall-fill 0.6s cubic-bezier(0.2, 0.7, 0, 1) both; transform-origin: bottom; }
-@keyframes wall-fill { from { scale: 1 0; } }
+/* Amprenta: the proven shape grows from the centre, then the self-rated one draws in. */
+.amp-proven { animation: amp-grow 0.6s cubic-bezier(0.2, 0.7, 0, 1) both; transform-box: view-box; transform-origin: 300px 300px; }
+.amp-self { animation: amp-fade 0.4s 0.6s both; }
+.amp-diamond { transition: x 0.2s, y 0.2s, width 0.2s, height 0.2s; }
+.amp-flash { animation: amp-flash 1.4s ease-out; }
+.amp-svg-display { font-family: var(--font-display); font-stretch: 62%; font-weight: 800; text-transform: uppercase; }
+@keyframes amp-grow { from { scale: 0; } }
+@keyframes amp-fade { from { opacity: 0; } }
+@keyframes amp-flash { 0%, 40% { filter: brightness(1.25); scale: 1.03; } }
 /* A marker that enters the sweet spot flashes bone once. */
 /* Map markers spring to their place (a snap after a drag, a new fit); while held they follow the pointer. */
 .map-marker { transition: top 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), left 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), scale 0.15s ease-out, box-shadow 0.15s ease-out; }
@@ -527,7 +534,8 @@
 .sweet-flash { animation: sweet-flash 0.6s ease-out; }
 @keyframes sweet-flash { 0% { box-shadow: 0 0 0 0 var(--color-bone); } 40% { box-shadow: 0 0 0 10px rgb(235 232 225 / 0.5), 0 0 28px 6px rgb(235 232 225 / 0.35); } 100% { box-shadow: 0 0 0 16px transparent, 0 0 40px 10px transparent; } }
 @media (prefers-reduced-motion: reduce) {
-  [data-intro] .player-in, [data-intro] .map-marker, [data-intro] .fit-seg, [data-intro] .wall-fill, .sweet-flash { animation: none; }
+  [data-intro] .player-in, [data-intro] .map-marker, [data-intro] .fit-seg, .amp-proven, .amp-self, .amp-flash, .sweet-flash { animation: none; }
+  .amp-diamond { transition: none; }
   .map-marker { transition: none; }
 }
 /* First-visit hint: marker #1 shows it can be dragged (20 px up and back, twice), after the intro pop. */

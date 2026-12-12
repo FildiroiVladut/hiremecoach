@@ -84,7 +84,7 @@ export interface Results {
     fitParts: FitParts;
   }[];
   /** `shown`: the name as the Romanian UI writes it (B4); `name` stays the source's. */
-  skills: { name: string; shown: string; level: number; selfRating: number | null; evidence: string; tag: "Subevaluat" | "Supraevaluat" | null }[];
+  skills: { name: string; shown: string; level: number; selfRating: number | null; evidence: string; experienceKeys: string[]; tag: "Subevaluat" | "Supraevaluat" | null }[];
   strengths: { title: string; detail: string }[];
   gaps: { title: string; detail: string }[];
   /** `target`: the experience to open in the Spec sheet; null opens the master profile. */
@@ -440,6 +440,7 @@ export function buildResults(input: ResultsInput, now = new Date()): Results {
       shown: skillRo(s.name, PACKS),
       ...studiesOnly(s, exps),
       selfRating: s.selfRating,
+      experienceKeys: s.experienceKeys,
       tag: s.calibration === "subevaluat" ? "Subevaluat" : s.calibration === "supraevaluat" ? "Supraevaluat" : null,
     })),
     strengths: strengthsOf(exps, lanes),
