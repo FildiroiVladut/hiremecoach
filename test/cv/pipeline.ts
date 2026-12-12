@@ -11,7 +11,7 @@ import { buildResults } from "@/lib/results";
 import type { DomainId } from "@/lib/quiz/domains";
 import { understand } from "@/lib/esco/understand";
 import { skillsFromCv } from "@/lib/esco/skills";
-import { markProposals } from "@/app/quiz/occupation";
+import { markProposals, withOccupation } from "@/app/quiz/occupation";
 
 /**
  * One CV fixture through the same path as the quiz, without the AI:
@@ -43,7 +43,7 @@ export function understood(d: Draft): Draft {
   const input = { headline: d.cv.headline, experiences: d.experiences.map((e) => ({ ...e, occupation: e.occupation ?? null })), declared: d.cv.declared };
   const guesses = understand(input);
   const escoSkills = skillsFromCv(input, guesses, NOW.getFullYear());
-  return markProposals({ ...d, escoSkills, experiences: d.experiences.map((e) => (guesses[e.id] ? { ...e, occupation: guesses[e.id] } : e)) }, NOW);
+  return markProposals({ ...d, escoSkills, experiences: d.experiences.map((e) => (guesses[e.id] ? withOccupation(e, guesses[e.id]) : e)) }, NOW);
 }
 
 export function analyse(d: Draft) {

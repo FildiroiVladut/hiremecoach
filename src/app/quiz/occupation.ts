@@ -56,3 +56,10 @@ export function markProposals(d: Draft, now = new Date()): Draft {
     experiences: d.experiences.map((e) => (e.occupation && !!e.occupation.ask !== ask.has(e.id) ? { ...e, occupation: { ...e.occupation, ask: ask.has(e.id) } } : e)),
   };
 }
+
+/** The guess, and the lane it puts the block on (E5), unless the person moved the block themselves. */
+export const withOccupation = (e: DraftExperience, occupation: OccupationGuess): DraftExperience => ({
+  ...e,
+  occupation,
+  ...(e.laneLocked || e.kind === "curs" ? {} : { lane: occupation.field }),
+});

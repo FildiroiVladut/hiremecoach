@@ -235,4 +235,17 @@ describe("the profession (chapter E)", () => {
     expect(ma?.source).toBe("declared");
     expect(Math.max(...lawyer.map((s) => s.level))).toBeLessThanOrEqual(4);
   });
+
+  it("E5: lanes follow the occupation's field; the main lane is the field with the most years", async () => {
+    const lawyer = analyse(await draftOf(["avocat-ilinca.pdf"]));
+    expect(lawyer.results.lanes[0].label).toBe("Juridic");
+    expect(lawyer.results.lanes.map((l) => l.domain)).not.toContain("altele");
+    const main = async (f: string) => analyse(await draftOf([f])).results.lanes[0].domain;
+    expect(await main("cv-test-hr-corina-vasilescu-moraru.pdf")).toBe("people");
+    expect(await main("cv-test-mecanic-sorin-tanase.pdf")).toBe("engineering");
+    expect(await main("inginer-constructii.txt")).toBe("construction");
+    expect(await main("asistenta-medicala.txt")).toBe("health");
+    expect(["wellness", "transport", "trades"]).toContain(await main("cv-test-pilot-radu-ilies.pdf"));
+  });
 });
+

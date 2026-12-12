@@ -1,4 +1,4 @@
-import { DOMAINS } from "@/lib/quiz/domains";
+import { FIELDS, fieldById } from "@/data/esco/fields";
 import { fold } from "./rules/text";
 import KEYWORDS from "./dictionaries/domain-keywords.json";
 
@@ -23,7 +23,7 @@ const LANE_NAMES: Record<string, string> = {
   [STUDY_LANE]: "Studii",
 };
 
-export const laneName = (id: string) => LANE_NAMES[id] ?? DOMAINS.find((d) => d.id === id)?.short ?? id;
+export const laneName = (id: string) => LANE_NAMES[id] ?? fieldById(id)?.short ?? id;
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const RULES = Object.entries(KEYWORDS as Record<string, string[]>).map(([lane, words]) => ({
@@ -33,8 +33,12 @@ const RULES = Object.entries(KEYWORDS as Record<string, string[]>).map(([lane, w
 
 const hits = (text: string, pattern: RegExp) => (text ? (fold(text).match(pattern)?.length ?? 0) : 0);
 
-/** The lane an experience belongs on, from its title, organization and sector. */
-export function laneFor(e: { role: string; organization: string; sector?: string }): string {
+/**
+ * The lane an experience belongs on: its ESCO occupation's field when it has
+ * one (round 5, E5), else keywords in its title, organization and sector.
+ */
+export function laneFor(e: { role: string; organization: string; sector?: string; occupation?: { field: string } | null }): string {
+  if (e.occupation?.field) return e.occupation.field;
   let best = OTHER_LANE;
   let top = 0;
   for (const { lane, pattern } of RULES) {
@@ -52,7 +56,7 @@ export function laneFor(e: { role: string; organization: string; sector?: string
  * then the other lanes that hold experiences, "altele" last.
  */
 export function laneOrder(picked: readonly string[], used: readonly string[]): string[] {
-  const wheel = DOMAINS.map((d) => d.id as string);
+  const wheel = FIELDS.map((d) => d.id as string);
   const pickedInOrder = wheel.filter((id) => picked.includes(id));
   const others = wheel.filter((id) => !picked.includes(id) && used.includes(id));
   return [...pickedInOrder, ...others, ...[OTHER_LANE, STUDY_LANE].filter((l) => used.includes(l))];

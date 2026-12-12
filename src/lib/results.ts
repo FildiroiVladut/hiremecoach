@@ -1,7 +1,7 @@
 import { recognitionsOf, type Recognition } from "@/lib/analysis/recognitions";
 import { NO_PROOF } from "@/lib/analysis/build";
 import { LEADERSHIP_TITLE, QUANTITY } from "@/lib/analysis/synonyms";
-import { laneFor, laneName } from "@/lib/cv/lanes";
+import { laneFor, laneName, OTHER_LANE } from "@/lib/cv/lanes";
 import { extractFacts } from "@/lib/cv/facts";
 import { factPhrases } from "@/lib/tailor/factPhrase";
 import { quotable } from "@/lib/tailor/lang";
@@ -105,6 +105,14 @@ const NOUNS: Record<string, { noun: string; plural: string; place: string }> = {
   education: { noun: "Profesor", plural: "profesori", place: "educație" },
   support: { noun: "Ghid", plural: "oameni de suport", place: "suport" },
   marketing: { noun: "Povestitor", plural: "marketeri", place: "marketing" },
+  legal: { noun: "Jurist", plural: "juriști", place: "drept" },
+  health: { noun: "Vindecător", plural: "oameni din sănătate", place: "sănătate" },
+  construction: { noun: "Ziditor", plural: "constructori", place: "construcții" },
+  engineering: { noun: "Inginer", plural: "ingineri", place: "inginerie" },
+  transport: { noun: "Pilot", plural: "oameni din transport", place: "transport" },
+  wellness: { noun: "Atlet", plural: "sportivi", place: "sport" },
+  media: { noun: "Povestitor", plural: "oameni din media", place: "media" },
+  finance: { noun: "Strateg", plural: "financiari", place: "finanțe" },
 };
 const nounOf = (lane: string) => NOUNS[lane] ?? { noun: laneName(lane), plural: "oameni din domeniu", place: laneName(lane).toLowerCase() };
 
@@ -115,16 +123,23 @@ const paid = (e: Experience) => PAID.has(e.kind);
 const orgOf = (e: Experience) => e.organization.split(/\s*,\s*/)[0];
 const titleOf = (e: Experience) => e.role.split(/\s*,\s*/)[0];
 
-/** Paid experiences per lane, largest first. */
-export function lanesOf(exps: Experience[]): Results["lanes"] {
-  const counts = new Map<string, number>();
+/**
+ * Paid experiences per lane, the main one first: the most years of work
+ * (round 5, E5), then the most roles; "Altele" never leads while another lane
+ * has work.
+ */
+export function lanesOf(exps: Experience[], now = new Date().getFullYear()): Results["lanes"] {
+  const counts = new Map<string, { roles: number; years: number }>();
   for (const e of exps.filter(paid)) {
     const lane = laneFor(e);
-    counts.set(lane, (counts.get(lane) ?? 0) + 1);
+    const c = counts.get(lane) ?? { roles: 0, years: 0 };
+    c.roles++;
+    c.years += Math.max(0.5, (e.endYear ?? now) - e.startYear);
+    counts.set(lane, c);
   }
   return [...counts]
-    .sort((a, b) => b[1] - a[1])
-    .map(([domain, roles]) => ({ domain, label: laneName(domain), roles }));
+    .sort((a, b) => Number(a[0] === OTHER_LANE) - Number(b[0] === OTHER_LANE) || b[1].years - a[1].years || b[1].roles - a[1].roles)
+    .map(([domain, c]) => ({ domain, label: laneName(domain), roles: c.roles }));
 }
 
 /**
