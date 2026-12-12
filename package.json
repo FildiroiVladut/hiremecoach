@@ -10,6 +10,7 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "cv:accuracy": "vitest run --config vitest.accuracy.mts accuracy",
+    "etalon": "vitest run --config vitest.etalon.mts",
     "cv:esco": "node scripts/build-esco.ts",
     "geo:build": "node scripts/build-geo.ts"
   },
