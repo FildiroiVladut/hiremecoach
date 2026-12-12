@@ -1,4 +1,5 @@
 import type { ExperienceKind, QuizAnswers } from "@/lib/quiz/schema";
+import type { OccupationGuess } from "@/lib/esco/title";
 import type { Fact } from "@/lib/cv/facts";
 import type { Field } from "@/lib/cv/rules";
 import type { Source } from "@/lib/cv/entry";
@@ -69,6 +70,8 @@ export interface DraftExperience {
   container?: boolean;
   /** A secondment: the firm that sent the person ("Dumitrescu, Vlad & Asociații"). */
   secondedFrom?: string;
+  /** The ESCO occupation (round 5, E2), from understandCv or the person's answer. */
+  occupation?: OccupationGuess;
 }
 
 export type EditedField = "kind" | "role" | "organization" | "location" | "period" | "description";
@@ -323,6 +326,7 @@ export function toAnswers(d: Draft): QuizAnswers {
       ...(e.facts?.length ? { facts: e.facts } : {}),
       ...(e.metricProposed ? { metricProposed: true } : {}),
       ...(e.secondedFrom ? { secondedFrom: e.secondedFrom } : {}),
+      ...(e.occupation ? { occupation: e.occupation } : {}),
       enjoyment: e.enjoyment,
       ...(d.sources?.length ? { inCv: inCvFile(d, e) } : {}),
     })),

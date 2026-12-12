@@ -7,6 +7,7 @@ import type { Source } from "@/lib/cv/entry";
 import { laneName, laneOrder, OTHER_LANE, STUDY_LANE } from "@/lib/cv/lanes";
 import { BlockPanel } from "./BlockPanel";
 import { SpecSheet } from "./SpecSheet";
+import { useOccupations } from "./useOccupations";
 import { useCountUp } from "./editor";
 import { Deck } from "./Deck";
 import { langOf } from "@/lib/cv/activities";
@@ -119,6 +120,7 @@ export function ProfileStep({
   total: number;
 }) {
   const now = useMemo(() => new Date(), []);
+  useOccupations(draft, onChange);
   const [selected, setSelected] = useState<string | null>(null);
   // A new block being added one question at a time.
   const [deck, setDeck] = useState<{ id: string; kicker: string; skipType: boolean; before: Draft } | null>(null);

@@ -9,7 +9,8 @@ import { demoAnalysis } from "@/lib/analysis/demo";
 import { saveGrouping, saveProfile, saveRoleTier, updateDirection } from "@/lib/profiles";
 import { CV_FILE_MAX, cvMime, storeCvFile } from "@/lib/cvFiles";
 import { repeatedError } from "@/lib/quiz/repeated";
-import { QuizAnswersSchema } from "@/lib/quiz/schema";
+import { OccupationSchema, QuizAnswersSchema } from "@/lib/quiz/schema";
+import type { OccupationGuess } from "@/lib/esco/title";
 import { ensureUserId, getUserId } from "@/lib/session";
 import { getResultsLanguage, RESULTS_LANGUAGES, saveResultsLanguage } from "@/lib/settings";
 
@@ -33,6 +34,34 @@ export async function uploadCv(form: FormData): Promise<{ id: string; name: stri
     console.error("cv upload failed", error);
     return null;
   }
+}
+
+const UnderstandSchema = z.object({
+  headline: z.string().max(400).optional(),
+  experiences: z
+    .array(
+      z.object({
+        id: z.string().max(40),
+        kind: z.string().max(20),
+        role: z.string().max(200),
+        organization: z.string().max(200),
+        description: z.string().max(4000).optional(),
+        result: z.string().max(600).optional(),
+        occupation: OccupationSchema.nullish(),
+      }),
+    )
+    .max(60),
+});
+
+/**
+ * Role → ESCO occupation for each experience (round 5, E2): runs on the server,
+ * where the ESCO index lives, after a CV is read and when a role changes.
+ */
+export async function understandCv(input: z.input<typeof UnderstandSchema>): Promise<Record<string, OccupationGuess>> {
+  const parsed = UnderstandSchema.safeParse(input);
+  if (!parsed.success) return {};
+  const { understand } = await import("@/lib/esco/understand");
+  return understand(parsed.data);
 }
 
 /** Phase 1 → 2: validate the quiz, analyze it, save a new profile version, show the results. */

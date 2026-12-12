@@ -141,3 +141,69 @@ describe("U8: the uploaded CV is kept", () => {
     expect([again.cv.pdfName, again.cv.fileId]).toEqual(["avocat.pdf", "f-1"]);
   });
 });
+
+describe("the profession (chapter E)", () => {
+  const occupations = async (f: string) => {
+    const d = await draftOf([f]);
+    return d.experiences.filter((e) => e.occupation).map((e) => ({ role: e.role, org: e.organization, ...e.occupation! }));
+  };
+  const find = (list: Awaited<ReturnType<typeof occupations>>, role: string) => {
+    const hit = list.find((x) => x.role === role);
+    if (!hit) throw new Error(`no role "${role}" in ${list.map((x) => x.role).join(", ")}`);
+    return hit;
+  };
+
+  it("E2: lawyer roles map to legal occupations, with the firm quoted", async () => {
+    const list = await occupations("avocat-ilinca.pdf");
+    const senior = find(list, "Senior Associate");
+    expect(senior.label).toBe("Avocat");
+    expect(senior.why.join(" ")).toMatch(/Asociații SCA|avocați/);
+    expect(senior.seniority).toBe("senior");
+    expect(["Avocat", "Avocat societăți comerciale"]).toContain(find(list, "Associate, Disputes & Investigations").label);
+    expect(["Consilier juridic", "Avocat"]).toContain(find(list, "Legal team").label);
+    const trainee = find(list, "Avocat stagiar");
+    expect([trainee.label, trainee.trainee]).toEqual(["Avocat", true]);
+    expect(find(list, "Paralegal").label).toBe("Asistent juridic");
+    expect(find(list, "Traducător freelance EN/RO/RU").label).toBe("Traducător");
+  });
+
+  it("E2: engineer and nurse", async () => {
+    const eng = await occupations("inginer-constructii.txt");
+    expect(find(eng, "Sef de santier / Site Manager").label).toBe("Șef șantier");
+    expect(find(eng, "Inginer executie").label).toBe("Inginer construcții civile");
+    const nurse = await occupations("asistenta-medicala.txt");
+    for (const role of ["Asistent medical principal ATI", "Staff nurse"]) expect(find(nurse, role).field, role).toBe("health");
+  });
+
+  it("E2: HR, mechanic and pilot read in their own trade", async () => {
+    const hr = await occupations("cv-test-hr-corina-vasilescu-moraru.pdf");
+    for (const role of ["HR Director", "Head of People", "Interim HR Manager", "Asistent HR", "Recruiter"]) expect(find(hr, role).field, role).toBe("people");
+    const mech = await occupations("cv-test-mecanic-sorin-tanase.pdf");
+    for (const role of ["Mecanic auto", "Kfz-Mechatroniker", "Mecanic și vulcanizare", "Ucenic"]) expect(find(mech, role).label, role).toBe("Mecanic calificat autovehicule");
+    const pilot = await occupations("cv-test-pilot-radu-ilies.pdf");
+    expect(find(pilot, "Simulator & Development Driver").label).toBe("Pilot încercare autovehicule rutiere");
+    expect(find(pilot, "Vânzător").field).toBe("sales");
+  });
+
+  it("E2: no role of the three fixtures maps to hospitality; the chef's kitchen roles do", async () => {
+    for (const f of ["avocat-ilinca.pdf", "inginer-constructii.txt", "asistenta-medicala.txt", "cv-test-hr-corina-vasilescu-moraru.pdf", "cv-test-pilot-radu-ilies.pdf"])
+      for (const o of await occupations(f)) expect(o.field, `${f}: ${o.role} → ${o.label}`).not.toBe("hospitality");
+    const chef = await occupations("chef-anon.txt");
+    for (const o of chef) expect(o.field, o.role).toBe("hospitality");
+  });
+
+  it("E2/E3: a correction is remembered for the same title (0.9)", async () => {
+    const { understand } = await import("@/lib/esco/understand");
+    const { byTitle } = await import("@/lib/esco/index");
+    const mediator = byTitle("mediator")[0];
+    const answered = { id: mediator.id, label: mediator.ro, field: mediator.field, confidence: 1, alternatives: [], why: [], trainee: false, cleaned: "associate", source: "user" as const, confirmed: true };
+    const out = understand({
+      experiences: [
+        { id: "a", kind: "job", role: "Associate", organization: "X", occupation: answered },
+        { id: "b", kind: "job", role: "Senior Associate", organization: "Y" },
+      ],
+    });
+    expect(out.a).toEqual(answered);
+    expect([out.b.id, out.b.confidence]).toEqual([mediator.id, 0.9]);
+  });
+});

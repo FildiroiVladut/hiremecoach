@@ -9,6 +9,7 @@ import { demoAnalysis } from "@/lib/analysis/demo";
 import { buildProfile } from "@/lib/analysis/build";
 import { buildResults } from "@/lib/results";
 import type { DomainId } from "@/lib/quiz/domains";
+import { understand } from "@/lib/esco/understand";
 
 /**
  * One CV fixture through the same path as the quiz, without the AI:
@@ -32,7 +33,13 @@ export async function draftOf(files: string[], domains: DomainId[] = []): Promis
     const cv = toCvImport(parseDocument(await readFixture(f), {}, NOW), NOW);
     d = addCv(d, cv, { label: f, now: NOW }).draft;
   }
-  return { ...d, domains };
+  return { ...understood(d), domains };
+}
+
+/** What useOccupations does in the quiz: every role gets its ESCO occupation (E2). */
+export function understood(d: Draft): Draft {
+  const guesses = understand({ headline: d.cv.headline, experiences: d.experiences.map((e) => ({ ...e, occupation: e.occupation ?? null })) });
+  return { ...d, experiences: d.experiences.map((e) => (guesses[e.id] ? { ...e, occupation: guesses[e.id] } : e)) };
 }
 
 export function analyse(d: Draft) {

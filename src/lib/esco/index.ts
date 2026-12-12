@@ -64,6 +64,10 @@ interface Index {
   byId: Map<string, Occupation>;
   /** Folded label → occupations, preferred labels first. */
   byTitle: Map<string, Occupation[]>;
+  /** Folded label → each occupation with the label's rank in its list (0 = preferred) and whether it is a preferred label (EN or RO). */
+  titleRanks: Map<string, { occ: Occupation; rank: number; preferred: boolean }[]>;
+  /** The label's stems joined ("sef de santier" and "sef santier" → "sef santie"): titles written with or without small words. */
+  byStemKey: Map<string, { occ: Occupation; rank: number; preferred: boolean }[]>;
   idf: Map<string, number>;
   /** stem → [occupation index, weight × idf], for scoring a context against every occupation at once. */
   postings: Map<string, [number, number][]>;
@@ -146,12 +150,26 @@ function build(): Index {
   });
 
   const labels = list.flatMap((o, occ) => o.labels.map((l, i) => ({ label: l, occ, preferred: isPreferred(o, l, i) })));
+  const titleRanks = new Map<string, { occ: Occupation; rank: number; preferred: boolean }[]>();
+  const byStemKey = new Map<string, { occ: Occupation; rank: number; preferred: boolean }[]>();
+  for (const o of list)
+    o.labels.forEach((l, rank) => {
+      const hit = { occ: o, rank, preferred: isPreferred(o, l, rank) };
+      for (const [map, key] of [[titleRanks, l], [byStemKey, foldedStems(l).join(" ")]] as const) {
+        if (!key) continue;
+        const arr = map.get(key) ?? [];
+        if (!arr.some((x) => x.occ === o)) arr.push(hit);
+        map.set(key, arr);
+      }
+    });
   const idfSorted = [...idf.values()].sort((a, b) => a - b);
   const index: Index = {
     esco,
     list,
     byId,
     byTitle,
+    titleRanks,
+    byStemKey,
     idf,
     postings,
     norms,
@@ -175,6 +193,18 @@ export const occupation = (id: string) => escoIndex().byId.get(id);
 
 /** Exact folded label → occupations (preferred-label matches first). */
 export const byTitle = (label: string): Occupation[] => escoIndex().byTitle.get(fold(label).replace(/\s+/g, " ").trim()) ?? [];
+
+/**
+ * Occupations that have this exact title as a label, best first: a preferred
+ * label, then the label's rank in the occupation's list. Falls back to the
+ * same words without the small ones ("șef de șantier" = "șef șantier").
+ */
+export function titleHits(label: string): { occ: Occupation; rank: number; preferred: boolean }[] {
+  const ix = escoIndex();
+  const key = fold(label).replace(/\s+/g, " ").trim();
+  const hits = ix.titleRanks.get(key) ?? ix.byStemKey.get(stems(key).join(" ")) ?? [];
+  return [...hits].sort((a, b) => Number(b.preferred) - Number(a.preferred) || a.rank - b.rank);
+}
 
 /** The IDF of a stem (0 when unknown) and its percentile among all stems (E4: no "manage" or "client" alone). */
 export function idfOf(s: string): { idf: number; percentile: number } {
@@ -246,6 +276,8 @@ const dice = (a: Set<string>, b: Set<string>) => {
   return (2 * n) / (a.size + b.size || 1);
 };
 
+let labelTrigrams: Set<string>[] | null = null;
+
 export interface SearchHit {
   id: string;
   label: string;
@@ -263,14 +295,15 @@ export function search(q: string, k = 7): SearchHit[] {
   if (query.length < 2) return [];
   const ix = escoIndex();
   const qt = trigrams(query);
+  labelTrigrams ??= ix.labels.map((l) => trigrams(l.label));
   const best = new Map<number, number>();
-  for (const { label, occ, preferred } of ix.labels) {
+  for (const [i, { label, occ, preferred }] of ix.labels.entries()) {
     let s = 0;
     if (label === query) s = 4;
     else if (label.startsWith(query)) s = 3 - label.length / 200;
     else if (label.includes(` ${query}`)) s = 2 - label.length / 200;
     else if (query.length >= 3) {
-      const d = dice(qt, trigrams(label));
+      const d = dice(qt, labelTrigrams[i]);
       if (d >= 0.3) s = d;
     }
     if (!s) continue;

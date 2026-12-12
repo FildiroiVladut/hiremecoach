@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { AboutShape, migrateAbout } from "./about";
 import { DOMAIN_IDS } from "./domains";
+import { FIELD_IDS } from "@/data/esco/fields";
 
 /** Experience types from quiz step 2. Paid work is what lifts a skill above the 3–4 band. */
 export const EXPERIENCE_KINDS = [
@@ -19,6 +20,22 @@ export const PAID_KINDS: readonly ExperienceKind[] = ["job", "freelance", "stagi
 
 const rating = z.number().int().min(1).max(5);
 const year = z.number().int().min(1950).max(2100);
+
+const fieldId = z.enum(FIELD_IDS);
+export const OccupationSchema = z.object({
+  id: z.string().max(20),
+  label: z.string().max(160),
+  field: fieldId,
+  confidence: z.number().min(0).max(1),
+  alternatives: z.array(z.object({ id: z.string().max(20), label: z.string().max(160), field: fieldId })).max(3),
+  why: z.array(z.string().max(160)).max(4),
+  seniority: z.string().max(20).optional(),
+  trainee: z.boolean(),
+  specialty: z.string().max(160).optional(),
+  cleaned: z.string().max(200),
+  source: z.enum(["auto", "user"]),
+  confirmed: z.boolean(),
+});
 
 export const ExperienceSchema = z.object({
   id: z.string().min(1),
@@ -50,6 +67,8 @@ export const ExperienceSchema = z.object({
   inCv: z.boolean().optional(),
   /** A secondment: the firm that sent the person. */
   secondedFrom: z.string().trim().max(120).optional(),
+  /** The ESCO occupation of the role (round 5, E2): guessed with its confidence, or the person's answer. */
+  occupation: OccupationSchema.optional(),
 });
 export type Experience = z.infer<typeof ExperienceSchema>;
 

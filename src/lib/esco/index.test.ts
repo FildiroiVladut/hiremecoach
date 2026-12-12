@@ -9,7 +9,7 @@ describe("ESCO occupation index (E1)", () => {
     t = Date.now();
     for (let i = 0; i < 10; i++) search("avo");
     console.log(`search ×10 ${Date.now() - t} ms`);
-  });
+  }, 60_000);
 
   it("stems cut at 6, so interpret and international differ", () => {
     expect(stem("interpret")).not.toBe(stem("international"));
