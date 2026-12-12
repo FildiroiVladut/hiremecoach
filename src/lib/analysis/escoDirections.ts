@@ -37,6 +37,8 @@ const JACCARD = 0.12;
 const JACCARD_LOW = 0.08;
 const MIN_BRIDGE = 2;
 const MAX_TOTAL = 8;
+/** /profil always shows at least this many directions when the CV has one occupation ESCO knows. */
+const MIN_TOTAL = 3;
 const MAX_WILD = 3;
 const STEP_UP = /(?<![\p{L}])(senior|head|manager|director|sef|șef|partner|coordonator|coordinator|chief|lead)(?![\p{L}])/iu;
 const LED = /coordon|conduc|condus|led |managed|manag(?:ing|ed) a team|echip[aă] de \d|team of \d|supervi|mentor/i;
@@ -192,7 +194,8 @@ export function escoDirections(quiz: QuizAnswers, now = new Date().getFullYear()
   const out: EscoDirection[] = [];
   const taken = new Set<string>();
   const push = (d: EscoDirection) => {
-    if (taken.has(d.occupationId) || out.length >= MAX_TOTAL) return;
+    // Two ESCO occupations may carry the same Romanian name ("Contabil"): one card per name.
+    if (taken.has(d.occupationId) || out.length >= MAX_TOTAL || out.some((o) => o.role.toLowerCase() === d.role.toLowerCase())) return;
     taken.add(d.occupationId);
     out.push(d);
   };
@@ -279,6 +282,25 @@ export function escoDirections(quiz: QuizAnswers, now = new Date().getFullYear()
     if (quoted.length < MIN_BRIDGE) continue;
     const said = goals.split(/(?<=[.!?;·|])\s+|\n/).find((x) => re.test(x))?.trim() ?? "";
     push(make(target, "wild", `Ai scris: „${said.slice(0, 80)}”, iar CV-ul arată deja „${lower(quoted[0])}” și „${lower(quoted[1])}”.`, quoted.slice(0, 2)));
+  }
+
+  // 4. Never fewer than MIN_TOTAL (3): the person's other own occupations, then the closest roles in their own fields.
+  // Not wild cards (those stay honest, see the note): roles that use the same skills as a job already held.
+  for (const r of own) {
+    if (out.length >= MIN_TOTAL) break;
+    if (taken.has(r.occ.id)) continue;
+    const e = [...r.exps].sort((a, b) => (b.endYear ?? now) - (a.endYear ?? now))[0];
+    push(make(r.occ, "continue", `Ai ${yearsWord(r.months / 12)} ca „${e.role}”${e.organization ? ` la ${e.organization.split(",")[0]}` : ""}.`));
+  }
+  for (const r of own.slice(0, 3)) {
+    if (out.length >= MIN_TOTAL) break;
+    const near = neighbours(r.occ.id, 30).filter(
+      (n) => n.jaccard >= 0.12 && fieldYears.has(n.occ.field) && !taken.has(n.occ.id) && !ownIds.has(n.occ.id) && !(topGroup <= 3 && majorGroup(n.occ) >= 4),
+    );
+    for (const n of near) {
+      if (out.length >= MIN_TOTAL) break;
+      push(make(n.occ, "goal", `Lângă ce faci deja: ${lower(n.occ.ro)} folosește multe din competențele unui ${lower(r.occ.ro)}.`));
+    }
   }
 
   const wildCount = out.filter((d) => d.wild).length;

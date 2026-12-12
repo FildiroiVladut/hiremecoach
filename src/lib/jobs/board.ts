@@ -12,8 +12,8 @@ import { dbCache, jobById, jobsByKeys, upsertJobs, type JobRow } from "./jobStor
 import { pickPacks } from "./pack";
 import { jobProfileOf } from "./profileFor";
 import { drawJobs, JOOBLE_DAILY_MAX, SOURCES, usageDay, type Draw, type JobScope, type Query } from "./sources/index";
-import { buildQueries, dedupeJobs, narrowed, queriesFor, type QueryLang, type SearchQuery } from "./queries";
-import { askedSources, atsAllowed, firstRole, fieldGate, isTooFar, searchedSources, searchRoles, type Gate } from "./feed";
+import { dedupeJobs, narrowed, queriesFor, type QueryLang, type SearchQuery } from "./queries";
+import { askedSources, atsAllowed, firstRole, fieldGate, isTooFar, searchedSources, type Gate } from "./feed";
 import { fetchPage, fromText } from "./sources/paste";
 import { DEFAULT_SCOPE } from "./sources/types";
 import { moveEntry } from "./pipeline";
@@ -26,8 +26,9 @@ import { monthlyEur } from "@/lib/quiz/about";
 import { employersFor, outreachMessage, type Employer, type Message, type OutreachInput } from "./outreach";
 import { resolveRole } from "./queries";
 import { feedHash, filtersLine } from "./scopeKey";
-import { buildPlanQueries, planBQueries, planNames, planRoles, siteTitle } from "./plans";
-import { tiersFor, type Tier } from "./tiers";
+import { planBQueries, siteTitle } from "./plans";
+import { type Tier } from "./tiers";
+import { searchPlanOf } from "./searchPlan";
 import { packOf, yearsIn, yearsText } from "@/lib/cv/years";
 import { extractFacts } from "@/lib/cv/facts";
 import type { Lang } from "@/lib/tailor/lang";
@@ -113,6 +114,8 @@ export const FEED_TTL_MS = 6 * 3600_000;
 const ATTRIBUTION = new Map(SOURCES.map((s) => [s.id, s.attribution]));
 const NAMES = new Map(SOURCES.map((s) => [s.id, s.name]));
 
+export { ownTitles } from "./searchPlan";
+
 export async function profileFor(userId: string) {
   const data = await getLatestProfile(userId);
   if (!data) return null;
@@ -126,14 +129,8 @@ export async function profileFor(userId: string) {
   const directions = roles.map((r) => ({ role: r.role, interest: r.pull, estimatedInterest: r.pull }));
   const profile = resolveProfile(jobProfileOf({ quiz, skills: data.skills, directions }, searchPacks, esco), searchPacks, esco);
   const top = data.directions.find((d) => d.confirmed) ?? data.directions[0] ?? null;
-  // G2: Plan A is searched first, Plan B when A is thin. No plan at all (no directions): D1 as before.
-  const tiers = tiersFor(quiz.goals.targetRoles, roles, searchPacks);
-  const planA = planRoles(roles, tiers, "A", searchPacks);
-  const planB = planRoles(roles, tiers, "B", searchPacks);
-  // G3: per language too. Romanian sources get RO + EN titles; abroad and remote boards English ones.
-  const planQ = (plan: Tier, lang: QueryLang) => (plan === "A" && !planA.length ? buildQueries(roles, searchPacks, undefined, lang) : buildPlanQueries(roles, searchPacks, { tiers, plan, lang }));
-  const queries = { A: { ro: planQ("A", "ro"), en: planQ("A", "en") }, B: { ro: planQ("B", "ro"), en: planQ("B", "en") } };
-  const plans = { A: planA.length ? planNames(planA) : searchRoles(roles), B: planNames(planB) };
+  // G2: Plan A is searched first, Plan B when A is thin. No directions at all: the person's own titles, never nothing.
+  const { queries, plans } = searchPlanOf(quiz, roles, searchPacks);
   const searched = plans.A;
   const minSalary = quiz.about.minSalary;
   // Plan B's fields are not "too far": a Data Analyst ad is near when Data Analyst is Plan B.

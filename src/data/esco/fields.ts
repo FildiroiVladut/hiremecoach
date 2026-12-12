@@ -64,6 +64,7 @@ export const isFieldId = (id: string): id is FieldId => FIELDS.some((f) => f.id 
 /** Every prefix of every field, longest first, so the longest prefix wins. */
 const PREFIXES = FIELDS.flatMap((f) => f.isco.map((p) => ({ p, id: f.id as FieldId }))).sort((a, b) => b.p.length - a.p.length);
 
+const SALES_LABEL = /\bsales\b|\baccount\b/;
 const DATA_LABEL = /\bdata\b|statistic|business intelligence/;
 
 /**
@@ -72,6 +73,8 @@ const DATA_LABEL = /\bdata\b|statistic|business intelligence/;
  */
 export function fieldOfIsco(isco4: string, enLabel = ""): FieldId {
   if (DATA_LABEL.test(enLabel.toLowerCase())) return "data";
+  // Retail and wholesale managers (142x) are HoReCa and retail, but a "sales account manager" sells: Vânzări.
+  if (isco4.startsWith("142") && SALES_LABEL.test(enLabel.toLowerCase())) return "sales";
   const hit = PREFIXES.find(({ p }) => isco4.startsWith(p));
   if (hit) return hit.id;
   // Nothing listed: the first digit decides; 2 and 3 take the closest listed prefix of the same 2-digit group.

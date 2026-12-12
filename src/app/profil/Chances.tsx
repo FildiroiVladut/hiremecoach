@@ -161,7 +161,16 @@ export function Chances({ roles: initial, jobs = [], salaries = {} }: { roles: R
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  if (!roles.length) return null;
+  // No direction (an analysis that found none): never a dead end, /jobs searches the person's own titles.
+  if (!roles.length) {
+    return (
+      <section className="neu flex max-w-xl flex-col items-start gap-3 rounded-none p-6">
+        <h2 className="display m-0 text-3xl">Șanse reale</h2>
+        <p className="m-0 text-body">N-am găsit încă direcții sigure din ce ai scris. Căutăm după titlurile tale de până acum, iar după ce mai adaugi o experiență sau un obiectiv, refă analiza.</p>
+        <a href="/jobs" className="btn-primary no-underline">Caută joburi după titlurile tale →</a>
+      </section>
+    );
+  }
 
   // Axes: fit from a little under the lowest to a little over the highest.
   const placed = jobs.filter((j): j is MapJob & { score: number; pull: number } => j.score !== null && j.pull !== null);

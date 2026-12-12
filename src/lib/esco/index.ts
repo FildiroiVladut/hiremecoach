@@ -199,9 +199,26 @@ export const byTitle = (label: string): Occupation[] => escoIndex().byTitle.get(
  * label, then the label's rank in the occupation's list. Falls back to the
  * same words without the small ones ("șef de șantier" = "șef șantier").
  */
+/**
+ * Everyday titles that ESCO's stems misread: "account" and "accounting" share a stem,
+ * so "Account Manager" read as Contabil-șef. Each one is looked up as the title it means.
+ */
+const TITLE_ALIASES: Record<string, string> = {
+  "account manager": "sales account manager",
+  "key account manager": "sales account manager",
+  "account executive": "sales account manager",
+  "customer support agent": "customer service representative",
+  "customer support specialist": "customer service representative",
+  "customer support representative": "customer service representative",
+  "customer support": "customer service representative",
+  "customer care agent": "customer service representative",
+  "customer success manager": "client relations manager",
+};
+
 export function titleHits(label: string): { occ: Occupation; rank: number; preferred: boolean }[] {
   const ix = escoIndex();
-  const key = fold(label).replace(/\s+/g, " ").trim();
+  const folded = fold(label).replace(/\s+/g, " ").trim();
+  const key = TITLE_ALIASES[folded] ?? folded;
   const hits = ix.titleRanks.get(key) ?? ix.byStemKey.get(stems(key).join(" ")) ?? [];
   return [...hits].sort((a, b) => Number(b.preferred) - Number(a.preferred) || a.rank - b.rank);
 }
