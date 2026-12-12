@@ -74,7 +74,12 @@ export function jobProfileOf(
       .filter((e) => PAID.has(e.kind))
       .map((e) => {
         const text = fold(`${e.role} ${e.description} ${e.result}`);
+        // The occupation the CV reader settled on (from the role and its firm) beats a reading of the title alone:
+        // "Senior Associate" at a law firm is a lawyer, not the doctor ESCO's labels would say.
+        const isco4 = e.occupation ? esco.occupations.get(e.occupation.id)?.isco4 : undefined;
         return {
+          ...(isco4 ? { isco4, escoId: e.occupation!.id } : {}),
+          yearsSince: e.endYear === null ? 0 : Math.max(0, now.getFullYear() - e.endYear),
           title: e.role.split(/\s*,\s*/)[0],
           org: e.organization.split(/\s*,\s*/)[0],
           months: monthsOf(e, now),

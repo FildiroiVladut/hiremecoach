@@ -18,6 +18,14 @@ const FULL_LEVEL = 7;
 const SURE_WEIGHT = 9;
 /** Role evidence from another job in the same field: the setting, not the job. */
 const NEAR_MAX = 3;
+/** ISCO's skill level by major group: managers and professionals 4, technicians 3, clerical to operators 2, elementary 1. */
+const skillRank = (isco4: string) => ({ "1": 4, "2": 4, "3": 3, "9": 1 } as Record<string, number>)[isco4[0]] ?? 2;
+/** Share of a job's guessed (occupation) skills an experience's occupation must have to be on the same trade line. */
+const LINE_SHARE = 0.3;
+const lineShare = (e: ProfileExperience, guessed: ReadonlySet<string>) =>
+  e.essentials?.length && guessed.size ? e.essentials.filter((id) => guessed.has(id)).length / guessed.size : 0;
+/** Months in a sibling occupation (same ISCO minor group) count this much towards the job's own. */
+const SIBLING_SHARE = 0.8;
 
 export interface ProfileSkill {
   name: string;
@@ -32,6 +40,12 @@ export interface ProfileExperience {
   result?: string;
   /** Filled by resolveProfile when missing. */
   isco4?: string;
+  /** Years since it ended; 0 or missing while it goes on. */
+  yearsSince?: number;
+  /** Its ESCO occupation, when known; filled by resolveProfile when missing. */
+  escoId?: string;
+  /** That occupation's essential ESCO skills: filled by resolveProfile. */
+  essentials?: string[];
 }
 export interface JobProfile {
   seniority: Seniority | null;
@@ -101,7 +115,11 @@ function idsOfOne(name: string, packs: readonly Pack[], esco: Esco): string[] {
 export function resolveProfile(profile: JobProfile, packs: readonly Pack[], esco: Esco): ResolvedProfile {
   return {
     ...profile,
-    experiences: profile.experiences.map((e) => (e.isco4 ? e : { ...e, isco4: occupationOf(e.title, packs, esco).best?.isco4 })),
+    experiences: profile.experiences.map((e) => {
+      const read = e.isco4 && e.escoId ? null : occupationOf(e.title, packs, esco).best;
+      const escoId = e.escoId ?? (e.isco4 ? undefined : read?.escoId);
+      return { ...e, isco4: e.isco4 ?? read?.isco4, ...(escoId ? { escoId, essentials: esco.occupations.get(escoId)?.essential ?? [] } : {}) };
+    }),
     skillIds: Object.fromEntries(profile.skills.map((s) => [norm(s.name), idsOf(s.name, packs, esco)])),
   };
 }
@@ -179,20 +197,53 @@ function roleEvidence(job: ParsedJob, p: ResolvedProfile, packs: readonly Pack[]
   const isco = job.occupation?.isco4;
   if (!isco) return { level: 0 };
   const field = job.packId !== "generic" ? job.packId : packForIsco(isco, packs).id;
+  // The job's own occupation skills, which a short ad's guessed requirements are.
+  const guessed = new Set(job.reqs.filter((r) => r.kind === "inferred").map((r) => r.skillId));
   let months = 0;
   let near = 0;
   let exp: ProfileExperience | undefined;
   for (const e of p.experiences) {
     if (!e.isco4) continue;
     const same = e.isco4 === isco;
-    const inField = !same && field !== "generic" && packForIsco(e.isco4, packs).id === field;
-    if (!same && !inField) continue;
-    if (same) months += e.months;
-    else near += e.months;
+    // The same ISCO minor group is the same trade under another name: a lawyer for a legal adviser's post, a cook for a chef's.
+    // Not among managers: ISCO groups them by the business they run, so an HR manager and a clinical project manager are "siblings" there.
+    const sibling = !same && !isco.startsWith("1") && e.isco4.slice(0, 3) === isco.slice(0, 3);
+    const inField = !same && !sibling && field !== "generic" && packForIsco(e.isco4, packs).id === field;
+    if (!same && !sibling && !inField) continue;
+    // A higher rung of the same trade line proves the lower one: a head chef can cook. The line is the skills the two
+    // share: a head chef and an assistant waiter work in the same field, not on the same line.
+    const above = inField && skillRank(e.isco4) > skillRank(isco) && lineShare(e, guessed) >= LINE_SHARE;
+    if (same) months += fresh(e);
+    else if (sibling || above) months += fresh(e) * SIBLING_SHARE;
+    else near += fresh(e);
     if (!exp || (same && exp.isco4 !== isco) || (same === (exp.isco4 === isco) && e.months > exp.months)) exp = e;
   }
   const level = (m: number) => Math.round(((m / 12) * FULL_LEVEL) / 3.5);
   return { level: Math.max(Math.min(FULL_LEVEL, level(months)), Math.min(NEAR_MAX, level(near))), exp };
+}
+
+/** Titles that lead people. Not "manager" or "coordinator": a project manager or an account manager leads no team. */
+const LEAD_TITLE = /\b(?:head|executive|lead|sef|director|chief)\b/;
+/** Experience that ended more than this many years ago counts half: old skills fade. */
+const FADE_YEARS = 5;
+const fresh = (e: ProfileExperience) => e.months * ((e.yearsSince ?? 0) > FADE_YEARS ? 0.5 : 1);
+
+/**
+ * The person's level in the job's own trade (SPEC Phase 1): a head chef with two
+ * old years of web work is senior for a kitchen and junior for a web team.
+ * The trade is the job's ISCO 2-digit group, or its pack's field. Each month of
+ * experience there counts; leading people there makes it "lead". With no
+ * occupation read from the ad, the career-wide level stands.
+ */
+export function levelIn(job: ParsedJob, p: ResolvedProfile, packs: readonly Pack[]): Seniority | null {
+  const isco = job.occupation?.isco4;
+  if (!isco) return p.seniority;
+  const field = job.packId !== "generic" ? job.packId : packForIsco(isco, packs).id;
+  const there = p.experiences.filter((e) => e.isco4 && (e.isco4.slice(0, 2) === isco.slice(0, 2) || (field !== "generic" && packForIsco(e.isco4, packs).id === field)));
+  if (!there.length) return "intern";
+  if (there.some((e) => e.months >= 12 && LEAD_TITLE.test(fold(e.title)))) return "lead";
+  const years = there.reduce((a, e) => a + fresh(e), 0) / 12;
+  return years >= 6 ? "senior" : years >= 3 ? "mid" : years >= 1 ? "junior" : "intern";
 }
 
 export function matchJob(profile: ResolvedProfile, job: { id: string; parsed: ParsedJob; text?: string }, packs: readonly Pack[], shownAs: (r: ParsedJob["reqs"][number]) => string = (r) => r.label): JobMatch {
@@ -216,8 +267,9 @@ export function matchJob(profile: ResolvedProfile, job: { id: string; parsed: Pa
   const months = group ? profile.experiences.filter((e) => e.isco4?.startsWith(group)).reduce((a, e) => a + e.months, 0) : 0;
   const years = parsed.minYears ? 100 * Math.min(months / 12 / parsed.minYears, 1) : null;
 
-  // ---- level ----
-  const level = parsed.seniority && profile.seniority ? Math.max(0, 100 - 25 * Math.abs(RANK[parsed.seniority] - RANK[profile.seniority])) : null;
+  // ---- level: the person's level in this job's trade, not across the whole career ----
+  const mine = levelIn(parsed, profile, packs);
+  const level = parsed.seniority && mine ? Math.max(0, 100 - 25 * Math.abs(RANK[parsed.seniority] - RANK[mine])) : null;
 
   // ---- languages ----
   const musts = parsed.languages.filter((x) => x.must);

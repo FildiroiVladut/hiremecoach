@@ -292,6 +292,25 @@ function languagesOf(lines: { line: string; section: Section }[]) {
   return [...out.values()];
 }
 
+/**
+ * A language the title asks for ("HR Business Partner (German speaker)", "Scrum Master with French",
+ * "Talent Acquisition Partner - German Market") is a must, at a working level (C1), whatever the text says.
+ */
+const TITLE_LANGUAGE = /\b(?:with|speaker|speaking|vorbitor|cu limba)\b|\b(?:speaker|speaking|market)\b/;
+function withTitleLanguages(found: { lang: string; level?: string; must: boolean }[], title: string) {
+  const t = norm(title);
+  if (!TITLE_LANGUAGE.test(t)) return found;
+  const out = [...found];
+  for (const [re, lang] of LANGS) {
+    if (lang === "ro" || lang === "en" || !re.test(t)) continue;
+    const at = out.findIndex((l) => l.lang === lang);
+    const asked = { lang, level: out[at]?.level ?? "C1", must: true };
+    if (at >= 0) out[at] = asked;
+    else out.push(asked);
+  }
+  return out;
+}
+
 const CURRENCY: [RegExp, string][] = [[/\b(?:ron|lei|leu)\b/, "RON"], [/(?:\beur\b|€|euro)/, "EUR"], [/(?:\bgbp\b|£)/, "GBP"], [/(?:\busd\b|\$)/, "USD"]];
 const amount = (s: string) => Number(s.replace(/[.,\s](?=\d{3}\b)/g, "").replace(",", "."));
 
@@ -380,7 +399,7 @@ export function parseJob(job: RawJob, packs: readonly Pack[], esco: Esco, opts: 
     packId: pack.id,
     seniority: seniorityOf(job.title, pack, minYears),
     minYears,
-    languages: languagesOf(lines),
+    languages: withTitleLanguages(languagesOf(lines), job.title),
     place,
     salary,
     ...(salaryNorm ? { salaryNorm } : {}),

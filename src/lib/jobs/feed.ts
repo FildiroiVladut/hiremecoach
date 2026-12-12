@@ -1,6 +1,7 @@
 import type { Pack } from "./pack";
 import { packForIsco, pickPacks } from "./pack";
 import type { Esco } from "./esco";
+import { FIELDS } from "@/data/esco/fields";
 import { occupationOf } from "./parse";
 import { adKey, pickDirections, TOP_ROLES } from "./queries";
 import { rankScore } from "./plans";
@@ -9,6 +10,9 @@ import { rankScore } from "./plans";
  * What the feed searches for and what it keeps close: the person's own
  * directions, not one title, and only jobs in their fields up front.
  */
+
+/** Requirements an ad must name before a poor skills match counts as "low" (SPEC Phase 1). */
+export const LOW_MIN_STATED = 3;
 
 /** A job under this, or outside the person's fields, waits in "Prea departe". */
 export const MAIN_MIN = 50;
@@ -36,30 +40,69 @@ export interface Gate {
   packs: Set<string>;
   /** ISCO 2-digit groups of the searched, followed and wild-card roles. */
   groups: Set<string>;
+  /** ISCO codes of the fields picked on the Dial (lib/data/esco/fields): "261", "72", "1212"… */
+  prefixes?: string[];
+  /** The words of those roles' ESCO names, RO and EN, minus words any job has ("manager", "senior"…). */
+  words?: Set<string>;
 }
+
+/** Words that say how senior or what kind of post, not what the job is: they link nothing. */
+const GENERIC_WORDS = new Set(
+  "manager head senior junior lead chief director officer specialist consultant assistant asistent technician tehnician worker operator engineer inginer agent executive coordinator coordonator sef principal staff expert adviser advisor consilier partner of de and the for in la si cu pe din al a".split(" "),
+);
+const wordsOf = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 2 && !GENERIC_WORDS.has(w));
+
+const ACRONYMS: [string, string[]][] = [
+  ["hr", ["human", "resources"]],
+  ["pr", ["public", "relations"]],
+  ["qa", ["quality", "assurance"]],
+  ["it", ["information", "technology"]],
+  ["ux", ["user", "experience"]],
+];
 
 /** The fields a job may come from and still be "near": the Dial, plus the roles the person searches, follows or got as wild cards. */
 export function fieldGate(domains: readonly string[], roles: readonly RoleLite[], searched: readonly string[], allPacks: readonly Pack[], esco: Esco): Gate {
   const packs = new Set(pickPacks({ domains }, allPacks).map((p) => p.id).filter((id) => id !== "generic"));
   const groups = new Set<string>();
+  const words = new Set<string>();
+  // SPEC Phase 1: every field picked on the Dial counts, not only the ones with a hand pack (IT, sales, HoReCa).
+  const prefixes = FIELDS.filter((f) => domains.includes(f.id)).flatMap((f) => f.isco);
   const titles = new Set([...searched, ...roles.filter((r) => r.following || r.unexpected).map((r) => r.role)]);
   for (const t of titles) {
+    for (const w of wordsOf(t)) words.add(w);
     const occ = occupationOf(t, allPacks, esco).best;
-    const isco4 = occ ? esco.occupations.get(occ.escoId)?.isco4 : undefined;
-    if (!isco4) continue;
-    groups.add(isco4.slice(0, 2));
-    const pack = packForIsco(isco4, allPacks);
+    const o = occ ? esco.occupations.get(occ.escoId) : undefined;
+    if (!o) continue;
+    groups.add(o.isco4.slice(0, 2));
+    for (const l of o.labels) for (const w of wordsOf(l)) words.add(w);
+    const pack = packForIsco(o.isco4, allPacks);
     if (pack.id !== "generic") packs.add(pack.id);
   }
-  return { packs, groups };
+  // What titles write as letters: ESCO says "human resources", ads say "HR".
+  for (const [short, long] of ACRONYMS) if (long.every((w) => words.has(w))) words.add(short);
+  return { packs, groups, prefixes, words };
 }
 
-/** A fetched job from outside the person's fields. A pasted job is never "too far": they chose it. */
-export function isTooFar(job: { source: string; packId: string; group: string | null }, gate: Gate): boolean {
+/**
+ * A fetched job from outside the person's fields. A pasted job is never "too far": they chose it.
+ * A job whose occupation the reader could not tell ("HR Business Partner") is judged by its title:
+ * near when it shares a real word with the person's roles, too far otherwise.
+ */
+export function isTooFar(job: { source: string; packId: string; group: string | null; isco4?: string | null; title?: string }, gate: Gate): boolean {
   if (job.source === "paste") return false;
-  if (!gate.packs.size && !gate.groups.size) return false;
+  const prefixes = gate.prefixes ?? [];
+  if (!gate.packs.size && !gate.groups.size && !prefixes.length) return false;
   if (job.packId !== "generic" && gate.packs.has(job.packId)) return false;
-  return !(job.group && gate.groups.has(job.group));
+  if (job.group && gate.groups.has(job.group)) return false;
+  if (job.isco4 && prefixes.some((p) => job.isco4!.startsWith(p))) return false;
+  if (!job.group) return !(job.title && wordsOf(job.title).some((w) => gate.words?.has(w)));
+  return true;
 }
 
 /**
@@ -77,7 +120,8 @@ export function splitDeck<C extends { source: string; tooFar: boolean; stale?: b
     if (c.source === "paste" || (c.match.score >= MAIN_MIN && !c.tooFar && !c.stale && !below)) main.push(c);
     // An old ad (D2), or one paying under the minimum (D4), waits with the far ones, whatever its skills.
     else if (c.stale || below) far.push(c);
-    else if (c.stated > 0 && c.match.parts.skills < lowSkills) low.push(c);
+    // "Low" only when the ad names enough requirements to judge: a short ad naming one or two is no proof of a mismatch.
+    else if (c.stated >= LOW_MIN_STATED && c.match.parts.skills < lowSkills) low.push(c);
     else far.push(c);
   }
   // In the drawer, jobs from the person's own fields come first (each group keeps its score order).

@@ -170,7 +170,7 @@ export function cardOf(row: JobRow, profile: ResolvedProfile, gate: Gate, foundW
     group,
     seniority: parsed.seniority,
     remote: row.remote || parsed.place.remote === "yes",
-    tooFar: isTooFar({ source: row.source, packId: parsed.packId, group }, gate),
+    tooFar: isTooFar({ source: row.source, packId: parsed.packId, group, isco4: parsed.occupation?.isco4 ?? null, title: row.title }, gate),
     stale: row.source !== "paste" && isStale(row.postedAt?.toISOString(), now),
     floor: money ? floorFit(norm?.norm, money.floorEur) : null,
     salaryEst: key && money ? estimateOf(benchmarkForKey(money.ads, key, where ?? money.city, PACKS, now, nearCity), money.currency, money.floorEur) : null,

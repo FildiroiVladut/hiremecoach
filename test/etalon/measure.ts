@@ -29,7 +29,8 @@ const LOW = 15;
 type Verdict = "aș aplica" | "poate" | "nu";
 
 /** What a person would pick on the dial for each etalon CV. */
-const SETUP: Record<string, { file: string; domains: DomainId[] }> = {
+// Juridic is a Dial field (data/esco/fields) outside the older DomainId list that test/cv/pipeline types.
+const SETUP: Record<string, { file: string; domains: string[] }> = {
   vladut: { file: "private/CV_Fildiroi_Vladut_1.pdf", domains: ["hospitality", "software"] },
   avocat: { file: "avocat-ilinca.pdf", domains: ["legal"] },
   mecanic: { file: "cv-test-mecanic-sorin-tanase.pdf", domains: ["engineering"] },
@@ -57,7 +58,7 @@ export async function measure(): Promise<CvResult[]> {
   for (const cv of ads.cvs) {
     const setup = SETUP[cv.id];
     if (!setup || !existsSync(join(process.cwd(), "test/fixtures/cv", setup.file))) continue;
-    const { quiz, profile: built, results } = analyse(await draftOf([setup.file], setup.domains));
+    const { quiz, profile: built, results } = analyse(await draftOf([setup.file], setup.domains as DomainId[]));
     // As lib/jobs/board.ts profileFor builds it.
     const searchPacks = packsWithEsco(PACKS, quiz.domains, quiz.experiences.flatMap((e) => (e.occupation ? [e.occupation.id] : [])));
     const roles = results.roles;
@@ -76,7 +77,7 @@ export async function measure(): Promise<CvResult[]> {
       return {
         ad: a,
         source: a.source,
-        tooFar: isTooFar({ source: a.source, packId: parsed.packId, group }, gate),
+        tooFar: isTooFar({ source: a.source, packId: parsed.packId, group, isco4: parsed.occupation?.isco4 ?? null, title: a.title }, gate),
         stale: isStale(a.postedAt, NOW),
         floor: null,
         stated: parsed.reqs.filter((r) => r.kind !== "inferred").length,
