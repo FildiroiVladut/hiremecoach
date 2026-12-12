@@ -1,0 +1,14 @@
+[
+  { "organization": "Velmora Retail SRL", "title": "HR Director", "start": "2022-04", "end": null },
+  { "organization": "Quintra Software", "title": "Head of People", "start": "2020-01", "end": "2022-03" },
+  { "organization": "Brightfield Logistics SRL", "title": "Senior HR Business Partner", "start": "2017-07", "end": "2019-12" },
+  { "organization": "Nordvik Manufacturing SRL", "title": "Interim HR Manager", "start": "2016-09", "end": "2017-06" },
+  { "organization": "Telcova SA", "title": "HR Business Partner", "start": "2014-06", "end": "2016-08" },
+  { "organization": "Telcova SA", "title": "HR Generalist", "start": "2012-03", "end": "2014-05" },
+  { "organization": "Talent Hunters SRL", "title": "Recruiter", "start": "2009-01", "end": "2012-12" },
+  { "organization": "Contexpert Payroll SRL", "title": "Specialist salarizare", "start": "2007-01", "end": "2009-12" },
+  { "organization": "Hotel Aurelia Sibiu", "title": "Asistent HR", "start": "2006-01", "end": "2007-12" },
+  { "organization": "BRV Bank", "title": "Stagiu HR (practică de vară)", "start": "2005-07", "end": "2005-08" },
+  { "organization": "SNSPA", "title": "Master Managementul Resurselor Umane", "start": "2005-01", "end": "2007-12" },
+  { "organization": "Universitatea din București", "title": "Licență în Psihologie", "start": "2001-01", "end": "2005-12" }
+]

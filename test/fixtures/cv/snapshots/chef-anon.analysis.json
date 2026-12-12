@@ -1,0 +1,33 @@
+{
+ "lanes": [
+  "HoReCa:hospitality:10"
+ ],
+ "archetype": "Chef-operator",
+ "directions": [
+  "Head Chef|93|",
+  "Private Chef|87|",
+  "Executive Chef|87|",
+  "F&B / Culinary Manager|83|",
+  "Manager operațiuni bucătărie (lanțuri, dark kitchens)|82|U",
+  "Chef R&D / dezvoltare meniuri|79|",
+  "Chef pre-opening pentru hoteluri|78|U",
+  "Private chef pe iaht sau în casă privată|77|U"
+ ],
+ "skills": [
+  "Gătit profesional:10",
+  "Kitchen leadership:9",
+  "Fine dining & tasting menus:8",
+  "Menu development:8",
+  "Hiring & training:8",
+  "Fresh pasta & Italian:7",
+  "Mediterranean fish & seafood:7",
+  "Banqueting & large events:7",
+  "Private dining:7",
+  "Supplier & stock control:7",
+  "Allergens, special diets & wellness:7",
+  "Operațiuni bucătărie:7",
+  "Creative & Asian-fusion cuisine:6",
+  "Waste control & cross-utilisation:6",
+  "Analiză date:1"
+ ]
+}

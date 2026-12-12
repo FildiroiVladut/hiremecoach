@@ -1,0 +1,11 @@
+[
+  { "organization": "Carpathia Motorsport", "title": "Professional Racing Driver", "start": "2020-01", "end": null },
+  { "organization": "Vantor Racing Engineering Ltd", "title": "Simulator & Development Driver", "start": "2019-01", "end": "2021-12" },
+  { "organization": "Academia Pilotaj Sigur", "title": "Instructor pilotaj / Driving Coach", "start": "2017-03", "end": "2020-10" },
+  { "organization": "Apex Sim Team", "title": "Sim Racing Driver & Streamer", "start": "2018-01", "end": "2022-12" },
+  { "organization": "Telemetrix Data SRL", "title": "Stagiu (data / Python)", "start": "2016-06", "end": "2016-08" },
+  { "organization": "Autoluxe Brașov", "title": "Vânzător", "start": "2015-06", "end": "2015-08" },
+  { "organization": "Kart Club Brașov", "title": "Mecanic ajutor", "start": "2012-01", "end": "2014-12" },
+  { "organization": "Universitatea Politehnica București", "title": "Automatică și Calculatoare (neterminat)", "start": "2015-01", "end": "2017-12" },
+  { "organization": "Liceul Teoretic „Andrei Mureșanu”", "title": "Matematică-Informatică", "start": "2011-01", "end": "2015-12" }
+]
