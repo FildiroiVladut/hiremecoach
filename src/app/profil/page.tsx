@@ -8,7 +8,10 @@ import { HonestPicture, PlayerCard } from "./PlayerCard";
 import { getUserId } from "@/lib/session";
 import { repeatedJobs } from "@/lib/quiz/repeated";
 import { Chances } from "./Chances";
-import { Wall } from "./Wall";
+import { Amprenta } from "./Amprenta";
+import { saveSkillMarkAction } from "./actions";
+import { ratingsOf, withMarks } from "@/lib/amprenta";
+import { skillMarks } from "@/lib/skillMarks";
 import { FixList, PlayAndClose } from "./Closing";
 import { cvFileName } from "@/lib/cvFiles";
 import { Intro } from "./motion";
@@ -30,7 +33,7 @@ export default function ProfilePage() {
 
 /**
  * Marks the first visit to a new analysis before the page paints, so the
- * intro (card slide, markers, meters, wall) plays once per version.
+ * intro (card slide, markers, meters, radar) plays once per version.
  */
 
 
@@ -53,12 +56,14 @@ async function ProfileView() {
   const repeated = repeatedJobs(profile.quizAnswers.experiences);
   const r = buildResults(data);
   const cv = profile.quizAnswers.cv;
-  const [before, saved, ads, fileName] = await Promise.all([
+  const [before, saved, ads, fileName, marks] = await Promise.all([
     previousStrength(profile.userId, profile.version),
     savedForMap(profile.userId),
     salaryAds(),
     cv.fileId ? cvFileName(profile.userId, cv.fileId) : null,
+    skillMarks(profile.userId),
   ]);
+  const ratings = withMarks(ratingsOf(r.skills, profile.quizAnswers.experiences, cv.text ?? ""), marks);
   // D3: what each direction pays near the person, one mono line under its row.
   const salaries = Object.fromEntries(benchmarkLines(ads, r.roles.map((x) => x.role), r.city || null, currencyOf(profile.quizAnswers.about.minSalary)));
 
@@ -76,7 +81,7 @@ async function ProfileView() {
 
       <Chances roles={r.roles} jobs={saved} salaries={salaries} />
 
-      <Wall skills={r.skills} />
+      <Amprenta skills={ratings} onSave={saveSkillMarkAction} />
 
       <PlayAndClose r={r} />
       <FixList fixes={r.cvFixes} cv={{ hasText: !!cv.text.trim(), file: cv.fileId && fileName ? { id: cv.fileId, name: fileName } : null, lostPdf: !!cv.pdfName && !cv.text.trim() }} />

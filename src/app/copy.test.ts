@@ -22,7 +22,8 @@ describe("UI copy", () => {
 
 describe("Selection accent (F0)", () => {
   // The Dial draws its selected stroke; the CV paper module (CvSheet) may use it from F3 on.
-  const allowed = ["src/components/DomainDial.tsx", "src/components/CvSheet.tsx"];
+  // Amprenta (round 5): the self-rated shape, the selected diamond and "te subestimezi" are selection marks too.
+  const allowed = ["src/components/DomainDial.tsx", "src/components/CvSheet.tsx", "src/app/profil/Amprenta.tsx"];
   const orange = /--acc\b|#ff5a1f|255[ _,]+90[ _,]+31/i;
 
   it("--acc and its orange appear in components only in the Dial and the CV paper", () => {

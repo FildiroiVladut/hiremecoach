@@ -2,7 +2,7 @@ import type { Experience } from "@/lib/quiz/schema";
 import { fold } from "@/lib/cv/rules/text";
 
 /**
- * "Amprenta ta" (round 5, replaces the tile wall): each skill with the proof
+ * "Amprenta ta" (round 5, replaces the old tile grid): each skill with the proof
  * behind its level as separate items, and the person's own marks on it
  * (confirmed, a corrected level, hidden, a proof that does not apply). Pure:
  * the page builds it on the server, the radar edits it on the client.
@@ -20,6 +20,8 @@ export interface Evidence {
   excluded?: boolean;
   /** Added by the person with "+ Dovadă". */
   own?: boolean;
+  /** A role whose text names the skill, found here and not by the rater. */
+  named?: boolean;
 }
 
 export interface SkillRating {
@@ -103,6 +105,13 @@ export function evidenceOf(
     const kind: EvidenceKind = e.kind === "curs" ? "CERT" : e.inCv === false ? "TEXT" : "EXP";
     out.push({ key: `x:${id}`, kind, title: titleOf(e) || e.role, detail: detailOf(e, skill.name), ...(kind === "EXP" ? { experienceId: id } : {}) });
   }
+  // A role the rules did not link but whose text names the skill by its root ("arbitraj" ~ "ICC arbitrations").
+  const root = fold(skill.name).split(/[^a-z0-9]+/)[0] ?? "";
+  if (root.length >= 6)
+    for (const e of exps) {
+      if (e.kind === "curs" || skill.experienceKeys.includes(e.id) || !new RegExp(`(?<![a-z])${root.slice(0, 6)}`).test(fold(e.description))) continue;
+      out.push({ key: `x:${e.id}`, kind: e.inCv === false ? "TEXT" : "EXP", title: titleOf(e) || e.role, detail: detailOf(e, skill.name), named: true, ...(e.inCv === false ? {} : { experienceId: e.id }) });
+    }
   const quote = skill.evidence.match(/„([^”]+)”/)?.[1];
   if (quote) out.push({ key: "cv:rand", kind: "CV", title: "Rând din CV", detail: cut(quote, 110) });
   if (listedInCv(cv, skill.name)) out.push({ key: "cv:competente", kind: "CV", title: "Secțiunea Competențe", detail: "Listat explicit" });
@@ -180,6 +189,10 @@ export function ratingsOf(
     const id = skillId(s.name);
     if (!id || seen.has(id)) return [];
     seen.add(id);
-    return [{ id, name: s.shown, level: s.level, proposed: s.level, selfRating: s.selfRating, evidence: evidenceOf(s, exps, cv) }];
+    const evidence = evidenceOf(s, exps, cv);
+    // A role that names the skill shows it at 4 + 1 per such role, + 1 with a diploma (≤ 8); never lower than the rater said.
+    const named = evidence.filter((e) => e.named).length;
+    const level = named ? Math.max(s.level, Math.min(8, 4 + named + (evidence.some((e) => e.kind === "CERT") ? 1 : 0))) : s.level;
+    return [{ id, name: s.shown, level, proposed: level, selfRating: s.selfRating, evidence }];
   });
 }
