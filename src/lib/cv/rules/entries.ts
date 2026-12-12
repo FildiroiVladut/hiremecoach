@@ -396,10 +396,28 @@ function pickSummary(sentences: string[]): string {
 
 // ---------- kinds ----------
 
+/**
+ * Stages: a placement, stage, internship, traineeship or a season in someone
+ * else's kitchen. Romanian "intern" after a noun is an adjective ("training
+ * intern", "audit intern"): only "intern" as the role word itself counts.
+ */
+const STAGE_WORDS =
+  /\bplacements?\b|\bstag(?:e|iu|iul|ii)\b|\bstagiar|\binternship|^intern\b|[—–|,·:]\s*intern\b|\bintern\s+(?:la|at|@)\s|\bstage in\b|summer season|sezonul de var|\btrainee(?:ship)?\b|vacation (?:scheme|placement)|summer associate|\bclerkship|\bpractic[aă]\b|\bpractica de vara\b|\bucenic|\bapprentice/i;
+const NOT_STAGE = /medic rezident|resident (?:doctor|physician)|\brezident\b/i;
+const SECONDMENT = /\bsecondment\b|\bseconded\b|\bdeta[sș]are\b|\bdeta[sș]at[ăa]?\b|\bsent over by\b|\btrimis[ăa]? de\b/i;
+const SECONDED_FROM = /(?:sent over by|seconded (?:from|by)|on secondment from|trimis[ăa]? de(?: la)?|deta[sș]at[ăa]? de la|deta[sș]are de la)\s+(.+?)(?=\s+(?:under|pe|for|to|în|in|as|ca|la|unde|where)\b|[.;(]|$)/iu;
+
+/** The firm a secondment came from, when the text names it. */
+export function secondedFrom(text: string): string | undefined {
+  if (!SECONDMENT.test(text)) return undefined;
+  const m = text.match(SECONDED_FROM);
+  return m ? trimPunct(m[1]) : "";
+}
+
+/** The kind, from the title line only (role + organization): a bullet saying "training intern" never makes a stage. */
 export function kindFor(section: Section, header: string): Field<ExperienceKind> {
   if (/volunt/i.test(header)) return field("voluntariat", 0.85);
-  // Stages: a placement, stage, internship or a season in someone else's kitchen.
-  if (/\bplacements?\b|\bstag(?:e|iu|ii)\b|\bstagiar|\binternship|\bintern\b|\bstage in\b|summer season|sezonul de var/i.test(header)) return field("stagiu", 0.8);
+  if (STAGE_WORDS.test(header) && !NOT_STAGE.test(header)) return field("stagiu", 0.8);
   if (/freelanc|self[- ]employed|independent|\bpfa\b|contractor|colaborator/i.test(header)) return field("freelance", 0.85);
   if (section === "projects") return field("proiect", 0.9);
   if (section === "education" || section === "certifications") return field("curs", 0.9);
@@ -540,7 +558,13 @@ export function readEntries(doc: CvDocument, tagged: TaggedLine[], know: Knowled
     const result = pickResult(sentences);
     const rest = sentences.filter((s) => s.replace(/[.;]$/, "") !== result);
     const summary = pickSummary(rest.length ? rest : sentences);
-    const kind = kindFor(a.section, `${headerLines.map((l) => l.text).join(" ")} ${desc.join(" ")}`);
+    const titleLine = headerLines.map((l) => l.text).join(" ");
+    let kind = kindFor(a.section, titleLine);
+    // The one stage signal read from the description: a season in someone else's kitchen (chef CVs, round 4).
+    if (kind.value === "job" && /summer season|sezonul de var/i.test(desc.join(" "))) kind = field("stagiu", 0.8);
+    // A secondment is a job at the host firm, sent by the employer: never a stage.
+    const seconded = secondedFrom(`${titleLine} ${desc.join(" ")}`);
+    if (seconded !== undefined && kind.value === "stagiu") kind = field("job", 0.75);
     entries.push({
       kind,
       organization: header.organization,
@@ -556,6 +580,7 @@ export function readEntries(doc: CvDocument, tagged: TaggedLine[], know: Knowled
       descriptionText: desc.join(" "),
       yearOnly: a.hit.yearOnly,
       recognitions: [...new Set(recognitions)],
+      ...(seconded ? { secondedFrom: seconded } : {}),
       section: a.section,
     });
   });

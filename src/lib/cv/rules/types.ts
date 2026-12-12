@@ -73,6 +73,8 @@ export interface ParsedEntry {
   container?: boolean;
   /** Guides and awards listed under the entry (MICHELIN Guide, JRE…). */
   recognitions: string[];
+  /** A secondment: the firm that sent the person ("sent over by Dumitrescu, Vlad & Asociații"). */
+  secondedFrom?: string;
   /** Characters of description text found under the entry, before picking the summary. */
   descriptionLength: number;
   section: Section;

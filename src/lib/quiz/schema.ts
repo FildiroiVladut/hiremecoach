@@ -48,6 +48,8 @@ export const ExperienceSchema = z.object({
   metricProposed: z.boolean().optional(),
   /** Some CV or LinkedIn file holds it. False: only the person's words do, so the CV undersells. */
   inCv: z.boolean().optional(),
+  /** A secondment: the firm that sent the person. */
+  secondedFrom: z.string().trim().max(120).optional(),
 });
 export type Experience = z.infer<typeof ExperienceSchema>;
 

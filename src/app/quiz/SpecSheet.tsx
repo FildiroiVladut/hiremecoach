@@ -234,6 +234,9 @@ export function SpecSheet({
             aria-label="Oraș"
             onChange={(e) => onChange({ location: e.target.value })}
           />
+          {exp.secondedFrom !== undefined && (
+            <p className="m-0 font-mono text-[9px] uppercase tracking-[.08em] text-muted">Detașare{exp.secondedFrom ? ` de la ${exp.secondedFrom}` : ""}</p>
+          )}
           {quote && <p className="label m-0 !text-[9px] !text-bone">✓ Preluat din ce ai scris</p>}
           {quote && <Quote q={quote} />}
           {!exp.organization && (

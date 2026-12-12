@@ -39,6 +39,8 @@ export interface SourceEntry {
   facts?: Fact[];
   /** Stands for several jobs ("Earlier career", "placements"): dropped once other blocks hold them. */
   container?: boolean;
+  /** A secondment: the firm that sent the person there. */
+  secondedFrom?: string;
 }
 
 /** "saved": what was already in the profile before sources existed. */

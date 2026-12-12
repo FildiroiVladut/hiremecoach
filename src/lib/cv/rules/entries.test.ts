@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyHeader } from "./entries";
+import { classifyHeader, kindFor, secondedFrom } from "./entries";
 import { parseCvText } from "./index";
 
 const NOW = new Date(2026, 11, 10);
@@ -166,5 +166,29 @@ describe("recognitions", () => {
     const cv = parseCvText("Experience\nChef de Partie · Kaiamo 2019 – 2020\nMICHELIN Guide · JRE\nStarted on the vegetable station.", {}, new Date(2026, 0, 1));
     expect(cv.entries[0].recognitions).toEqual(["MICHELIN Guide", "JRE"]);
     expect(cv.entries[0].summary.value).not.toMatch(/MICHELIN/);
+  });
+});
+
+describe("round 5: kinds from the title line (U4)", () => {
+  it.each([
+    ["Senior Associate — Dumitrescu, Vlad & Asociații SCA, București", "job"],
+    ["Avocat stagiar — Dumitrescu, Vlad & Asociații SCA, București", "stagiu"],
+    ["Vacation scheme, Ashby Marlowe LLP, London", "stagiu"],
+    ["Volunteer adviser, University of Bristol Law Clinic", "voluntariat"],
+    ["Traducător freelance EN/RO/RU", "freelance"],
+    ["Practica de vara, Hidroconstructia SA", "stagiu"],
+    ["Erasmus internship, Bouygues Construction, Lyon", "stagiu"],
+    ["Stagiu clinic: Spitalul de Pediatrie Iași", "stagiu"],
+    ["Medic rezident — Spitalul Județean Cluj", "job"],
+    ["Auditor intern — Banca X SA", "job"],
+    ["Intern — Banca X SA", "stagiu"],
+  ])("%s → %s", (line, kind) => {
+    expect(kindFor("experience", line).value).toBe(kind);
+  });
+
+  it("reads the firm that sent a secondment", () => {
+    expect(secondedFrom("Six months sitting with the in-house legal team, sent over by Dumitrescu, Vlad & Asociații under a client arrangement.")).toBe("Dumitrescu, Vlad & Asociații");
+    expect(secondedFrom("Detașat de la Construct Nord SA pe șantierul din Lyon.")).toBe("Construct Nord SA");
+    expect(secondedFrom("Training intern pentru avocații stagiari")).toBeUndefined();
   });
 });

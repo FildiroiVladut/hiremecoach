@@ -225,6 +225,7 @@ export function toCvImport(cv: ParsedCv, now = new Date()): CvImport {
     recognitions: e.recognitions,
     guess: e.guess,
     container: e.container,
+    ...(e.secondedFrom ? { secondedFrom: e.secondedFrom } : {}),
     facts: extractFacts(`${e.descriptionText}\n${e.result}`, ""),
   }));
   return {

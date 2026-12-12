@@ -67,6 +67,8 @@ export interface DraftExperience {
   answered?: string[];
   /** Stands for several jobs ("Earlier career"): dropped once other blocks hold them. */
   container?: boolean;
+  /** A secondment: the firm that sent the person ("Dumitrescu, Vlad & Asociații"). */
+  secondedFrom?: string;
 }
 
 export type EditedField = "kind" | "role" | "organization" | "location" | "period" | "description";
@@ -320,6 +322,7 @@ export function toAnswers(d: Draft): QuizAnswers {
       result: e.result.trim(),
       ...(e.facts?.length ? { facts: e.facts } : {}),
       ...(e.metricProposed ? { metricProposed: true } : {}),
+      ...(e.secondedFrom ? { secondedFrom: e.secondedFrom } : {}),
       enjoyment: e.enjoyment,
       ...(d.sources?.length ? { inCv: inCvFile(d, e) } : {}),
     })),

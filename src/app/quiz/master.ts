@@ -172,6 +172,7 @@ export function blockFrom(entries: SourceEntry[], prev: DraftExperience): DraftE
     facts: c.facts,
     recognitions: c.recognitions,
     container: c.container,
+    ...(c.secondedFrom ? { secondedFrom: c.secondedFrom } : {}),
     fromCv: entries.some((e) => !isTextSource(e.source)),
     check,
     sources: [...new Set(entries.map((e) => e.source))],
@@ -714,11 +715,22 @@ export function overlapsFor(d: Draft, id: string, now = new Date()): DraftExperi
       b.kind !== "curs" &&
       !a.parallelWith?.includes(b.id) &&
       !b.parallelWith?.includes(a.id) &&
+      !secondedPair(a, b) &&
       !onlySharedYear(periodOfBlock(a)!, periodOfBlock(b)!, now) &&
       realOverlap(a, b, spans.get(a.id) ?? null, spans.get(b.id) ?? null),
   );
 }
 
+
+/** A secondment and the firm that sent the person run in parallel by nature: never asked. */
+export function secondedPair(a: Pick<DraftExperience, "organization" | "secondedFrom">, b: Pick<DraftExperience, "organization" | "secondedFrom">): boolean {
+  const from = (x: typeof a, y: typeof a) => {
+    const s = normOrg(x.secondedFrom ?? "");
+    const o = normOrg(y.organization);
+    return !!s && !!o && (o.includes(s) || s.includes(o));
+  };
+  return from(a, b) || from(b, a);
+}
 
 /** "Yes, in parallel": stored on both blocks, so neither asks again. */
 export function markParallel(d: Draft, a: string, b: string): Draft {

@@ -253,6 +253,7 @@ export function combine(entries: SourceEntry[]): Combined {
     description,
     result,
     container: container || undefined,
+    secondedFrom: entries.find((e) => e.secondedFrom)?.secondedFrom,
     recognitions: [...new Set(entries.flatMap((e) => e.recognitions))],
     facts,
     guess: period.guess ?? entries.find((e) => e.guess)?.guess,
