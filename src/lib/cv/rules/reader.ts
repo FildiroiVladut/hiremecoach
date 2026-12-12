@@ -174,16 +174,26 @@ export function splitHeadingGrid(items: Item[]): Item[][] {
     for (const h of spaced) if (isAllCaps(h.str.trim()) || sectionOf(h.str) !== null) h.head = true;
     return spaced.map((h) => h.x);
   };
-  const marks = rows.map((r, k) => ({ k, starts: gridStarts(r) })).filter((m) => m.starts);
+  // The grid ends at a row that runs across its columns, or at a new section heading.
+  const crossesAt = (row: Item[], starts: number[]) =>
+    row.some((i) => starts.some((x, c) => c > 0 && i.x < x - 3 && i.x + i.w > x + 3)) ||
+    sectionOf(row.map((i) => i.str).join(" ")) !== null;
+  const marks = rows
+    .map((r, k) => ({ k, starts: gridStarts(r) }))
+    .filter((m) => {
+      if (!m.starts) return false;
+      // Labels with nothing under them before a row runs across: a row of tags under a job title
+      // ("STAKEHOLDER LIAISON   SOFTWARE IMPLEMENTATIONS"), not sections side by side.
+      const empty = (!rows[m.k + 1] || crossesAt(rows[m.k + 1], m.starts)) && !rows[m.k].some((i) => sectionOf(i.str) !== null);
+      if (empty) for (const i of rows[m.k]) i.head = false;
+      return !empty;
+    });
   if (!marks.length) return [items];
   const out: Item[][] = [rows.slice(0, marks[0].k).flat()];
   marks.forEach((m, n) => {
     const starts = m.starts!;
     const limit = n + 1 < marks.length ? marks[n + 1].k : rows.length;
-    // The grid ends at a row that runs across its columns, or at a new section heading.
-    const crosses = (row: Item[]) =>
-      row.some((i) => starts.some((x, c) => c > 0 && i.x < x - 3 && i.x + i.w > x + 3)) ||
-      sectionOf(row.map((i) => i.str).join(" ")) !== null;
+    const crosses = (row: Item[]) => crossesAt(row, starts);
     let end = m.k + 1;
     while (end < limit && !crosses(rows[end])) end++;
     const cols: Item[][] = starts.map(() => []);

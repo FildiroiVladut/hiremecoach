@@ -317,6 +317,9 @@ export function stepError(step: StepKey, d: Draft): string | null {
   return null;
 }
 
+/** "Analyst & System Administrator ·" → without the separator a CV line left at either end. */
+export const tidy = (s: string) => s.replace(/^[\s·•|,;:–—-]+|[\s·•|,;:–—-]+$/g, "").replace(/\s+/g, " ");
+
 export function toAnswers(d: Draft): QuizAnswers {
   return {
     domains: d.domains.filter(isFieldId),
@@ -325,9 +328,9 @@ export function toAnswers(d: Draft): QuizAnswers {
     experiences: d.experiences.map((e) => ({
       id: e.id,
       kind: e.kind,
-      role: e.role.trim(),
+      role: tidy(e.role),
       // The place goes with the name, as CVs write it ("Grano, Bucharest").
-      organization: [e.organization.trim(), e.location?.trim() && !e.organization.includes(e.location.trim()) ? e.location.trim() : ""].filter(Boolean).join(", "),
+      organization: [tidy(e.organization), e.location?.trim() && !e.organization.includes(e.location.trim()) ? tidy(e.location) : ""].filter(Boolean).join(", "),
       startYear: Number(e.startYear),
       endYear: e.ongoing ? null : Number(e.endYear),
       startMonth: e.startMonth ?? null,

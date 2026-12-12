@@ -162,7 +162,8 @@ export function blockFrom(entries: SourceEntry[], prev: DraftExperience): DraftE
   const next: DraftExperience = {
     ...prev,
     kind: keep("kind") ? prev.kind : c.kind,
-    role: keep("role") ? prev.role : role.value,
+    // An unsure title is proposed (its best reading), flagged in `check` for the person to confirm: never a blank that blocks the step.
+    role: keep("role") ? prev.role : role.value || role.candidates[0] || "",
     organization: keep("organization") ? prev.organization : org.value,
     location: keep("location") ? prev.location : c.location,
     sector: c.sector || prev.sector,

@@ -245,7 +245,24 @@ const uniq = (xs: string[]) => [...new Set(xs.map((x) => x.trim()).filter(Boolea
 const shown = (f: Field): Field =>
   f.confidence >= UNSURE ? f : field("", f.confidence, uniq([f.value, ...f.candidates]).slice(0, 4));
 
-export function toCvImport(cv: ParsedCv, now = new Date()): CvImport {
+/** What a row without a readable title is proposed as, by kind: the person confirms or corrects it, never starts from nothing. */
+const KIND_TITLE: Record<string, string> = { curs: "Curs / studii", stagiu: "Stagiu", voluntariat: "Voluntariat", freelance: "Freelance", job: "Angajat" };
+/** A title that is only a year, a number or punctuation ("2023", "–") is no title. */
+const noTitle = (t: string) => !/\p{L}{2,}/u.test(t);
+
+/**
+ * Rows the quiz could not take as they are: an empty one (no title, firm or
+ * text) is dropped; a row with no title gets one proposed from its kind, unsure,
+ * so the timeline asks to confirm it instead of blocking on "scrie rolul".
+ */
+export function withTitles(entries: ParsedCv["entries"]): ParsedCv["entries"] {
+  return entries
+    .filter((e) => !(noTitle(e.title.value) && !e.organization.value.trim() && !e.summary.value.trim()))
+    .map((e) => (noTitle(e.title.value) ? { ...e, title: { ...e.title, value: KIND_TITLE[e.kind.value] ?? "Experiență", confidence: Math.min(e.title.confidence, 0.4) } } : e));
+}
+
+export function toCvImport(parsed: ParsedCv, now = new Date()): CvImport {
+  const cv = { ...parsed, entries: withTitles(parsed.entries) };
   const year = now.getFullYear();
   const experiences = cv.entries.map((e): ImportedExperience => {
     const org = shown(e.organization);
