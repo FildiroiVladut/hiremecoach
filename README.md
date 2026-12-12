@@ -1,10 +1,21 @@
 # HireMeCoach
 
-An honest career coach. You describe everything you have done (jobs, freelance work, side projects, courses, volunteering) and HireMeCoach turns it into a skills profile scored on **evidence**, not on how you rate yourself. It then shows where you have a real chance: career directions with a fit score, the roles that attract you and the path to reach them.
+An honest career coach, built on rules, with no AI. You upload your CV and answer a short quiz. HireMeCoach turns everything you have done (jobs, freelance work, side projects, courses, volunteering) into a skills profile scored on **evidence**, not on how you rate yourself. Then it finds real job postings where you have a real chance, and helps you apply to them.
 
-**Live demo:** https://hiremecoach.vercel.app (demo analysis, no AI key)
+Every step is deterministic code: the same CV and answers always give the same profile, the same scores and the same jobs. Nothing is sent to an AI model, and no AI key is needed.
+
+**Live demo:** https://hiremecoach.vercel.app
 
 The interface is in Romanian.
+
+## What it does, step by step
+
+1. **Reads your CV** in the browser, by rules ([how](#how-the-cv-is-read)), and turns each experience into an editable card.
+2. **Asks what the CV can't tell**: the quiz covers the domains you want, where and how you want to work, languages, salary, skills and goals.
+3. **Builds your skills profile** (Amprenta ta, on `/profil`): every skill gets a level from 1 to 10 set by the evidence (paid years, measured results, leadership, last use). It is shown as a radar, and you can correct each level, add proof or hide a skill.
+4. **Shows your directions**: the same level, one step up, the same trade in another context, and a second career from older experience, each with a fit score and what you are missing.
+5. **Finds jobs**: postings from Jooble, Adzuna, Remotive, Arbeitnow and pasted ads (eJobs, BestJobs and others), filtered by your limits and ranked with the same formula as the directions.
+6. **Helps you apply**: a CV and cover letter tailored to each posting, from your own profile only, and a dashboard that tracks every application.
 
 ## Features (phase 1)
 
@@ -12,7 +23,7 @@ The interface is in Romanian.
 - **"About you" as job filters**: nothing typed free. Places are picked from a bundled [GeoNames](https://www.geonames.org) list (cities over 15,000 people, regions, countries, plus "Remote" and "Anywhere in the EU"); search ignores diacritics, so "Bucuresti" finds "București, RO". Also relocation (with or without housing), languages with a CEFR level (filled in from the CV), work mode, job type, a minimum salary in RON, EUR, USD or GBP per month or per hour, and availability. Each one filters postings and alerts: a job in another city, under the salary, part-time when you want full-time, or asking for a language level you don't have never shows up.
 - **Settings** (`/setari`): the language of analyses, CVs and letters.
 - **CV read in the browser, by rules, with no API key**: upload a PDF, Word (.docx) or text CV and every experience becomes an editable card (position, company, period, what you did, kind). Each field carries a confidence: sure fields are filled in, unsure ones are marked "check", and when the rules can't tell they ask, with the candidate answers as buttons. Gaps of more than 6 months, overlapping jobs and entries with no description become questions above the cards. Corrections are remembered in your browser for the next CV. See [How the CV is read](#how-the-cv-is-read).
-- **Evidence-based skill levels (1–10)** on a fixed grid. The AI proposes a level, then the code clamps it to what the facts allow (paid years, numbers in your results, last use).
+- **Evidence-based skill levels (1–10)** on a fixed grid, set by what the facts allow (paid years, numbers in your results, last use).
 - **Calibration**: skills you over- or under-rate are flagged, as an observation rather than a penalty.
 - **Inferred skills**: the ones you used but did not list.
 - **Career directions with a fit score**, plus "unexpected" roles from other fields where you already cover 60%+ of the skills.
@@ -31,7 +42,7 @@ The interface is in Romanian.
 
 ## How the scoring works
 
-The model judges and the code decides. Claude reads the answers and returns structured JSON (skills, evidence links, candidate roles). The final numbers are always computed in [`src/lib/scoring`](src/lib/scoring), so they stay consistent between users and testable.
+All numbers are computed by rules in [`src/lib/scoring`](src/lib/scoring), so they stay consistent between users and can be tested.
 
 | Level | Evidence required |
 | --- | --- |
@@ -43,7 +54,7 @@ The model judges and the code decides. Claude reads the answers and returns stru
 
 On top of the grid: +1 for a measured result (team size, covers, guests, ratings, revenue), +1 when the evidence comes from a leadership title (Head Chef, manager…), +1 for a recognition (MICHELIN, Gambero Rosso, JRE, Gault&Millau, 50 Best), −1 if unused for over 3 years, capped at 10. Only leading or teaching reaches 9–10.
 
-Without an AI key, a declared skill is proven through a synonym map in English and Romanian: "Kitchen leadership" is shown by *led a 15-person brigade*, "Supplier & stock control" by *managed suppliers, stock*. Soft skills like customer relations need two experiences and never rank first. Roles start from the person's own trade, read from their job titles (recent and senior years weigh more): the same step as the highest title held or one up, never below it, plus side doors built on the profile and studies. Other trades show only when picked on the dial.
+A declared skill is proven through a synonym map in English and Romanian: "Kitchen leadership" is shown by *led a 15-person brigade*, "Supplier & stock control" by *managed suppliers, stock*. Soft skills like customer relations need two experiences and never rank first. Roles start from the person's own trade, read from their job titles (recent and senior years weigh more): the same step as the highest title held or one up, never below it, plus side doors built on the profile and studies. Other trades show only when picked on the dial.
 
 ```
 Fit = 0.40 · Coverage + 0.20 · Interest + 0.15 · Motivation + 0.15 · Market + 0.10 · Seniority
@@ -55,7 +66,7 @@ For a job posting the same formula applies, with the skills read from the postin
 
 ## How the CV is read
 
-Everything runs in the browser, in [`src/lib/cv/rules`](src/lib/cv/rules), loaded only when a CV is opened. Nothing is sent to a server or to an AI to read it.
+Everything runs in the browser, in [`src/lib/cv/rules`](src/lib/cv/rules), loaded only when a CV is opened. Nothing is sent to a server to read it.
 
 1. **Layout, not plain text** ([`reader.ts`](src/lib/cv/rules/reader.ts)). pdf.js gives every piece of text with its position, size and font. Lines keep their font size, weight and the space above them. A two-column page is split where a vertical band stays empty down most of the page, and read column by column (main column first). Sections set side by side under one row of headings are split the same way. Classic Europass pages are kept whole, since each value sits next to its label.
 2. **Known templates first** ([`templates/`](src/lib/cv/rules/templates)): classic Europass (values read by label, RO or EN) and LinkedIn's PDF export (roles grouped under their company).
@@ -70,7 +81,7 @@ Job titles are also matched against [ESCO](https://esco.ec.europa.eu), the EU's 
 
 ## Stack
 
-Next.js 16 (App Router, Server Actions, Cache Components) · TypeScript · Tailwind CSS 4 · PostgreSQL with Drizzle ORM · Claude API (structured outputs) · Vitest
+Next.js 16 (App Router, Server Actions, Cache Components) · TypeScript · Tailwind CSS 4 · PostgreSQL with Drizzle ORM · pdf.js · ESCO · GeoNames · Vitest
 
 ## Running it locally
 
@@ -82,9 +93,9 @@ npm run dev
 Open http://localhost:3000. Nothing else is needed:
 
 - **Database**: without `DATABASE_URL`, the app runs [PGlite](https://pglite.dev), which is Postgres compiled to WebAssembly and stored in `./.data`. Migrations run on startup.
-- **AI**: without an Anthropic API key, the app runs a **demo analysis**. It is rule-based, works offline and goes through the same scoring code. Add `ANTHROPIC_API_KEY` to `.env.local` for the real analysis. Reading CVs never needs a key.
+- **Job sources**: Remotive and Arbeitnow need no key. Jooble and Adzuna use their own free API keys, set in `.env.local`.
 
-See [`.env.example`](.env.example) for both settings.
+See [`.env.example`](.env.example) for the settings.
 
 ```bash
 npm test             # scoring and pipeline tests
@@ -95,7 +106,8 @@ npm run db:generate  # new migration after a schema change
 
 - [x] **Phase 1**: quiz, evidence-based profile, career directions
 - [x] **Phase 2**: job sources suggested per country, job scoring with thresholds, tailored CV and letter, application dashboard with manual stage tracking
-- [ ] **Phase 3**: Google sign-in, Gmail sending and reply tracking, alert emails with the CV attached, scheduled searches, Claude-written CVs and letters
+- [ ] **Better matching** (in progress): measured on a fixed set of 160 real postings for 4 CVs, with the goal that at least 7 of the first 10 jobs are ones the person would apply to. Daily collection from more sources, jobs that break a preference shown at the end with the reason instead of hidden, and tabs per direction.
+- [ ] **Phase 3**: Google sign-in, Gmail sending and reply tracking, alert emails with the CV attached, scheduled searches
 
 ## License
 
