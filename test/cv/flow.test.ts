@@ -160,3 +160,20 @@ describe("CV → jobs: the lawyer's board", () => {
     }
   });
 });
+
+describe("CV → Dial: a new CV in another field proposes replacing the old slices", () => {
+  it("lawyer's CV under a Dial still on Software", async () => {
+    const { fieldProposals, replaceOnWheel, staleDomains } = await import("@/app/quiz/wheel");
+    const d = { ...(await draftOf(["avocat-ilinca.pdf"])), domains: ["software"] as DomainId[] };
+    expect(fieldProposals(d, NOW_).map((p) => p.field)).toContain("legal");
+    expect(staleDomains(d)).toEqual(["software"]);
+    expect(replaceOnWheel(d, "legal").domains).toEqual(["legal"]);
+  });
+  it("the IT CV under Software: nothing stale, nothing to propose for software", async () => {
+    const { fieldProposals, staleDomains } = await import("@/app/quiz/wheel");
+    const d = { ...(await draftOf(["cv-test-mecanic-sorin-tanase.pdf"])), domains: ["engineering"] as DomainId[] };
+    expect(staleDomains(d)).toEqual([]);
+    expect(fieldProposals(d, NOW_).map((p) => p.field)).not.toContain("engineering");
+  });
+});
+const NOW_ = new Date(2026, 11, 10);
