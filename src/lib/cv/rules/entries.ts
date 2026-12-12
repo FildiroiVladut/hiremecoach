@@ -5,7 +5,7 @@ import { roleConfidence } from "./confidence";
 import { recognitionsIn } from "./recognitions";
 import { findPeriod, findSinglePoint, stripDuration, type PeriodHit } from "./dates";
 import type { TaggedLine } from "./sections";
-import { BULLET, countMatcher, fold, trimPunct } from "./text";
+import { BULLET, countMatcher, fold, sentences, trimPunct } from "./text";
 import { hasCompanyWord, hasProjectWord, hasRoleWord, hasSeniority, hasSuffix, isDegree, isInstitution, isKnownEmployer, isOnlyPlace, SELF } from "./signals";
 import { splitTitleLine } from "./titleLine";
 import { field, type CvDocument, type Field, type ParsedEntry, type Section } from "./types";
@@ -334,11 +334,7 @@ export function paragraphs(lines: string[]): string[] {
 }
 
 /** Sentences, and the clauses after a ";", so a result is one fact rather than a whole paragraph. */
-const sentencesOf = (p: string) =>
-  p
-    .split(/(?<=[.!?])\s+(?=[\p{Lu}\d])|(?<=;)\s+/u)
-    .map((s) => s.trim())
-    .filter(Boolean);
+const sentencesOf = (p: string) => sentences(p, { clauses: true });
 
 const RESULT_HINT =
   /%|\+|\b\d+\s?x\b|clien[țt]i|v[âa]nz[ăa]ri|sales|revenue|venit|cifr[ăa] de afaceri|lei|ron|€|\$|eur|usd|utilizatori|users|comenzi|orders|covers|guests|invita[țt]i|porții|staff|team|echip|led|condus|coordon|economi|saved|reduc|cre[șs]t|grew|increase|rating/i;

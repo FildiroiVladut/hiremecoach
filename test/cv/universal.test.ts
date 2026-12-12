@@ -28,3 +28,12 @@ describe("no HoReCa leaks for CVs outside hospitality", () => {
     });
   }
 });
+
+describe("the reader (chapter U)", () => {
+  it("U6: the Senior Associate result keeps '2–40 mil. EUR'", async () => {
+    const { parseDocument } = await import("@/lib/cv/rules");
+    const { readFixture, NOW } = await import("./pipeline");
+    const cv = parseDocument(await readFixture("avocat-ilinca.pdf"), {}, NOW);
+    expect(cv.entries[0].result).toBe("Coordonez o echipă de 3 avocați pe dosare de litigii comerciale cu valoare de 2–40 mil. EUR");
+  });
+});

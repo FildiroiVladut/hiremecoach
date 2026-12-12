@@ -3,6 +3,7 @@ import { GROUP_SEP, GROUP_TITLE, groupedRoles } from "./group";
 import { recognitionsIn, recognitionsMentioned } from "./recognitions";
 import { field, type ParsedEntry } from "./types";
 import PLACES from "./dictionaries/places.json";
+import { sentences as splitSentences } from "./text";
 
 /**
  * One CV entry that holds several jobs becomes several blocks:
@@ -18,7 +19,7 @@ const year = (ym: string) => Number(ym.slice(0, 4));
 
 /** Sentences of a description that name a venue go to it; the others to every block. */
 function sentencesFor(text: string, name: string, others: string[]): string {
-  const sentences = text.split(/(?<=[.!?;])\s+/).map((s) => s.trim()).filter(Boolean);
+  const sentences = splitSentences(text);
   const own = sentences.filter((s) => foldPlace(s).includes(foldPlace(name)));
   const shared = sentences.filter((s) => !others.some((o) => foldPlace(s).includes(foldPlace(o))) && !foldPlace(s).includes(foldPlace(name)));
   const joined = [...own, ...shared].join(" ").slice(0, 420);
