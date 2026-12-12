@@ -251,5 +251,28 @@ describe("the profession (chapter E)", () => {
     expect(await main("asistenta-medicala.txt")).toBe("health");
     expect(["wellness", "transport", "trades"]).toContain(await main("cv-test-pilot-radu-ilies.pdf"));
   });
+
+  it("E7: a profession without a hand pack searches with its ESCO titles", async () => {
+    const { PACKS } = await import("@/data/packs");
+    const { packsWithEsco } = await import("@/lib/esco/pack");
+    const { buildQueries } = await import("@/lib/jobs/queries");
+    const d = await draftOf(["avocat-ilinca.pdf"]);
+    const ids = d.experiences.flatMap((e) => (e.occupation ? [e.occupation.id] : []));
+    const packs = packsWithEsco(PACKS, [], ids);
+    expect(packs[0].id).toBe("esco");
+    const roles = [
+      { role: "Avocat", fit: 82, following: true, unexpected: false },
+      { role: "Consilier juridic", fit: 74, following: true, unexpected: false },
+    ];
+    const ro = buildQueries(roles, packs).map((q) => q.keywords.toLowerCase());
+    const en = buildQueries(roles, packs, undefined, "en").map((q) => q.keywords.toLowerCase());
+    expect(ro).toContain("avocat");
+    expect(ro).toContain("consilier juridic");
+    expect(en).toContain("lawyer");
+    expect(en.some((q) => /legal (counsel|consultant|adviser|advisor)/.test(q))).toBe(true);
+    expect([...ro, ...en].join(" ")).not.toMatch(HORECA);
+    // A chef keeps the hand packs: no ESCO pack.
+    expect(packsWithEsco(PACKS, ["hospitality"], ids).some((p) => p.id === "esco")).toBe(false);
+  });
 });
 
