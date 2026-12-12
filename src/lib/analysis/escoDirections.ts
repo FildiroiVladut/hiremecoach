@@ -42,11 +42,19 @@ const STEP_UP = /(?<![\p{L}])(senior|head|manager|director|sef|șef|partner|coor
 const LED = /coordon|conduc|condus|led |managed|manag(?:ing|ed) a team|echip[aă] de \d|team of \d|supervi|mentor/i;
 const SINGLE_YEAR = 1;
 /** Goal words ESCO does not use, read as the words it does ("in-house" is advice to one company). */
-const GOAL_WORDS: [RegExp, string, string?][] = [
+const GOAL_WORDS: [RegExp, string, string?, RegExp?][] = [
   [/in[- ]?house/i, "consilier advisor adviser"],
   // The third item: the ESCO title the goal names, a wild card when the CV shows two of its skills.
-  [/(?<![\p{L}])(?:data|date)(?![\p{L}])/iu, "data analyst", "data analyst"],
+  // The fourth: the person's own skill names that count for it, where ESCO words them differently ("SQL" vs "limbaje de interogare").
+  [
+    /(?<![\p{L}])(?:data|date)(?![\p{L}])/iu,
+    "data analyst",
+    "data analyst",
+    /(?<![\p{L}])(?:sql|python|excel|power ?bi|tableau|looker|pandas|statistic\p{L}*|telemetr\p{L}*|data analysis|analiz\p{L}* (?:de )?date)(?![\p{L}])/iu,
+  ],
 ];
+/** A goal sentence that says where the person wants to go, quoted before a plain mention. */
+const WANTS = /\b(?:want|wish|aspir\w*|move|switch|transition|vreau|a[șs] vrea|caut|m[aă] (?:v[aă]d|reorientez)|tranzi[țt]\w*|reorient\w*)\b/i;
 
 const monthsOf = (e: QuizAnswers["experiences"][number], now: number) => {
   const start = e.startYear * 12 + (e.startMonth ?? 1);
@@ -65,7 +73,11 @@ function seniorityFor(o: Occupation, years: number): Seniority {
 
 const yearsWord = (y: number) => (y < 1 ? "sub un an" : y < 2 ? "un an" : `${Math.round(y)} ani`);
 /** "Cercetare juridică" → "cercetare juridică"; "MS Office" stays. */
-const lower = (s: string) => (/^\p{Lu}\p{Lu}/u.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
+/** A skill name in the middle of a sentence: lowercased, except acronyms and product names (SQL, Excel, Python). */
+const PROPER = /^(?:excel|python|tableau|looker|jira|word|powerpoint|outlook|google|linkedin|autocad|revit|sap|java\w*)\b/i;
+const lower = (s: string) => (/^\p{Lu}\p{Lu}/u.test(s) || PROPER.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
+/** A quote of at most n characters, cut at a word, with "…". */
+const clip = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, n).replace(/\s+\S*$/, "").replace(/[\s,—–-]+$/, "")}…`);
 
 /**
  * The person's ESCO picture: proven / declared skills by id and name, their
@@ -148,6 +160,35 @@ export function escoDirections(quiz: QuizAnswers, now = new Date().getFullYear()
   const ownIds = new Set([...years.keys()]);
   // The words of the person's own jobs: a goal that repeats them ("avocat") points nowhere new.
   const ownWords = new Set(own.flatMap((r) => r.occ.labels.slice(0, 30).flatMap((l) => stems(l))));
+  // "Unde o dovedești" (P3): a CV line near a missing skill, for "Ai „…”: adaugă-l la competențe".
+  const cvLines = quiz.experiences
+    .filter((e) => e.kind !== "curs")
+    .flatMap((e) => `${e.description}\n${e.result ?? ""}`.split(/(?<=[.;])\s+|\n+/))
+    .map((l) => l.replace(/^[-•·*▪]\s*/, "").trim())
+    .filter((l) => l.length >= 12)
+    .map((l) => ({ l, set: new Set(stems(l)) }));
+  const idfs = escoIndex().idf;
+  const nearLine = (id: string): string | null => {
+    const labels = escoIndex().esco.skills.get(id)?.labels.slice(0, 8) ?? [];
+    for (const label of labels) {
+      const t = [...new Set(stems(label))];
+      if (!t.length) continue;
+      const hit = cvLines.find(({ set }) => {
+        const common = t.filter((x) => set.has(x));
+        // Two shared words, or one very rare one ("talent", not "juridic"): a single common word proves nothing.
+        return common.length >= Math.max(1, Math.ceil(0.5 * t.length)) && common.some((x) => (idfs.get(x) ?? 0) > 3) && (common.length >= 2 || t.length === 1 || (idfs.get(common[0]) ?? 0) > 5.5);
+      });
+      if (hit) return hit.l;
+    }
+    return null;
+  };
+  const missingText = (missing: { id: string; name: string }[]) => {
+    if (!missing.length) return "nimic esențial";
+    const top = missing.slice(0, 4).map((m) => ({ name: lower(m.name), line: nearLine(m.id) }));
+    if (!top.some((m) => m.line)) return top.map((m) => m.name).join(", ");
+    return top.map((m) => (m.line ? `${m.name} (ai „${clip(m.line, 60)}”: adaugă-l la competențe)` : m.name)).join("; ");
+  };
+
   const make = (occ: Occupation, kind: "continue" | "step" | "wild" | "goal", why: string, bridge: string[] = [], held?: number): EscoDirection => {
     const yrs = (years.get(occ.id)?.months ?? 0) / 12 || (fieldYears.get(occ.field) ?? 0);
     // P2: required = what the person shows of the role's essential skills (mandatory, level 3 → 6 on the 1–10 scale)
@@ -172,7 +213,7 @@ export function escoDirections(quiz: QuizAnswers, now = new Date().getFullYear()
       domain: field?.name ?? occ.field,
       seniority: seniorityFor(occ, yrs),
       why: goalQuote ? `${why} Ai scris: „${goalQuote}”.` : why,
-      missing: missing.length ? missing.slice(0, 4).map((s) => lower(s.name)).join(", ") : "nimic esențial",
+      missing: missingText(missing),
       keywords: [...new Set([occ.ro.toLowerCase(), ...en])].slice(0, 6),
       requiredSkills: required,
       marketDemand: "medie",
@@ -271,14 +312,20 @@ export function escoDirections(quiz: QuizAnswers, now = new Date().getFullYear()
   for (const d of pickedWild) push(d);
 
   // 3b. A field the goals name outright ("Data / IT"): its occupation is a wild card when the CV already shows two of its skills.
-  for (const [re, , title] of GOAL_WORDS) {
+  for (const [re, , title, bridge] of GOAL_WORDS) {
     if (!title || !re.test(goals) || out.filter((d) => d.wild).length >= MAX_WILD) continue;
     const target = byTitle(title)[0];
     if (!target || taken.has(target.id) || ownIds.has(target.id)) continue;
-    const quoted = [...new Set([...target.essential, ...target.optional].filter((id) => skills.has(id)).map((id) => skills.get(id)!.name))];
+    const quoted = [
+      ...new Set([
+        ...[...byId.values()].filter((x) => bridge?.test(x.name)).map((x) => x.name),
+        ...[...target.essential, ...target.optional].filter((id) => skills.has(id)).map((id) => skills.get(id)!.name),
+      ]),
+    ];
     if (quoted.length < MIN_BRIDGE) continue;
-    const said = goals.split(/(?<=[.!?;·|])\s+|\n/).find((x) => re.test(x))?.trim() ?? "";
-    push(make(target, "wild", `Ai scris: „${said.slice(0, 80)}”, iar CV-ul arată deja „${lower(quoted[0])}” și „${lower(quoted[1])}”.`, quoted.slice(0, 2)));
+    const sentences = goals.split(/(?<=[.!?;·|])\s+|\n|\s+·\s+/).map((x) => x.trim());
+    const said = sentences.find((x) => WANTS.test(x) && (re.test(x) || /\bIT\b/.test(x))) ?? sentences.find((x) => re.test(x)) ?? "";
+    push(make(target, "wild", `Ai scris: „${clip(said, 80)}”, iar CV-ul arată deja „${lower(quoted[0])}” și „${lower(quoted[1])}”.`, quoted.slice(0, 2)));
   }
 
   const wildCount = out.filter((d) => d.wild).length;

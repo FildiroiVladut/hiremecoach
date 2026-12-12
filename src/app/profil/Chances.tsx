@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, useTransition, type KeyboardEvent, type PointerEvent } from "react";
+import { wildNoteOf } from "./wildNote";
 import { useRouter } from "next/navigation";
 import { changeDirection, changeTier } from "@/app/actions";
 import { MAX_TIER, type Tier } from "@/lib/jobs/tiers";
@@ -213,10 +214,17 @@ export function Chances({ roles: initial, jobs = [], salaries = {} }: { roles: R
   };
   const ticks = Array.from({ length: x1 - x0 + 1 }, (_, i) => x0 + i);
 
+  const wildNote = wildNoteOf(initial);
   return (
     <section aria-label="Șanse reale">
       <H n="01 — Șanse reale" title="Potrivire × atracție." note="Dreapta = experiența ta o dovedește. Sus = te atrage (estimat; trage de pătrat ca să corectezi)." />
 
+      {wildNote && (
+        <p className="m-0 mb-3 flex items-center gap-2 text-[13px] text-body">
+          <span aria-hidden="true" className="inline-block size-2 shrink-0 rotate-45 bg-bone" />
+          {wildNote}
+        </p>
+      )}
       {hint && <HintLine onClose={hideHint} />}
 
       <CompactList ranked={ranked} current={current.id} onSelect={select} onPull={setPull} />

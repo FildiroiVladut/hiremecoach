@@ -328,3 +328,25 @@ describe("Amprenta ta on real CVs", () => {
     expect(isUnder({ ...fidic, selfRating: 2 })).toBe(true);
   });
 });
+
+describe("P3 finish: the pilot's data bridge and 'unde o dovedești'", () => {
+  it("pilot: a data analyst wild card quoting the goal and two CV skills; one wild card → the note", async () => {
+    const r = analyse(await draftOf(["cv-test-pilot-radu-ilies.pdf"]));
+    const wild = r.profile.directions.filter((d) => d.unexpected);
+    const data = wild.find((d) => /Analist/.test(d.role))!;
+    expect(data.why).toMatch(/^Ai scris: „I want to move into IT[^”]*”, iar CV-ul arată deja „(SQL|Excel|Python)” și „(SQL|Excel|Python)”\.$/);
+    expect(r.analysis.wildNote).toBe(wild.length === 1 ? "Am găsit o singură direcție neașteptată care chiar se sprijină pe CV-ul tău." : null);
+    expect(JSON.stringify(r.profile.directions)).not.toMatch(HORECA);
+  });
+
+  it("HR: a missing skill with a near CV line says where it is proven", async () => {
+    const r = analyse(await draftOf(["cv-test-hr-corina-vasilescu-moraru.pdf"]));
+    const hr = r.profile.directions.find((d) => d.role === "Manager resurse umane")!;
+    expect(hr.missing).toMatch(/\(ai „[^”]+”: adaugă-l la competențe\)/);
+  });
+
+  it("lawyer: no hint from a single common word ('juridic')", async () => {
+    const r = analyse(await draftOf(["avocat-ilinca.pdf"]));
+    for (const d of r.profile.directions) expect(d.missing, d.role).not.toMatch(/terminologie juridică \(ai/);
+  });
+});
