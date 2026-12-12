@@ -53,10 +53,29 @@ export function PlayAndClose({ r }: { r: Results }) {
   );
 }
 
-export function FixList({ fixes, hasCv }: { fixes: Results["cvFixes"]; hasCv: boolean }) {
+/**
+ * What the profile knows of the CV: its text (compared here), the uploaded file
+ * (U8, downloadable), or only the name of a PDF read before the text was kept.
+ */
+export interface CvState {
+  hasText: boolean;
+  file: { id: string; name: string } | null;
+  /** A PDF was uploaded before round 5: its text was never kept. */
+  lostPdf: boolean;
+}
+
+export function FixList({ fixes, cv }: { fixes: Results["cvFixes"]; cv: CvState }) {
   return (
     <section id="corecturi" aria-label="CV vs realitate" className="scroll-mt-24">
       <H n="05 — CV vs realitate" title="De corectat." />
+      {cv.file && (
+        <p className="m-0 mb-4 font-mono text-[11px] uppercase tracking-[.08em] text-muted">
+          CV-ul încărcat: <span className="text-bone normal-case">{cv.file.name}</span> ·{" "}
+          <a href={`/api/cv/${cv.file.id}`} className="text-bone underline underline-offset-4">
+            descarcă
+          </a>
+        </p>
+      )}
       {fixes.length ? (
         <ol className="m-0 flex list-none flex-col gap-[3px] p-0">
           {fixes.map((f, i) => (
@@ -77,7 +96,18 @@ export function FixList({ fixes, hasCv }: { fixes: Results["cvFixes"]; hasCv: bo
           ))}
         </ol>
       ) : (
-        <p className="m-0 text-body">{hasCv ? "CV-ul spune aceeași poveste ca profilul. Nimic de corectat." : "Nu ai încărcat un CV. Adaugă-l în quiz ca să vezi comparația."}</p>
+        cv.hasText ? (
+          <p className="m-0 text-body">CV-ul spune aceeași poveste ca profilul. Nimic de corectat.</p>
+        ) : cv.lostPdf || cv.file ? (
+          <div className="flex flex-wrap items-center gap-4">
+            <p className="m-0 text-body">Încarcă din nou CV-ul ca să vedem comparația.</p>
+            <Link href="/quiz?pas=profil" className="chip no-underline">
+              Încarcă CV-ul →
+            </Link>
+          </div>
+        ) : (
+          <p className="m-0 text-body">Nu ai încărcat un CV. Adaugă-l în quiz ca să vezi comparația.</p>
+        )
       )}
     </section>
   );

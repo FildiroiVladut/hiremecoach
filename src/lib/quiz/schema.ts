@@ -129,7 +129,7 @@ export type StoredCv = { text: string; pdfName: string | null } & Partial<Pick<Q
 export type StoredQuiz = Omit<QuizAnswers, "cv"> & { cv: StoredCv };
 
 /** What a saved profile keeps of the CV: never the PDF itself (that lives in cv_files). */
-const storedCv = (cv: QuizAnswers["cv"]): StoredCv => ({
+export const storedCv = (cv: QuizAnswers["cv"]): StoredCv => ({
   text: cv.text,
   pdfName: cv.pdfName,
   ...(cv.fileId ? { fileId: cv.fileId } : {}),

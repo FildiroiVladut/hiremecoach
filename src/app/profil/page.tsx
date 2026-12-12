@@ -10,6 +10,7 @@ import { repeatedJobs } from "@/lib/quiz/repeated";
 import { Chances } from "./Chances";
 import { Wall } from "./Wall";
 import { FixList, PlayAndClose } from "./Closing";
+import { cvFileName } from "@/lib/cvFiles";
 import { Intro } from "./motion";
 import { RedoAnalysis } from "./RedoAnalysis";
 import { fmtDate } from "@/lib/dates";
@@ -51,7 +52,13 @@ async function ProfileView() {
   // Analysed before every source was merged: the same job counted two or three times.
   const repeated = repeatedJobs(profile.quizAnswers.experiences);
   const r = buildResults(data);
-  const [before, saved, ads] = await Promise.all([previousStrength(profile.userId, profile.version), savedForMap(profile.userId), salaryAds()]);
+  const cv = profile.quizAnswers.cv;
+  const [before, saved, ads, fileName] = await Promise.all([
+    previousStrength(profile.userId, profile.version),
+    savedForMap(profile.userId),
+    salaryAds(),
+    cv.fileId ? cvFileName(profile.userId, cv.fileId) : null,
+  ]);
   // D3: what each direction pays near the person, one mono line under its row.
   const salaries = Object.fromEntries(benchmarkLines(ads, r.roles.map((x) => x.role), r.city || null, currencyOf(profile.quizAnswers.about.minSalary)));
 
@@ -72,7 +79,7 @@ async function ProfileView() {
       <Wall skills={r.skills} />
 
       <PlayAndClose r={r} />
-      <FixList fixes={r.cvFixes} hasCv={!!profile.quizAnswers.cv.text.trim()} />
+      <FixList fixes={r.cvFixes} cv={{ hasText: !!cv.text.trim(), file: cv.fileId && fileName ? { id: cv.fileId, name: fileName } : null, lostPdf: !!cv.pdfName && !cv.text.trim() }} />
 
       <div className="flex flex-wrap items-center justify-end gap-4 border-t border-line pt-6">
         <Link href="/quiz" className="btn no-underline">Refă quizul (versiune nouă)</Link>

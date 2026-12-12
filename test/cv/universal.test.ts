@@ -124,3 +124,20 @@ describe("the reader (chapter U)", () => {
     expect(cv.entries[0].result).toBe("Coordonez o echipă de 3 avocați pe dosare de litigii comerciale cu valoare de 2–40 mil. EUR");
   });
 });
+
+describe("U8: the uploaded CV is kept", () => {
+  it("a PDF upload keeps the text, the PDF and the file id; a second CV does not overwrite them", async () => {
+    const { parseDocument, toCvImport } = await import("@/lib/cv/rules");
+    const { readFixture, NOW } = await import("./pipeline");
+    const { emptyDraft } = await import("@/app/quiz/draft");
+    const { addCv } = await import("@/app/quiz/master");
+    const data = toCvImport(parseDocument(await readFixture("avocat-ilinca.pdf"), {}, NOW), NOW);
+    const d = addCv(emptyDraft(), data, { label: "CV", pdf: { name: "avocat.pdf", base64: "AAAA" }, fileId: "f-1", now: NOW }).draft;
+    expect(d.cv.text).toContain("Dumitrescu, Vlad");
+    expect(d.cv.pdfName).toBe("avocat.pdf");
+    expect(d.cv.fileId).toBe("f-1");
+    expect(d.cv.headline).toMatch(/^Avocat definitiv/);
+    const again = addCv(d, data, { label: "CV 2", pdf: { name: "altul.pdf", base64: "BBBB" }, fileId: "f-2", now: NOW }).draft;
+    expect([again.cv.pdfName, again.cv.fileId]).toEqual(["avocat.pdf", "f-1"]);
+  });
+});

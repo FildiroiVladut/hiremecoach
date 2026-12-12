@@ -643,7 +643,13 @@ export function sourceId(d: Pick<Draft, "sources">, prefix: "cv" | "li" | "txt" 
 export function addCv(
   d: Draft,
   data: CvImport,
-  { label, fileName, pdf = null, now = new Date() }: { label: string; fileName?: string; pdf?: { name: string; base64: string } | null; now?: Date },
+  {
+    label,
+    fileName,
+    pdf = null,
+    fileId,
+    now = new Date(),
+  }: { label: string; fileName?: string; pdf?: { name: string; base64: string } | null; fileId?: string | null; now?: Date },
 ): Added {
   const kind = data.source === "linkedin" ? "linkedin" : "cv";
   const id = sourceId(d, kind === "linkedin" ? "li" : "cv");
@@ -675,7 +681,11 @@ export function addCv(
       about: { ...d.about, languages: d.about.languages.length ? d.about.languages : parseLanguages(data.languages) },
       skills: [...d.skills, ...skills],
       cv: {
-        ...(pdf && !d.cv.pdfBase64 ? { ...d.cv, pdfName: pdf.name, pdfBase64: pdf.base64 } : { ...d.cv, text: d.cv.text.trim() || data.text }),
+        // The text always, the PDF too when there is one (U8): "CV vs realitate" compares the text, never an empty one.
+        ...d.cv,
+        text: d.cv.text.trim() || data.text,
+        ...(pdf && !d.cv.pdfBase64 ? { pdfName: pdf.name, pdfBase64: pdf.base64 } : {}),
+        ...(fileId && !d.cv.fileId ? { fileId } : {}),
         // What the CV says about the person as a whole fills an empty slot only (U7): headline, profile paragraph, skills section.
         ...(!d.cv.headline && data.headline ? { headline: data.headline } : {}),
         ...(!d.cv.summary && data.summary ? { summary: data.summary } : {}),

@@ -58,6 +58,19 @@ const readBase64 = (file: File) =>
   });
 
 /** The rules engine, loaded only when something is read, so pdf.js doesn't weigh on the first page. */
+/** Keeps a PDF / Word file on the server (cv_files): its id, or null. */
+async function keepFile(file: File): Promise<{ id: string; name: string } | null> {
+  if (!/\.(pdf|docx)$/i.test(file.name)) return null;
+  try {
+    const { uploadCv } = await import("@/app/actions");
+    const form = new FormData();
+    form.set("file", file);
+    return await uploadCv(form);
+  } catch {
+    return null;
+  }
+}
+
 async function readCv(input: File | string): Promise<CvImport> {
   const [{ parseCvFile, parseCvText, toCvImport }, { learned }] = await Promise.all([import("@/lib/cv/rules"), import("@/lib/cv/rules/learn")]);
   const know = { learned: learned() };
@@ -200,7 +213,8 @@ export function ProfileStep({
     setReading(name);
     const started = Date.now();
     try {
-      const data = await readCv(input);
+      // The file is kept on the server while it is read (U8); a failed upload never stops the reading.
+      const [data, kept] = await Promise.all([readCv(input), typeof input === "string" ? null : keepFile(input)]);
       const pdf = typeof input !== "string" && /\.pdf$/i.test(input.name) ? { name: input.name, base64: await readBase64(input) } : null;
       await new Promise((r) => setTimeout(r, Math.max(0, MIN_READING_MS - (Date.now() - started))));
       if (data.scanned) {
@@ -212,7 +226,7 @@ export function ProfileStep({
         return;
       }
       const label = data.source === "linkedin" ? "LinkedIn" : shortFile(name);
-      const added = addCv(draft, data, { label, fileName: typeof input === "string" ? undefined : input.name, pdf, now });
+      const added = addCv(draft, data, { label, fileName: typeof input === "string" ? undefined : input.name, pdf, fileId: kept?.id, now });
       onChange(added.draft);
       play(draft, added);
       const firstOpen = added.draft.experiences.find((e) => added.fresh.includes(e.id) && e.state === "check");

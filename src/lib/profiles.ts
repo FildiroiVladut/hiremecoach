@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, max } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import type { ProfileResult } from "@/lib/analysis/build";
-import { readStoredQuiz, type QuizAnswers } from "@/lib/quiz/schema";
+import { readStoredQuiz, storedCv, type QuizAnswers } from "@/lib/quiz/schema";
 import { fitScore, isExploreRole } from "@/lib/scoring/fit";
 import { keepPull } from "@/lib/scoring/pull";
 import { buildResults } from "@/lib/results";
@@ -30,7 +30,7 @@ export async function saveProfile(
         userId,
         version: (last ?? 0) + 1,
         // The PDF itself is never stored, only its name.
-        quizAnswers: { ...quiz, cv: { text: quiz.cv.text, pdfName: quiz.cv.pdfName } },
+        quizAnswers: { ...quiz, cv: storedCv(quiz.cv) },
         summary: result.summary,
         strengths: result.strengths,
         gaps: result.gaps,
