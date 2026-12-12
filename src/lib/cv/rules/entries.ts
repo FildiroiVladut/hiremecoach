@@ -422,6 +422,27 @@ interface Anchor {
 
 const isShortLine = (t: string) => t.length < 90 && !/[.;]$/.test(t);
 
+/** A line that names a traineeship first: "Stagiu clinic: Spitalul X (vara 2013)." is an entry of its own. */
+export const STAGE_START = /^[•\-–*\s]*(?:stagiu|stagiul|practic[aă]|internship|erasmus internship|vacation scheme|summer internship|traineeship)\b/iu;
+
+/**
+ * A period that belongs to the sentence around it, not a header: in brackets
+ * ("Paralegal, Cabinet X (2012–14) — …"), or in the middle of a bullet or of a
+ * long line ("… zero zile de grevă în 2023–2024."). Those are read by the
+ * container split (split.ts), never as anchors of their own.
+ */
+function insideText(text: string, hit: PeriodHit): boolean {
+  if (STAGE_START.test(text)) return false;
+  const before = text.slice(0, hit.index);
+  const after = trimPunct(text.slice(hit.index + hit.text.length).replace(/^\s*\)/, ""));
+  const inBrackets = (before.match(/\(/g)?.length ?? 0) > (before.match(/\)/g)?.length ?? 0);
+  // "Licență, Marketing · (2014 - 2017)": brackets closing a short header line are still the header's period.
+  if (inBrackets && (after.length > 0 || BULLET.test(text) || text.length >= 90)) return true;
+  const mid = before.replace(BULLET, "").trim().length > 0 && after.length > 0;
+  const bullet = BULLET.test(text) && before.replace(BULLET, "").trim().length > 0;
+  return bullet || (mid && text.length >= 90) || /[.;]\s*$/.test(text) && before.replace(BULLET, "").trim().split(/\s+/).length > 6;
+}
+
 /** Builds entries from tagged lines. */
 export function readEntries(doc: CvDocument, tagged: TaggedLine[], know: Knowledge = {}, now = new Date()): ParsedEntry[] {
   const isEntryLine = (t: TaggedLine) => !t.heading && t.section !== "header" && ENTRY_SECTIONS.has(t.section);
@@ -443,6 +464,7 @@ export function readEntries(doc: CvDocument, tagged: TaggedLine[], know: Knowled
       if (single && (SCHOOL_SECTIONS.has(section) || titleSized || (around && /\s?·\s|\s[—–|]\s/.test(around)))) hit = single;
     }
     if (!hit) continue;
+    if (insideText(text, hit)) continue;
     const rest = trimPunct(stripDuration(text.slice(0, hit.index) + " " + text.slice(hit.index + hit.text.length)).replace(/[()]\s*$/, ""));
     anchors.push({ at: t.index, hit, section, rest, above: [], below: [] });
   }

@@ -16,7 +16,7 @@ const NON_HOSPITALITY = [
   "cv-test-pilot-radu-ilies.pdf",
 ];
 /** Still red: fixed by E6 / P0. */
-const RED = new Set(NON_HOSPITALITY.filter((f) => !f.includes("hr-corina")));
+const RED = new Set(NON_HOSPITALITY);
 const HORECA = /bucăt|bucatar|\bchef\b|horeca|restaurant|food cost|hospitality|gătit/i;
 
 describe("no HoReCa leaks for CVs outside hospitality", () => {
