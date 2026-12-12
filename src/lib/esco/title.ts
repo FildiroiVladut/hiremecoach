@@ -23,6 +23,8 @@ export interface OccupationGuess {
   cleaned: string;
   source: "auto" | "user";
   confirmed: boolean;
+  /** One of the (at most 5) proposals asked in the question queue (E3). */
+  ask?: boolean;
 }
 
 export interface UnderstandInput {

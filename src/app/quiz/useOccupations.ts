@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { understandCv } from "@/app/actions";
 import { cleanTitle } from "@/lib/esco/title";
 import type { Draft, DraftExperience } from "./draft";
+import { markProposals } from "./occupation";
 
 /** A role that has no guess yet, or whose title changed since its guess. */
 export function needsGuess(e: DraftExperience): boolean {
@@ -47,11 +48,11 @@ export function useOccupations(draft: Draft, onChange: (next: Draft) => void) {
         if (cancelled) return;
         const now = latest.current;
         const roleOf = new Map(input.experiences.map((e) => [e.id, e.role]));
-        change.current({
+        change.current(markProposals({
           ...now,
           // Only roles still titled as when they were sent take the answer.
           experiences: now.experiences.map((e) => (guesses[e.id] && roleOf.get(e.id) === e.role && needsGuess(e) ? { ...e, occupation: guesses[e.id] } : e)),
-        });
+        }));
       } catch (error) {
         console.error("understandCv failed", error);
       }

@@ -1,5 +1,6 @@
 "use client";
 
+import { OccupationProposal } from "./OccupationProposal";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { strongestFact } from "@/lib/cv/facts";
 import type { Lang } from "@/lib/cv/freetext";
@@ -189,6 +190,7 @@ export function SpecSheet({
               ))}
             </div>
           )}
+          <OccupationProposal role={exp.role} occupation={exp.occupation} onChange={(occupation) => onChange({ occupation })} />
         </Tile>
 
         <Tile n={2} name="Tip" {...tile("kind")} place="lg:col-start-2 lg:row-start-1">

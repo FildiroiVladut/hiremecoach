@@ -35,6 +35,7 @@ export const OccupationSchema = z.object({
   cleaned: z.string().max(200),
   source: z.enum(["auto", "user"]),
   confirmed: z.boolean(),
+  ask: z.boolean().optional(),
 });
 
 export const ExperienceSchema = z.object({
