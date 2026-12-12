@@ -21,6 +21,16 @@ import { benchmarkLines, currencyOf, salaryAds } from "@/lib/jobs/benchmarkDb";
 
 export const metadata: Metadata = { title: "Profilul tău" };
 
+/** The radar's data; a profile it cannot read still shows, the radar from the plain levels. */
+function amprentaOf(skills: Parameters<typeof ratingsOf>[0], exps: Parameters<typeof ratingsOf>[1], cv: string, marks: Parameters<typeof withMarks>[1]) {
+  try {
+    return withMarks(ratingsOf(skills, exps, cv), marks);
+  } catch (err) {
+    console.error("amprenta failed", err);
+    return withMarks(ratingsOf(skills, [], ""), []);
+  }
+}
+
 export default function ProfilePage() {
   return (
     <main className="mx-auto max-w-[1600px] px-6 pt-4 pb-24 sm:px-10">
@@ -63,7 +73,7 @@ async function ProfileView() {
     cv.fileId ? cvFileName(profile.userId, cv.fileId) : null,
     skillMarks(profile.userId),
   ]);
-  const ratings = withMarks(ratingsOf(r.skills, profile.quizAnswers.experiences, cv.text ?? ""), marks);
+  const ratings = amprentaOf(r.skills, profile.quizAnswers.experiences, cv.text ?? "", marks);
   // D3: what each direction pays near the person, one mono line under its row.
   const salaries = Object.fromEntries(benchmarkLines(ads, r.roles.map((x) => x.role), r.city || null, currencyOf(profile.quizAnswers.about.minSalary)));
 
