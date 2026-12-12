@@ -5,10 +5,16 @@ import type { SkillMark } from "@/lib/amprenta";
 
 /** The person's marks on their skills in "Amprenta ta", kept across re-analyses by skill id. */
 
+/** The marks are an extra: if they cannot be read, the profile still shows, without them. */
 export async function skillMarks(userId: string): Promise<SkillMark[]> {
-  const db = await getDb();
-  const rows = await db.select().from(schema.skillMarks).where(eq(schema.skillMarks.userId, userId));
-  return rows.map(({ skillId, confirmed, userLevel, hidden, excluded, added }) => ({ skillId, confirmed, userLevel, hidden, excluded, added }));
+  try {
+    const db = await getDb();
+    const rows = await db.select().from(schema.skillMarks).where(eq(schema.skillMarks.userId, userId));
+    return rows.map(({ skillId, confirmed, userLevel, hidden, excluded, added }) => ({ skillId, confirmed, userLevel, hidden, excluded: excluded ?? [], added: added ?? [] }));
+  } catch (err) {
+    console.error("skill_marks read failed", err);
+    return [];
+  }
 }
 
 export async function saveSkillMark(userId: string, m: SkillMark): Promise<void> {
