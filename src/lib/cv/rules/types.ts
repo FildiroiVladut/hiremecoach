@@ -93,6 +93,12 @@ export interface ParsedCv {
   location: Field;
   languages: Field;
   skills: string[];
+  /** The line under the name: "Avocat definitiv · Commercial Disputes & Arbitration Lawyer". */
+  headline: string;
+  /** The profile paragraph, as written. */
+  summary: string;
+  /** Each item of the skills section with the line it came from: proof that it is declared, never that it is proven. */
+  declared: DeclaredSkill[];
   entries: ParsedEntry[];
   issues: HistoryIssue[];
   /** Image-only PDF: nothing could be read. */
@@ -101,6 +107,14 @@ export interface ParsedCv {
   text: string;
   /** What the person should know about how it was read. */
   notes: string[];
+}
+
+export interface DeclaredSkill {
+  name: string;
+  /** The CV line it was read from, ≤ 120 characters. */
+  quote: string;
+  /** Listed after "Tools:" / "Instrumente:". */
+  tool?: boolean;
 }
 
 export const field = <T = string>(value: T, confidence: number, candidates: string[] = []): Field<T> => ({

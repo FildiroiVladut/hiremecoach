@@ -129,7 +129,7 @@ export interface Draft {
   experiences: DraftExperience[];
   skills: DraftSkill[];
   goals: QuizAnswers["goals"];
-  cv: { text: string; pdfName: string | null; pdfBase64: string | null };
+  cv: { text: string; pdfName: string | null; pdfBase64: string | null } & Partial<Pick<QuizAnswers["cv"], "fileId" | "headline" | "summary" | "declared">>;
   /** Open questions about the history read from the CV. */
   cvIssues: DraftIssue[];
   /** How the CV was read: "europass", "linkedin" or "generic". */
@@ -331,7 +331,15 @@ export function toAnswers(d: Draft): QuizAnswers {
       .filter((s) => s.name.trim())
       .map((s) => ({ name: s.name.trim(), years: Number(s.years) || 0, selfRating: s.proposed ? null : s.selfRating, ...(s.example?.trim() ? { example: s.example.trim().slice(0, 300) } : {}) })),
     goals: d.goals,
-    cv: { text: d.cv.text, pdfBase64: d.cv.pdfBase64, pdfName: d.cv.pdfName },
+    cv: {
+      text: d.cv.text,
+      pdfBase64: d.cv.pdfBase64,
+      pdfName: d.cv.pdfName,
+      ...(d.cv.fileId ? { fileId: d.cv.fileId } : {}),
+      ...(d.cv.headline ? { headline: d.cv.headline } : {}),
+      ...(d.cv.summary ? { summary: d.cv.summary } : {}),
+      ...(d.cv.declared?.length ? { declared: d.cv.declared } : {}),
+    },
   };
 }
 

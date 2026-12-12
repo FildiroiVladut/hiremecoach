@@ -106,6 +106,12 @@ const QuizShape = z.object({
     /** Base64 PDF, sent to Claude as a document block. Never stored. */
     pdfBase64: z.string().nullable().default(null),
     pdfName: z.string().nullable().default(null),
+    /** The uploaded file, kept in cv_files (U8). */
+    fileId: z.string().max(64).nullable().optional(),
+    /** Read from the CV (U7): the line under the name, the profile paragraph, the skills section with its quotes. */
+    headline: z.string().max(200).optional(),
+    summary: z.string().max(1200).optional(),
+    declared: z.array(z.object({ name: z.string().min(1).max(80), quote: z.string().max(140), tool: z.boolean().optional() })).max(40).optional(),
   }),
 });
 
@@ -119,7 +125,18 @@ export const QuizAnswersSchema = z.preprocess(
 export type QuizAnswers = z.infer<typeof QuizAnswersSchema>;
 
 /** A saved quiz as the database holds it (the PDF is never stored). */
-export type StoredQuiz = Omit<QuizAnswers, "cv"> & { cv: { text: string; pdfName: string | null } };
+export type StoredCv = { text: string; pdfName: string | null } & Partial<Pick<QuizAnswers["cv"], "fileId" | "headline" | "summary" | "declared">>;
+export type StoredQuiz = Omit<QuizAnswers, "cv"> & { cv: StoredCv };
+
+/** What a saved profile keeps of the CV: never the PDF itself (that lives in cv_files). */
+const storedCv = (cv: QuizAnswers["cv"]): StoredCv => ({
+  text: cv.text,
+  pdfName: cv.pdfName,
+  ...(cv.fileId ? { fileId: cv.fileId } : {}),
+  ...(cv.headline ? { headline: cv.headline } : {}),
+  ...(cv.summary ? { summary: cv.summary } : {}),
+  ...(cv.declared?.length ? { declared: cv.declared } : {}),
+});
 
 /**
  * A saved profile's answers, whatever version wrote them: the same migration
@@ -132,7 +149,7 @@ export function readStoredQuiz(raw: unknown): StoredQuiz {
   const parsed = z.preprocess(migrateQuiz, QuizShape).safeParse(q);
   if (parsed.success) {
     const { cv, ...rest } = parsed.data as QuizAnswers;
-    return { ...rest, cv: { text: cv.text, pdfName: cv.pdfName } };
+    return { ...rest, cv: storedCv(cv) };
   }
   // One old field must not break the page: each part is read on its own, repaired where it can be, dropped where it can't.
   const about = AboutShape.safeParse(migrateAbout(q.about, q.goals as { minSalary?: unknown }));

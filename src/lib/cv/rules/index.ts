@@ -7,7 +7,9 @@ import type { SourceEntry } from "../entry";
 import { ungroup } from "./group";
 import { guessPeriods, guessStages } from "./hints";
 import { splitEntry } from "./split";
-import { readLanguages, readSkills } from "./lists";
+import { declaredSkills, LANGUAGE_LINE, readLanguages, readSkills, skillLines } from "./lists";
+import { findAnyPoint } from "./dates";
+import { isOnlyPlace } from "./signals";
 import { isSkillName } from "@/lib/skills/valid";
 import { documentText, readFile, readText } from "./reader";
 import { tagSections, type TaggedLine } from "./sections";
@@ -40,13 +42,60 @@ function readHeader(doc: CvDocument, tagged: TaggedLine[]) {
   const name = biggest
     ? field(biggest.line.text.trim(), doc.layout && (biggest.line.bold || biggest.line.fontSize > doc.bodySize + 1) ? 0.9 : 0.7)
     : field("", 0);
-  const cityLine = pool.find((t) => hasCity(t.line.text) && t.line.text.length < 80);
+  const cityLine = pool.find((t) => hasCity(t.line.text) && t.line.text.length < 120);
+  // In a contact line split by "|", "·" or ",", the first part that is a place ("București, RO" → București).
+  const parts = cityLine ? cityLine.line.text.split(/\s*[|·•]\s*/).map((p) => p.trim()) : [];
+  const place = parts.map((p) => p.replace(/,\s*[A-Z]{2}$/, "").trim()).find((p) => p && !EMAIL.test(p) && isOnlyPlace(p.split(/\s*,\s*/)[0]));
+  const city = place ? place.split(/\s*,\s*/)[0] : "";
+  // The line right under the name, before the contacts: what the person calls themselves.
+  const at = biggest ? pool.indexOf(biggest) : -1;
+  const next = at >= 0 ? pool[at + 1] : undefined;
+  const contact = (s: string) => EMAIL.test(s) || PHONE.test(s) || /linkedin|https?:|www\./i.test(s) || (hasCity(s) && /[|·]/.test(s) && s.length < 120 && isOnlyPlace(s.split(/\s*[|·,]\s*/)[0]));
+  const headline = next && !contact(next.line.text) && next.line.text.length <= 140 ? next.line.text.trim() : "";
   return {
     name,
     email: text.match(EMAIL)?.[0] ?? "",
     phone: text.match(PHONE)?.[0]?.trim() ?? "",
-    location: cityLine ? field(cityLine.line.text.replace(EMAIL, "").replace(PHONE, "").replace(/[|·•,]\s*$/, "").trim(), 0.6) : field("", 0),
+    location: city ? field(city, 0.8) : cityLine ? field(cityLine.line.text.replace(EMAIL, "").replace(PHONE, "").replace(/[|·•,]\s*$/, "").trim(), 0.6) : field("", 0),
+    headline,
   };
+}
+
+/**
+ * Certification lines that are not entries ("Mediator autorizat — Consiliul de
+ * Mediere, 2020.", "ICF ACC (2023) · Formator ANC (2010)"): one course each,
+ * with its year. Items without a year ("SQE2 in progress", "Permis B") are not entries.
+ */
+function certificationEntries(lines: string[], now: Date): ParsedEntry[] {
+  const text = lines.join(" ").replace(/\s+/g, " ");
+  const items = text.split(/\s+·\s+|;\s+|(?<=\.)\s+(?=\p{Lu})/u).map((s) => s.replace(/[.\s]+$/, "").trim()).filter(Boolean);
+  const out: ParsedEntry[] = [];
+  for (const item of items) {
+    const hit = findAnyPoint(item.replace(/\(([^)]*)\)/g, (m, inner) => (/\d{4}/.test(inner) && !/^\d{4}$/.test(inner.trim()) ? " ".repeat(m.length) : m)), now) ?? findAnyPoint(item, now);
+    if (!hit || /in curs|în curs|in progress/i.test(item)) continue;
+    const head = item.slice(0, hit.index).replace(/[\s(—–,-]+$|passed\s*$|promovat\s*$|din\s*$/giu, "").replace(/[\s(—–,-]+$/u, "").trim();
+    const [title, org] = head.split(/\s+[—–]\s+/);
+    if (!title || title.length > 120) continue;
+    const orgOk = org && /^[\p{Lu}„"“]/u.test(org) && !/^\d/.test(org);
+    out.push({
+      kind: field("curs", 0.85),
+      organization: field(orgOk ? org.replace(/,\s*$/, "").trim() : "", orgOk ? 0.75 : 0),
+      title: field(title.trim(), 0.8),
+      location: field("", 0),
+      period: field(hit.text, 0.7),
+      start: hit.start,
+      end: hit.end,
+      ongoing: false,
+      summary: field("", 0),
+      result: "",
+      yearOnly: hit.yearOnly,
+      descriptionText: "",
+      recognitions: [],
+      descriptionLength: 0,
+      section: "certifications",
+    });
+  }
+  return out.slice(0, 8);
 }
 
 /** Plain text of a two-column page read without layout: titles first, then every description in one lump. */
@@ -88,6 +137,9 @@ export function parseDocument(doc: CvDocument, know: Knowledge = {}, now = new D
     location: field("", 0),
     languages: field("", 0),
     skills: [],
+    headline: "",
+    summary: "",
+    declared: [],
     entries: [],
     issues: [],
     scanned: doc.scanned,
@@ -98,7 +150,11 @@ export function parseDocument(doc: CvDocument, know: Knowledge = {}, now = new D
 
   const tagged = tagSections(doc);
   const template = detectTemplate(doc, tagged, now);
-  const read = (template ? template.entries : readEntries(doc, tagged, know, now)).flatMap((e) => splitEntry(ungroup(e)));
+  const raw = template ? template.entries : readEntries(doc, tagged, know, now);
+  // Certification lines with a year and no period of their own become courses (U7.5).
+  const certLines = tagged.filter((t) => !t.heading && t.section === "certifications").map((t) => t.line.text);
+  const certs = raw.some((e) => e.section === "certifications") ? [] : certificationEntries(certLines, now);
+  const read = [...raw, ...certs].flatMap((e) => splitEntry(ungroup(e)));
   const entries = guessStages(guessPeriods(read, documentText(doc)));
   const notes: string[] = [];
   const lump = lumpNote(entries, doc);
@@ -111,18 +167,31 @@ export function parseDocument(doc: CvDocument, know: Knowledge = {}, now = new D
       .filter((t, k) => doc.layout && skillTagged[k + 1] && skillTagged[k + 1].line.fontSize - t.line.fontSize > 0.3 && !/[·•|,;]/.test(t.line.text))
       .map((t) => t.line.text),
   );
-  const languages = readLanguages(linesOf("languages"));
+  // A "Limbi: …" line can sit in the skills section or under "Altele".
+  const languageLines = [...linesOf("languages"), ...[...linesOf("skills"), ...linesOf("other")].filter((l) => LANGUAGE_LINE.test(l)).map((l) => l.replace(LANGUAGE_LINE, ""))];
+  const languages = readLanguages(languageLines);
+  const summary = paragraphsText(linesOf("summary"));
   return {
     ...empty,
     ...readHeader(doc, tagged),
     source: template?.source ?? "generic",
     languages: field(languages, languages ? 0.8 : 0),
-    skills: readSkills([...linesOf("skills"), ...(template?.skills ?? [])], labels),
+    skills: readSkills(skillLines([...linesOf("skills"), ...(template?.skills ?? [])]), labels),
+    declared: declaredSkills(linesOf("skills").filter((l) => !labels.has(l))),
+    summary,
     entries,
     issues: historyIssues(entries, now),
     notes,
   };
 }
+
+/** A paragraph's lines as one text, wrapped lines joined. */
+const paragraphsText = (lines: string[]) =>
+  lines
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .reduce((acc, l) => (!acc ? l : acc.endsWith("-") ? acc + l : `${acc} ${l}`), "")
+    .slice(0, 1200);
 
 /** A pasted or typed CV. */
 export const parseCvText = (raw: string, know: Knowledge = {}, now = new Date()) => parseDocument(readText(raw), know, now);
@@ -159,6 +228,10 @@ export interface CvImport {
   skills: { name: string; years: string }[];
   languages: string;
   text: string;
+  /** The line under the name, the profile paragraph, the skills section with quotes (U7). */
+  headline: string;
+  summary: string;
+  declared: ParsedCv["declared"];
   notes: string[];
   by: "rules";
   source: ParsedCv["source"];
@@ -237,6 +310,9 @@ export function toCvImport(cv: ParsedCv, now = new Date()): CvImport {
     }),
     languages: cv.languages.value,
     text: cv.text,
+    headline: cv.headline,
+    summary: cv.summary,
+    declared: cv.declared,
     notes: cv.notes,
     by: "rules",
     source: cv.source,

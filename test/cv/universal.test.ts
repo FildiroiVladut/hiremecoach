@@ -37,7 +37,44 @@ const entriesOf = async (f: string) => {
 const row = (e: { title: { value: string }; organization: { value: string }; start: string | null; end: string | null; ongoing: boolean; kind: { value: string } }) =>
   `${e.kind.value}|${e.title.value}|${e.organization.value}|${e.start}|${e.ongoing ? "now" : e.end}`;
 
+const parsed = async (f: string) => {
+  const { parseDocument } = await import("@/lib/cv/rules");
+  const { readFixture, NOW } = await import("./pipeline");
+  return parseDocument(await readFixture(f), {}, NOW);
+};
+
 describe("the reader (chapter U)", () => {
+  it("U7: lawyer header, languages, skills with quotes, certifications", async () => {
+    const { parseLanguages } = await import("@/lib/quiz/about");
+    const cv = await parsed("avocat-ilinca.pdf");
+    expect(cv.headline).toBe("Avocat definitiv · Commercial Disputes & Arbitration Lawyer");
+    expect(cv.location.value).toBe("București");
+    expect(parseLanguages(cv.languages.value)).toEqual([
+      { code: "ro", level: "nativ" },
+      { code: "en", level: "C2" },
+      { code: "ru", level: "C1" },
+      { code: "fr", level: "B1" },
+    ]);
+    expect(cv.summary).toMatch(/in-house role in energy or infrastructure/);
+    expect(cv.declared.length).toBeGreaterThanOrEqual(10);
+    for (const d of cv.declared) expect(d.quote.length, d.name).toBeLessThanOrEqual(122);
+    expect(cv.declared.find((d) => d.name === "arbitraj internațional")?.quote).toMatch(/arbitraj internațional \(ICC, LCIA, CCIR\)/);
+    expect(cv.declared.find((d) => d.name === "Westlaw UK")?.tool).toBe(true);
+    const courses = cv.entries.filter((e) => e.section === "certifications").map((e) => `${e.title.value}|${e.organization.value}|${e.start?.slice(0, 4)}`);
+    expect(courses).toContain("Mediator autorizat|Consiliul de Mediere|2020");
+    expect(courses.some((c) => c.startsWith("SQE1") && c.endsWith("2023"))).toBe(true);
+    expect(courses.some((c) => /SQE2/.test(c))).toBe(false);
+  });
+
+  it("U7: languages inside the skills section, certifications in a txt CV", async () => {
+    const { parseLanguages } = await import("@/lib/quiz/about");
+    const nurse = await parsed("asistenta-medicala.txt");
+    expect(parseLanguages(nurse.languages.value).map((l) => l.code)).toEqual(["ro", "en"]);
+    expect(nurse.skills).not.toContain("Limbi: română");
+    const eng = await parsed("inginer-constructii.txt");
+    expect(eng.entries.filter((e) => e.section === "certifications").map((e) => `${e.title.value}|${e.start?.slice(0, 4)}`)).toEqual(["Diriginte de santier ISC (2.2, 3.1)|2021"]);
+  });
+
   it.each(["avocat-ilinca.pdf", "avocat-ilinca-docx.docx"])("U5: %s splits 'Earlier career' into its 5 roles, each with its own period and kind", async (f) => {
     const rows = (await entriesOf(f)).map(row);
     for (const r of [

@@ -674,11 +674,23 @@ export function addCv(
       ...added.draft,
       about: { ...d.about, languages: d.about.languages.length ? d.about.languages : parseLanguages(data.languages) },
       skills: [...d.skills, ...skills],
-      cv: pdf && !d.cv.pdfBase64 ? { ...d.cv, pdfName: pdf.name, pdfBase64: pdf.base64 } : { ...d.cv, text: d.cv.text.trim() || data.text },
+      cv: {
+        ...(pdf && !d.cv.pdfBase64 ? { ...d.cv, pdfName: pdf.name, pdfBase64: pdf.base64 } : { ...d.cv, text: d.cv.text.trim() || data.text }),
+        // What the CV says about the person as a whole fills an empty slot only (U7): headline, profile paragraph, skills section.
+        ...(!d.cv.headline && data.headline ? { headline: data.headline } : {}),
+        ...(!d.cv.summary && data.summary ? { summary: data.summary } : {}),
+        ...(data.declared?.length ? { declared: mergeDeclared(d.cv.declared ?? [], data.declared) } : {}),
+      },
       cvIssues: [...d.cvIssues.filter((i) => i.type === "no-summary"), ...issues],
       cvSource: data.source,
     },
   };
+}
+
+/** Skills section items of several CVs, once each by name. */
+function mergeDeclared(a: NonNullable<Draft["cv"]["declared"]>, b: NonNullable<Draft["cv"]["declared"]>) {
+  const seen = new Set(a.map((x) => x.name.toLowerCase()));
+  return [...a, ...b.filter((x) => !seen.has(x.name.toLowerCase()))].slice(0, 40);
 }
 
 /** The whole CV in one call: "replace" starts the timeline over, "add" keeps what's there. */
