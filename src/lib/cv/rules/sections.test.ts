@@ -62,3 +62,28 @@ describe("sections", () => {
     expect(tagSections(readText("Agent, 2020 - 2022")).every((t) => t.section === "experience")).toBe(true);
   });
 });
+
+describe("round 5: bilingual and new headings (U1)", () => {
+  it.each([
+    ["EDUCAȚIE / EDUCATION", "education"],
+    ["PROFIL / PROFILE", "summary"],
+    ["EXPERIENCE / EXPERIENȚĂ", "experience"],
+    ["EDUCATION / EDUCAȚIE", "education"],
+    ["CALIFICĂRI PROFESIONALE / ADMISSIONS", "certifications"],
+    ["LIMBI STRĂINE / LANGUAGES", "languages"],
+    ["COMPETENȚE / SKILLS", "skills"],
+    ["ALTELE / OTHER", "other"],
+    ["CERTIFICĂRI / CERTIFICATIONS", "certifications"],
+    ["LICENSES / LICENȚE", "certifications"],
+    ["Skills | Competențe", "skills"],
+    ["ȘCOALĂ ȘI CURSURI", "education"],
+    ["CE ȘTIU SĂ FAC", "skills"],
+    ["Despre mine", "summary"],
+    ["Publicații", "other"],
+  ])("%s → %s", (heading, section) => {
+    expect(sectionOf(heading)).toBe(section);
+  });
+  it("a line that only mentions a heading word is not a heading", () => {
+    expect(sectionOf("Senior Associate / Skills lead")).toBeNull();
+  });
+});
