@@ -426,7 +426,7 @@ export function JobBoard({ initial }: { initial: Board }) {
       {far.length + low.length > 0 && (
         <details className="border-t border-line pt-4" data-far>
           <summary className="label cursor-pointer">Prea departe ({far.length + (showLow ? low.length : 0)})</summary>
-          <p className="m-0 mt-2 text-sm text-muted">Joburi din alte domenii, mai vechi de 45 de zile, cu salariu sub minimul tău sau cu potrivire sub 50. Le ținem aici ca să nu-ți încurce lista.</p>
+          <p className="m-0 mt-2 text-sm text-muted">{farWhy(far)} Le ținem aici ca să nu-ți încurce lista.</p>
           <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
             {[...far, ...(showLow ? low : [])].map((c) => (
               <li key={c.jobId} className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
@@ -831,4 +831,16 @@ function EmployerCard({ employer: e, hidden }: { employer: Employer; hidden: Hid
       )}
     </li>
   );
+}
+
+/** Only the reasons that are really in the drawer: "salariu sub minimul tău" when one ad is. */
+function farWhy(cards: readonly Card[]): string {
+  const why = [
+    cards.some((c) => c.tooFar) && "din alte domenii",
+    cards.some((c) => c.stale) && "mai vechi de 45 de zile",
+    cards.some((c) => c.floor === "below") && "cu salariu sub minimul tău",
+    cards.some((c) => !c.tooFar && !c.stale && c.floor !== "below") && "cu potrivire sub 50",
+  ].filter(Boolean) as string[];
+  if (!why.length) return "Joburi cu potrivire mică.";
+  return `Joburi ${why.length > 1 ? `${why.slice(0, -1).join(", ")} sau ${why[why.length - 1]}` : why[0]}.`;
 }

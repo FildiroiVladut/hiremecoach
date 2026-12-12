@@ -68,6 +68,8 @@ describe("CV → jobs: nothing blocks, nothing is empty", () => {
       expect(plan.queries.A.ro.length, "queries ro").toBeGreaterThan(0);
       expect(plan.queries.A.en.length, "queries en").toBeGreaterThan(0);
       expect(plan.plans.A.length, "plan A").toBeGreaterThan(0);
+      // Roles as people write them, not ESCO's "… în domeniul TIC".
+      expect(r.profile.directions.map((x) => x.role).join(" ")).not.toMatch(/domeniul TIC/);
       // No kitchen in a CV without one.
       if (!KITCHEN_CVS.test(name)) expect(JSON.stringify(r.profile.directions)).not.toMatch(HORECA);
     });

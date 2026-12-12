@@ -56,6 +56,18 @@ const monthsOf = (e: QuizAnswers["experiences"][number], now: number) => {
   return Math.max(1, end - start + 1);
 };
 
+/** ESCO's "… în domeniul TIC" is how nobody writes a job title: "Manager de proiect în domeniul TIC" → "Manager de proiect IT". */
+export const humanTitle = (ro: string) => ro.replace(/\s+(?:în|in) domeniul TIC\b/i, " IT").replace(/\s+TIC$/, " IT");
+
+/**
+ * IT titles read in halves: "Analyst & System Administrator" is two jobs in one line; ESCO reads only one.
+ * A half (or the description) that names one of these, in an IT job, is that occupation too.
+ */
+const IT_HALVES: [RegExp, string][] = [
+  [/(?<![\p{L}])(?:business )?(?:analyst|analist)(?![\p{L}])/iu, "ict business analyst"],
+  [/(?<![\p{L}])(?:software implementations?|implementation (?:specialist|consultant|manager)|implementare (?:software|de sisteme))(?![\p{L}])/iu, "ict system integration consultant"],
+];
+
 const majorGroup = (o: Occupation) => Number(o.isco4.charAt(0));
 
 function seniorityFor(o: Occupation, years: number): Seniority {
@@ -170,7 +182,7 @@ export function escoDirections(quiz: QuizAnswers, now = new Date().getFullYear()
     const goalQuote = goalHits(occ, goalStems, goals, ownWords);
     const pull = estimatePull({ role: occ.ro, areas: [occ.field], adjacent: kind === "wild" }, quiz, now).pull;
     return {
-      role: occ.ro,
+      role: humanTitle(occ.ro),
       domain: field?.name ?? occ.field,
       seniority: seniorityFor(occ, yrs),
       why: goalQuote ? `${why} Ai scris: „${goalQuote}”.` : why,
@@ -206,6 +218,21 @@ export function escoDirections(quiz: QuizAnswers, now = new Date().getFullYear()
     if (r.months / 12 < SINGLE_YEAR / 4 && !r.trainee) continue;
     const e = [...r.exps].sort((a, b) => (b.endYear ?? now) - (a.endYear ?? now))[0];
     push(make(r.occ, "continue", `Ai ${yearsWord(r.months / 12)} ca „${e.role}”${e.organization ? ` la ${e.organization.split(",")[0]}` : ""}.`));
+  }
+
+  // 1b. The other half of a two-role IT title ("Analyst & System Administrator"), or what the job's text says it implemented.
+  for (const r of own.slice(0, 3)) {
+    if (r.occ.field !== "software" && r.occ.field !== "data") continue;
+    for (const e of r.exps) {
+      for (const [re, title] of IT_HALVES) {
+        const said = re.exec(e.role) ?? re.exec(e.description ?? "");
+        const occ = said && byTitle(title)[0];
+        if (!occ || taken.has(occ.id)) continue;
+        // Held in the title: counts the job's years, like the job's own occupation. Only said in the text: no years.
+        const held = re.test(e.role) ? Math.round((monthsOf(e, now) / 12) * 10) / 10 : undefined;
+        push(make(occ, "continue", `Ai scris „${said[0]}” la „${e.role}”${e.organization ? ` (${e.organization.split(",")[0]})` : ""}.`, [], held));
+      }
+    }
   }
 
   // 2. Pas următor: same ISCO group or a manager group, ≥ 0.3 of the skills, a step-up word; only with 5+ years in the field or people led.
