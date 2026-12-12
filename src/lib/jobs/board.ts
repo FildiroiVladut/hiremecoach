@@ -7,7 +7,7 @@ import { buildResults } from "@/lib/results";
 import { PACKS } from "@/data/packs";
 import { packsWithEsco } from "@/lib/esco/pack";
 import { loadEsco } from "./esco";
-import { shownScore } from "./titleFit";
+import { shownScore, titleHalves } from "./titleFit";
 import { confirmSkill, matchJob, resolveProfile, verdictOf, type JobMatch, type ResolvedProfile } from "./jobMatch";
 import { dbCache, jobById, jobsByKeys, upsertJobs, type JobRow } from "./jobStore";
 import { pickPacks } from "./pack";
@@ -29,7 +29,7 @@ import { resolveRole } from "./queries";
 import { feedHash, filtersLine } from "./scopeKey";
 import { planBQueries, siteTitle } from "./plans";
 import { type Tier } from "./tiers";
-import { ownTitles, searchPlanOf } from "./searchPlan";
+import { searchPlanOf } from "./searchPlan";
 import { packOf, yearsIn, yearsText } from "@/lib/cv/years";
 import { extractFacts } from "@/lib/cv/facts";
 import type { Lang } from "@/lib/tailor/lang";
@@ -138,7 +138,7 @@ export async function profileFor(userId: string) {
   const gate = fieldGate(quiz.domains, roles, [...plans.A, ...plans.B], searchPacks, esco);
   const money = { currency: currencyOf(minSalary), floorEur: minSalary.amount > 0 ? monthlyEur(minSalary) : 0, city: romanianCity(profile.place.city) };
   // What the ads are ranked against (G4): every searched title, both plans and languages, and the person's own titles.
-  const targets = [...new Set([...plans.A, ...plans.B, ...(["A", "B"] as const).flatMap((t) => [...queries[t].ro, ...queries[t].en].map((q) => q.keywords)), ...ownTitles(quiz.experiences).map((r) => r.role)])];
+  const targets = [...new Set([...plans.A, ...plans.B, ...(["A", "B"] as const).flatMap((t) => [...queries[t].ro, ...queries[t].en].map((q) => q.keywords)), ...titleHalves(quiz.experiences.filter((e) => e.kind !== "curs").map((e) => e.role))])];
   return { data, packs, profile, gate, searched, plans, queries, targets, money, topRole: top?.role ?? null, scope: { ...DEFAULT_SCOPE, ...(quiz.goals.jobScope ?? {}), ro: true as const } };
 }
 

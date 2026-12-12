@@ -4,9 +4,9 @@ import { fold } from "./queries";
  * How much an ad's title is one of the roles the person searches for (0–100).
  * The job board searched for "IT Project Manager"; a "Lead Embedded Software Engineer"
  * that came back because it shares tech words is not that role. The head noun
- * (manager, analyst, developer…) counts half, the words around it the other half.
+ * (manager, analyst, developer…) must match (40), the words around it give the rest (60).
  */
-const NOISE = new Set(["it", "ict", "tic", "senior", "junior", "mid", "lead", "principal", "staff", "head", "sr", "jr", "i", "ii", "iii", "with", "and", "or", "for", "the", "of", "in", "de", "si", "și", "la", "pe", "cu", "domeniul", "m", "f", "d", "h", "x", "remote", "hybrid"]);
+const NOISE = new Set(["it", "ict", "tic", "sef", "chief", "senior", "junior", "mid", "lead", "principal", "staff", "head", "sr", "jr", "i", "ii", "iii", "with", "and", "or", "for", "the", "of", "in", "de", "si", "și", "la", "pe", "cu", "domeniul", "m", "f", "d", "h", "x", "remote", "hybrid"]);
 /** Romanian ↔ English head nouns, so "Manager de proiect" and "Project Manager" share theirs. */
 const SAME: Record<string, string> = {
   dezvoltator: "developer", programator: "developer", analist: "analyst", inginer: "engineer", specialist: "specialist", consultant: "consultant",
@@ -37,7 +37,8 @@ export function titleFit(adTitle: string, targets: readonly string[]): number {
     const rest = tw.filter((x) => x !== head);
     const headHit = head === adHead || (adSet.has(head) && HEADS.has(head));
     const share = rest.length ? rest.filter((x) => adSet.has(x)).length / rest.length : headHit ? 1 : 0;
-    best = Math.max(best, Math.round((headHit ? 50 : 0) + 50 * share * (headHit ? 1 : 0.5)));
+    // Only the role noun in common ("Sales Engineer" ↔ "Embedded Software Engineer") is a weak 40: it can't hold an ad up.
+    if (headHit) best = Math.max(best, Math.round(40 + 60 * share));
   }
   return best;
 }
@@ -50,12 +51,15 @@ export const rankedScore = (match: number, title: number) => Math.round(0.55 * t
 
 /**
  * The score a card shows: an ad for one of the searched roles (title ≥ 75) is lifted to the ranked score;
- * one that only shares the head noun keeps its own; one that shares nothing with any searched role drops to it.
+ * a close one (60–75) keeps its own; one that shares only the role noun, or nothing, drops to it.
  * Without targets (nothing searched) the match stands.
  */
 export function shownScore(match: number, adTitle: string, targets: readonly string[]): { score: number; title: number } {
   if (!targets.length) return { score: match, title: 0 };
   const title = titleFit(adTitle, targets);
   const ranked = rankedScore(match, title);
-  return { score: title >= 75 ? Math.max(match, ranked) : title >= 50 ? match : Math.min(match, ranked), title };
+  return { score: title >= 75 ? Math.max(match, ranked) : title >= 60 ? match : Math.min(match, ranked), title };
 }
+
+/** The person's own titles as targets, each half of a two-role line on its own: "Analyst & System Administrator" → both. */
+export const titleHalves = (titles: readonly string[]) => [...new Set(titles.flatMap((t) => [t, ...t.split(/\s*(?:&|\/|\+|\band\b|\bși\b)\s*/i)]).map((t) => t.trim()).filter((t) => t.length >= 3))];
