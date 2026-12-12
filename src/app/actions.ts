@@ -10,7 +10,7 @@ import { saveGrouping, saveProfile, saveRoleTier, updateDirection } from "@/lib/
 import { CV_FILE_MAX, cvMime, storeCvFile } from "@/lib/cvFiles";
 import { repeatedError } from "@/lib/quiz/repeated";
 import { OccupationSchema, QuizAnswersSchema } from "@/lib/quiz/schema";
-import type { OccupationGuess } from "@/lib/esco/title";
+import type { OccupationGuess, ProvenSkill } from "@/lib/esco/title";
 import { ensureUserId, getUserId } from "@/lib/session";
 import { getResultsLanguage, RESULTS_LANGUAGES, saveResultsLanguage } from "@/lib/settings";
 
@@ -47,21 +47,26 @@ const UnderstandSchema = z.object({
         organization: z.string().max(200),
         description: z.string().max(4000).optional(),
         result: z.string().max(600).optional(),
+        startYear: z.union([z.string(), z.number()]).nullish(),
+        endYear: z.union([z.string(), z.number()]).nullish(),
+        ongoing: z.boolean().optional(),
         occupation: OccupationSchema.nullish(),
       }),
     )
     .max(60),
+  declared: z.array(z.object({ name: z.string().max(160), quote: z.string().max(200) })).max(120).optional(),
 });
 
 /**
  * Role → ESCO occupation for each experience (round 5, E2): runs on the server,
  * where the ESCO index lives, after a CV is read and when a role changes.
  */
-export async function understandCv(input: z.input<typeof UnderstandSchema>): Promise<Record<string, OccupationGuess>> {
+export async function understandCv(input: z.input<typeof UnderstandSchema>): Promise<{ occupations: Record<string, OccupationGuess>; skills: ProvenSkill[] }> {
   const parsed = UnderstandSchema.safeParse(input);
-  if (!parsed.success) return {};
-  const { understand } = await import("@/lib/esco/understand");
-  return understand(parsed.data);
+  if (!parsed.success) return { occupations: {}, skills: [] };
+  const [{ understand }, { skillsFromCv }] = await Promise.all([import("@/lib/esco/understand"), import("@/lib/esco/skills")]);
+  const occupations = understand(parsed.data);
+  return { occupations, skills: skillsFromCv(parsed.data, occupations) };
 }
 
 /** Phase 1 → 2: validate the quiz, analyze it, save a new profile version, show the results. */

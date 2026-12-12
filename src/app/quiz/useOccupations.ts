@@ -24,7 +24,11 @@ export function useOccupations(draft: Draft, onChange: (next: Draft) => void) {
     latest.current = draft;
     change.current = onChange;
   });
-  const stale = draft.experiences.filter(needsGuess).map((e) => `${e.id}:${e.role}`).join("|");
+  // New or retitled roles, or a CV whose skills were never read (a draft from before round 5).
+  const stale = [
+    ...draft.experiences.filter(needsGuess).map((e) => `${e.id}:${e.role}`),
+    ...(draft.escoSkills === undefined && draft.experiences.some((e) => e.role.trim()) ? ["skills"] : []),
+  ].join("|");
   useEffect(() => {
     if (!stale) return;
     let cancelled = false;
@@ -39,17 +43,22 @@ export function useOccupations(draft: Draft, onChange: (next: Draft) => void) {
           organization: e.organization,
           description: e.description.slice(0, 4000),
           result: e.result.slice(0, 600),
+          startYear: e.startYear,
+          endYear: e.endYear,
+          ongoing: e.ongoing,
           // A guess for an older title is dropped; the person's answers are kept (they teach the same title).
           occupation: e.occupation && (e.occupation.source === "user" || !needsGuess(e)) ? e.occupation : null,
         })),
+        declared: d.cv.declared?.map(({ name, quote }) => ({ name: name.slice(0, 160), quote: quote.slice(0, 200) })),
       };
       try {
-        const guesses = await understandCv(input);
+        const { occupations: guesses, skills } = await understandCv(input);
         if (cancelled) return;
         const now = latest.current;
         const roleOf = new Map(input.experiences.map((e) => [e.id, e.role]));
         change.current(markProposals({
           ...now,
+          escoSkills: skills,
           // Only roles still titled as when they were sent take the answer.
           experiences: now.experiences.map((e) => (guesses[e.id] && roleOf.get(e.id) === e.role && needsGuess(e) ? { ...e, occupation: guesses[e.id] } : e)),
         }));

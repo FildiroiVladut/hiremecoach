@@ -1,5 +1,5 @@
 import type { ExperienceKind, QuizAnswers } from "@/lib/quiz/schema";
-import type { OccupationGuess } from "@/lib/esco/title";
+import type { OccupationGuess, ProvenSkill, SkillSource } from "@/lib/esco/title";
 import type { Fact } from "@/lib/cv/facts";
 import type { Field } from "@/lib/cv/rules";
 import type { Source } from "@/lib/cv/entry";
@@ -118,9 +118,16 @@ export interface DraftSkill {
   example?: string;
   /** The experience the person says proves it (its draft id), picked in the shelf's editor (r4 E5). */
   from?: string;
+  /** Added from the CV's skills (E4): where it came from and the line that shows it. */
+  source?: SkillSource;
+  quote?: string;
 }
 
 export interface Draft {
+  /** Skills read from the CV, each with its quote (round 5, E4): suggestions until the person adds them. */
+  escoSkills?: ProvenSkill[];
+  /** ESCO skills the person dismissed from the suggestions. */
+  escoDismissed?: string[];
   /** The step the person was on (its key), so a reload comes back to it (C1). */
   step?: string;
   domains: string[];
@@ -335,6 +342,7 @@ export function toAnswers(d: Draft): QuizAnswers {
       .filter((s) => s.name.trim())
       .map((s) => ({ name: s.name.trim(), years: Number(s.years) || 0, selfRating: s.proposed ? null : s.selfRating, ...(s.example?.trim() ? { example: s.example.trim().slice(0, 300) } : {}) })),
     goals: d.goals,
+    ...(d.escoSkills?.length ? { escoSkills: d.escoSkills.filter((s) => !d.escoDismissed?.includes(s.id)) } : {}),
     cv: {
       text: d.cv.text,
       pdfBase64: d.cv.pdfBase64,

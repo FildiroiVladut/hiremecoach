@@ -38,6 +38,15 @@ export const OccupationSchema = z.object({
   ask: z.boolean().optional(),
 });
 
+export const EscoSkillSchema = z.object({
+  id: z.string().max(160),
+  name: z.string().max(160),
+  level: z.union([z.literal(2), z.literal(3), z.literal(4)]),
+  source: z.enum(["cv", "declared", "studies"]),
+  quote: z.string().max(200),
+  experiences: z.array(z.string().max(40)).max(40),
+});
+
 export const ExperienceSchema = z.object({
   id: z.string().min(1),
   kind: z.enum(EXPERIENCE_KINDS),
@@ -99,6 +108,8 @@ const QuizShape = z.object({
   /** Step "Despre tine": picked answers only, used as job filters (see about.ts). */
   about: AboutShape,
   experiences: z.array(ExperienceSchema),
+  /** Skills from the CV with the line that proves each (round 5, E4). */
+  escoSkills: z.array(EscoSkillSchema).max(120).optional(),
   skills: z.array(DeclaredSkillSchema),
   goals: z.object({
     mainGoal: z.string().trim().default(""),

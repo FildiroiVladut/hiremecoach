@@ -27,6 +27,24 @@ export interface OccupationGuess {
   ask?: boolean;
 }
 
+export type SkillSource = "cv" | "declared" | "studies";
+
+/** A skill from the CV with the line that proves it (E4). */
+export interface ProvenSkill {
+  /** ESCO skill id, or `cv:<name>` for a declared item ESCO does not list. */
+  id: string;
+  /** Romanian label (as ESCO writes it), or the CV's own words. */
+  name: string;
+  level: 2 | 3 | 4;
+  source: SkillSource;
+  /** The line that proves or declares it, ≤ 120 characters, cut at a word. */
+  quote: string;
+  /** The experiences that prove it (draft ids). */
+  experiences: string[];
+}
+
+export const SOURCE_CHIP: Record<SkillSource, string> = { cv: "DIN CV", declared: "DECLARAT", studies: "DIN STUDII" };
+
 export interface UnderstandInput {
   headline?: string;
   experiences: { id: string; kind: string; role: string; organization: string; description?: string; result?: string; occupation?: OccupationGuess | null }[];

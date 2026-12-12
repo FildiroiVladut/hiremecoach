@@ -206,4 +206,33 @@ describe("the profession (chapter E)", () => {
     expect(out.a).toEqual(answered);
     expect([out.b.id, out.b.confidence]).toEqual([mediator.id, 0.9]);
   });
+
+  it("E4: skills only with a quote; the lawyer's are legal, the engineer's and nurse's their own", async () => {
+    const { PACKS } = await import("@/data/packs");
+    const { fold } = await import("@/lib/cv/rules/text");
+    const skillsOf = async (f: string) => (await draftOf([f])).escoSkills ?? [];
+    const names = (list: { name: string }[]) => list.map((s) => fold(s.name)).join(" | ");
+
+    const lawyer = await skillsOf("avocat-ilinca.pdf");
+    expect(lawyer.length).toBeGreaterThanOrEqual(6);
+    for (const s of lawyer) expect(s.quote.length, s.name).toBeGreaterThan(5);
+    const wanted = ["cercetare juridica", "drept comercial", "proceduri judiciare", "reprezint", "negociere", "mediere", "arbitraj", "due diligence", "protectia datelor", "data protection"];
+    expect(wanted.filter((w) => names(lawyer).includes(w)).length).toBeGreaterThanOrEqual(3);
+    const kitchen = PACKS.find((p) => p.id === "hospitality")!;
+    const kitchenSkills = new Set(Object.values(kitchen.skillAliases).map((n) => fold(n)));
+    for (const s of lawyer) expect(kitchenSkills.has(fold(s.name)), s.name).toBe(false);
+
+    const eng = names(await skillsOf("inginer-constructii.txt"));
+    expect(["autocad", "ms project", "planificare", "controlul calitatii", "citire planuri", "ssm"].filter((w) => eng.includes(w)).length).toBeGreaterThanOrEqual(2);
+
+    const nurse = (await skillsOf("asistenta-medicala.txt")).filter((s) => s.source === "cv");
+    expect(nurse.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("E4: a common word alone proves nothing; levels never reach 5", async () => {
+    const lawyer = (await draftOf(["avocat-ilinca.pdf"])).escoSkills ?? [];
+    const ma = lawyer.find((s) => s.name === "M&A support");
+    expect(ma?.source).toBe("declared");
+    expect(Math.max(...lawyer.map((s) => s.level))).toBeLessThanOrEqual(4);
+  });
 });
