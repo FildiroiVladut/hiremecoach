@@ -8,6 +8,7 @@ import { laneName, laneOrder, OTHER_LANE, STUDY_LANE } from "@/lib/cv/lanes";
 import { BlockPanel } from "./BlockPanel";
 import { SpecSheet } from "./SpecSheet";
 import { useOccupations } from "./useOccupations";
+import { FieldCards } from "./FieldCards";
 import { useCountUp } from "./editor";
 import { Deck } from "./Deck";
 import { langOf } from "@/lib/cv/activities";
@@ -340,6 +341,7 @@ export function ProfileStep({
 
   return (
     <div className="flex flex-col gap-8">
+      <FieldCards draft={draft} onChange={onChange} />
       <header className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="caption m-0 mb-4">

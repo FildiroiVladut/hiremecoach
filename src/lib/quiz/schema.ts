@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { AboutShape, migrateAbout } from "./about";
-import { DOMAIN_IDS } from "./domains";
 import { FIELD_IDS } from "@/data/esco/fields";
 
 /** Experience types from quiz step 2. Paid work is what lifts a skill above the 3–4 band. */
@@ -102,7 +101,10 @@ function migrateQuiz(raw: unknown): unknown {
 /** The answers' shape; a new submission adds the "you must pick" rules below. */
 const QuizShape = z.object({
   /** Work domains picked on the dial. Older answers have none. */
-  domains: z.array(z.enum(DOMAIN_IDS)).default([]),
+  /** Fields picked on the Dial: the 12 core slices or a field the person added (round 5, W1). */
+  domains: z.array(z.enum(FIELD_IDS)).default([]),
+  /** Fields the person added to the wheel (max 4), picked or not. */
+  wheelExtra: z.array(z.enum(FIELD_IDS)).max(4).optional(),
   /** Profile strength 0-100 from the editor (see quiz/strength.ts), when it was sent. */
   strength: z.number().int().min(0).max(100).optional(),
   /** Step "Despre tine": picked answers only, used as job filters (see about.ts). */
@@ -193,7 +195,8 @@ export function readStoredQuiz(raw: unknown): StoredQuiz {
   const jobScope = goalShape.jobScope.safeParse(goals.jobScope);
   const targetRoles = goalShape.targetRoles.safeParse(goals.targetRoles);
   return {
-    domains: arr(q.domains).filter((d): d is StoredQuiz["domains"][number] => (DOMAIN_IDS as readonly unknown[]).includes(d)),
+    domains: arr(q.domains).filter((d): d is StoredQuiz["domains"][number] => (FIELD_IDS as readonly unknown[]).includes(d)),
+    ...(Array.isArray(q.wheelExtra) ? { wheelExtra: arr(q.wheelExtra).filter((d): d is StoredQuiz["domains"][number] => (FIELD_IDS as readonly unknown[]).includes(d)).slice(0, 4) } : {}),
     about: about.success ? about.data : AboutShape.parse({}),
     experiences: arr(q.experiences).flatMap((e, i) => {
       const x = obj(e);

@@ -4,7 +4,7 @@ import type { Fact } from "@/lib/cv/facts";
 import type { Field } from "@/lib/cv/rules";
 import type { Source } from "@/lib/cv/entry";
 import { NO_SALARY, type About } from "@/lib/quiz/about";
-import { DOMAINS, type DomainId } from "@/lib/quiz/domains";
+import { fieldById, isFieldId } from "@/data/esco/fields";
 import { profileStrength } from "./strength";
 
 /**
@@ -131,6 +131,12 @@ export interface Draft {
   /** The step the person was on (its key), so a reload comes back to it (C1). */
   step?: string;
   domains: string[];
+  /** Fields the person added to the Dial (W2), at most 4. */
+  wheelExtra?: string[];
+  /** An occupation picked in the add-domain search, per field: the hub says "JURIDIC · AVOCAT" (W3). */
+  wheelSeeds?: Record<string, string>;
+  /** Fields the CV proposed and the person said NU to (W4). */
+  wheelDismissed?: string[];
   /** Everything loaded on the timeline: CVs, LinkedIn exports, sentences. */
   sources: Source[];
   /** Gaps the person said were nothing to add ("from|to" in months). */
@@ -313,7 +319,8 @@ export function stepError(step: StepKey, d: Draft): string | null {
 
 export function toAnswers(d: Draft): QuizAnswers {
   return {
-    domains: d.domains.filter((x): x is DomainId => DOMAINS.some((dom) => dom.id === x)),
+    domains: d.domains.filter(isFieldId),
+    ...(d.wheelExtra?.length ? { wheelExtra: d.wheelExtra.filter(isFieldId).slice(0, 4) } : {}),
     about: d.about,
     experiences: d.experiences.map((e) => ({
       id: e.id,
@@ -372,7 +379,10 @@ export const hasExperiences = (d: Draft) => d.experiences.some((e) => !isBlank(e
  * changes nothing, and a field already picked is not added twice.
  */
 export function withLandingDomain(draft: Draft, id: string | null): { draft: Draft; step: StepKey | null } {
-  if (!id || !DOMAINS.some((d) => d.id === id)) return { draft, step: null };
-  const domains = draft.domains.includes(id as DomainId) ? draft.domains : [...draft.domains, id as DomainId];
-  return { draft: { ...draft, domains }, step: "domenii" };
+  if (!id || !isFieldId(id)) return { draft, step: null };
+  const domains = draft.domains.includes(id) ? draft.domains : [...draft.domains, id];
+  // A field that is not on the wheel by default comes with its slice (W3).
+  const core = fieldById(id)?.core;
+  const wheelExtra = core || draft.wheelExtra?.includes(id) ? draft.wheelExtra : [...(draft.wheelExtra ?? []), id].slice(-4);
+  return { draft: { ...draft, domains, ...(wheelExtra ? { wheelExtra } : {}) }, step: "domenii" };
 }

@@ -109,7 +109,7 @@ export function OccupationPicker({ alternatives, onPick }: { alternatives: Hit[]
           type="button"
           role="option"
           aria-selected={i === active}
-          className={`flex items-baseline justify-between gap-3 py-1.5 pl-2 text-left ${i === active ? "shadow-[inset_2px_0_0_var(--color-accent)]" : ""}`}
+          className={`flex items-baseline justify-between gap-3 py-1.5 pl-2 text-left ${i === active ? "sel-row" : ""}`}
           onMouseEnter={() => setActive(i)}
           onClick={() => onPick(h)}
         >
