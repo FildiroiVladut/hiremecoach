@@ -11,6 +11,8 @@ import { planNames, planRoles } from "@/lib/jobs/plans";
 import { searchRoles } from "@/lib/jobs/feed";
 import { tiersFor } from "@/lib/jobs/tiers";
 import { isStale } from "@/lib/jobs/freshness";
+import { relationOf } from "@/lib/jobs/rung";
+import { fieldOfIsco } from "@/data/esco/fields";
 import type { DomainId } from "@/lib/quiz/domains";
 import { analyse, draftOf } from "../cv/pipeline";
 
@@ -42,7 +44,10 @@ interface Ad { n: number; source: string; title: string; company: string; locati
 export interface CvResult {
   id: string;
   shown: number;
-  top10: { n: number; title: string; score: number; verdict: Verdict }[];
+  top10: { n: number; title: string; score: number; verdict: Verdict; sentence: string }[];
+  /** The main lane (D8) and the first 10 of its tab. */
+  lane: string | null;
+  laneTop: { n: number; title: string; score: number; verdict: Verdict; sentence: string }[];
   goodInTop10: number;
   maybeInTop10: number;
   good: number;
@@ -82,18 +87,25 @@ export async function measure(): Promise<CvResult[]> {
         floor: null,
         stated: parsed.reqs.filter((r) => r.kind !== "inferred").length,
         match,
+        relation: relationOf({ ...parsed, title: a.title, text: a.text, company: a.company }, profile, PACKS),
+        field: parsed.occupation ? fieldOfIsco(parsed.occupation.isco4, parsed.occupation.label) : null,
         verdict: labels.cvs[cv.id][String(a.n)],
       };
     });
     const visible = cards.filter((c) => !c.match.hidden).sort((a, b) => b.match.score - a.match.score);
     const { main, far, low } = splitDeck(visible, LOW);
     const top = main.slice(0, 10);
+    // D8: the main lane's tab, as the Board shows it first.
+    const lane = results.lanes[0]?.domain ?? null;
+    const tab = main.filter((c) => c.field === lane).slice(0, 10);
     const whyOut = (c: (typeof cards)[number]) =>
-      c.match.hidden ? `ascuns: ${c.match.hidden}` : far.includes(c) ? (c.tooFar ? "prea departe (alt domeniu)" : c.stale ? "vechi" : `scor ${c.match.score} < 50`) : low.includes(c) ? "low" : "sub primele 10";
+      c.match.hidden ? `ascuns: ${c.match.hidden}` : far.includes(c) ? (c.tooFar ? "prea departe (alt domeniu)" : c.stale ? "vechi" : c.relation.almost ? "aproape potrivite" : `scor ${c.match.score} < 50`) : low.includes(c) ? "low" : "sub primele 10";
     out.push({
       id: cv.id,
       shown: main.length,
-      top10: top.map((c) => ({ n: c.ad.n, title: c.ad.title, score: c.match.score, verdict: c.verdict })),
+      top10: top.map((c) => ({ n: c.ad.n, title: c.ad.title, score: c.match.score, verdict: c.verdict, sentence: c.relation.sentence })),
+      lane,
+      laneTop: tab.map((c) => ({ n: c.ad.n, title: c.ad.title, score: c.match.score, verdict: c.verdict, sentence: c.relation.sentence })),
       goodInTop10: top.filter((c) => c.verdict === "aș aplica").length,
       maybeInTop10: top.filter((c) => c.verdict === "poate").length,
       good: cards.filter((c) => c.verdict === "aș aplica").length,

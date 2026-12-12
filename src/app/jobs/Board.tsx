@@ -25,6 +25,10 @@ const SOURCE_LINK: Record<string, string> = { remotive: "https://remotive.com", 
 const noSubscribe = () => () => {};
 /** G2: Plan A only, Plan A + B, or automatic (B when A is thin). Kept in this browser. */
 const PLAN_KEY = "hmc:planMode";
+/** SPEC D8: the answers to "Vrei să vezi și joburi de …?", per lane. */
+const LANES_KEY = "hmc.jobs.lanes";
+/** SPEC D5: the mobility question, once answered "Nu", stays answered. */
+const MOBILITY_KEY = "hmc.jobs.mobility";
 /** A search site's link: one role, or a small menu with one link per role (Plan B on, or two Plan A roles). */
 const firstLink = (l: Board["searchLinks"][number]) => ({ label: l.label, url: l.links[0]?.url ?? "" });
 /** A fetched job whose skill part is under this barely touches the profile: out of the deck until asked for. */
@@ -57,9 +61,37 @@ export function JobBoard({ initial }: { initial: Board }) {
   // Plan B in the deck: added by itself because A was thin, or asked for.
   const [planB, setPlanB] = useState<"auto" | "forced" | null>(null);
 
-  // The deck: near and ≥ 50, plus every pasted job. The rest waits in "Prea departe".
+  // The deck: near and ≥ 50, plus every pasted job. The rest waits in "Aproape potrivite".
   const shown = cards.filter((c) => !hiddenBy(c, filters));
-  const { main: visible, far, low } = splitDeck(shown, LOW);
+  const { main: deck, far: farAll, low: lowAll } = splitDeck<Card>(shown, LOW);
+
+  // SPEC D8: one tab per lane of the CV. The main lane opens; each other one first asks if the person wants it.
+  const storedLanes = useSyncExternalStore(noSubscribe, () => localStorage.getItem(LANES_KEY) ?? "{}", () => "{}");
+  const [laneAnswers, setLaneAnswers] = useState<Record<string, boolean> | null>(null);
+  const answers: Record<string, boolean> = laneAnswers ?? (JSON.parse(storedLanes) as Record<string, boolean>);
+  const laneIds = board.lanes.map((l) => l.domain);
+  const laneOf = (c: Card) => (c.field && laneIds.includes(c.field) ? c.field : "other");
+  const tabs = [
+    ...board.lanes.filter((l, i) => i === 0 || answers[l.domain] !== false),
+    ...(board.lanes.length && shown.some((c) => laneOf(c) === "other") ? [{ domain: "other", label: "Altele" }] : []),
+  ];
+  const [laneState, setLane] = useState<string | null>(null);
+  const lane = tabs.find((t) => t.domain === laneState)?.domain ?? tabs[0]?.domain ?? null;
+  const asking = lane && lane !== "other" && lane !== board.lanes[0]?.domain && answers[lane] === undefined ? board.lanes.find((l) => l.domain === lane) ?? null : null;
+  const inLane = (c: Card) => !lane || laneOf(c) === lane;
+  const visible = asking ? [] : deck.filter(inLane);
+  const far = farAll.filter(inLane);
+  const low = lowAll.filter(inLane);
+  const answerLane = (domain: string, yes: boolean) => {
+    const next = { ...answers, [domain]: yes };
+    localStorage.setItem(LANES_KEY, JSON.stringify(next));
+    setLaneAnswers(next);
+    if (!yes) setLane(board.lanes[0]?.domain ?? null);
+    setIndex(0);
+  };
+  const storedMobility = useSyncExternalStore(noSubscribe, () => localStorage.getItem(MOBILITY_KEY) ?? "", () => "");
+  const [mobilityOff, setMobilityOff] = useState(false);
+  const askMobility = board.mobility && !board.scope.abroad && !mobilityOff && storedMobility !== "nu" ? board.mobility : null;
   const current = visible[Math.min(index, visible.length - 1)];
   const focusPaste = () => {
     paste.current?.focus();
@@ -405,6 +437,68 @@ export function JobBoard({ initial }: { initial: Board }) {
         </div>
       )}
 
+      {askMobility && (
+        <div className="flex flex-wrap items-center gap-3 border border-line p-4" role="group" aria-label="Joburi în străinătate" data-mobility>
+          <span className="text-body">{askMobility.text}</span>
+          <button
+            type="button"
+            className="btn-primary min-h-9"
+            disabled={pending}
+            onClick={() => draw({ ...board.scope, abroad: true, countries: [...new Set([...board.scope.countries, ...askMobility.countries])] })}
+          >
+            Da, arată-mi
+          </button>
+          <button
+            type="button"
+            className="btn min-h-9"
+            onClick={() => {
+              localStorage.setItem(MOBILITY_KEY, "nu");
+              setMobilityOff(true);
+            }}
+          >
+            Nu
+          </button>
+        </div>
+      )}
+
+      {tabs.length > 1 && (
+        <div role="tablist" aria-label="Direcții" className="flex flex-wrap gap-1 border-b border-line" data-lanes>
+          {tabs.map((t) => (
+            <button
+              key={t.domain}
+              type="button"
+              role="tab"
+              aria-selected={t.domain === lane}
+              onClick={() => {
+                setLane(t.domain);
+                setIndex(0);
+              }}
+              className={`min-h-10 px-4 font-mono text-[11px] uppercase tracking-[0.14em] ${t.domain === lane ? "bg-bone text-[#0a0a0a]" : "text-muted hover:text-ink"}`}
+            >
+              {t.label}
+              {answers[t.domain] === undefined && t.domain !== board.lanes[0]?.domain && t.domain !== "other" ? " ?" : ` (${deck.filter((c) => laneOf(c) === t.domain).length})`}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {asking && (
+        <div className="flex flex-col items-start gap-3 bg-[#1a1918] p-6" role="group" aria-label={`Joburi de ${asking.label}`} data-lane-question>
+          <p className="m-0 text-lg text-ink">
+            Din CV reiese că ai lucrat și în {asking.label}. Vrei să vezi și joburi de {asking.label}?
+          </p>
+          <div className="flex gap-2">
+            <button type="button" className="btn-primary" onClick={() => answerLane(asking.domain, true)}>
+              Da, arată-mi
+            </button>
+            <button type="button" className="btn" onClick={() => answerLane(asking.domain, false)}>
+              Nu, doar {board.lanes[0]?.label}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!asking && (
       <div ref={deckRef} className="transition-opacity duration-200" style={{ opacity: pasting ? 0.4 : 1 }} aria-busy={pasting || loading}>
         {!visible.length && loading ? (
           <Skeletons />
@@ -421,19 +515,21 @@ export function JobBoard({ initial }: { initial: Board }) {
         )}
       </div>
 
+      )}
+
       {board.hidden && <HiddenMarketSection hidden={board.hidden} thin={!loading && visible.length < THIN_DECK} />}
 
       {far.length + low.length > 0 && (
         <details className="border-t border-line pt-4" data-far>
-          <summary className="label cursor-pointer">Prea departe ({far.length + (showLow ? low.length : 0)})</summary>
-          <p className="m-0 mt-2 text-sm text-muted">Joburi din alte domenii, mai vechi de 45 de zile, cu salariu sub minimul tău sau cu potrivire sub 50. Le ținem aici ca să nu-ți încurce lista.</p>
+          <summary className="label cursor-pointer">Aproape potrivite ({far.length + (showLow ? low.length : 0)})</summary>
+          <p className="m-0 mt-2 text-sm text-muted">Joburi mult sub nivelul tău, în alt fel de loc, din alte domenii, mai vechi de 45 de zile, cu salariu sub minimul tău sau cu potrivire sub 50. Fiecare spune de ce e aici.</p>
           <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
             {[...far, ...(showLow ? low : [])].map((c) => (
               <li key={c.jobId} className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
                 <a href={c.url} target="_blank" rel="noopener noreferrer" className="min-w-0 text-body">
                   {c.title} · {c.company}
                 </a>
-                <span className="label !text-[9px] tabular-nums">{c.floor === "below" ? "salariu sub minimul tău · " : c.stale ? "vechi · " : c.tooFar ? "alt domeniu · " : c.stated === 0 ? "anunț scurt · " : ""}{c.match.score}</span>
+                <span className="label !text-[9px] tabular-nums">{c.floor === "below" ? "salariu sub minimul tău · " : c.stale ? "vechi · " : c.relation?.almost ? (c.relation.offContext ? `alt context: ${c.relation.offContext} · ` : "mult sub nivelul tău · ") : c.tooFar ? "alt domeniu · " : c.stated === 0 ? "anunț scurt · " : ""}{c.match.score}</span>
               </li>
             ))}
           </ul>
@@ -578,12 +674,14 @@ function JobCard({ c, pasted, position, onSave, onSkip, onConfirm }: { c: Card; 
           {pasted && <span className="ml-2 bg-bone px-1.5 py-0.5 text-[#0a0a0a]">Lipit acum</span>}
           {c.plan === "B" && <span className="ml-2 border border-bone px-1.5 py-0.5" data-plan-tag>Plan B</span>}
         </span>
-        <p className="display t-num m-0 tabular-nums">
-          <CountUp to={m.score} />
-        </p>
-        <Meter score={m.score} />
         <p className="label m-0 !text-bone">{VERDICT[m.verdict] ?? m.verdict}</p>
+        <Meter score={m.score} />
         {m.thin && <p className="label m-0 !text-[9px]">Anunț sumar: scorul e prudent</p>}
+        {/* SPEC D7: the verdict up front, the score and its parts at a click. */}
+        <details className="mt-1" data-score>
+          <summary className="label cursor-pointer !text-[9px]">
+            Scor <CountUp to={m.score} /> · detalii
+          </summary>
         <dl className="m-0 mt-2 grid grid-cols-[5rem_1fr] gap-y-1 font-mono text-[10px] text-muted" title="— = anunțul nu cere">
           {Object.entries(m.parts).map(([k, v]) => (
             <div key={k} className="contents">
@@ -593,11 +691,17 @@ function JobCard({ c, pasted, position, onSave, onSkip, onConfirm }: { c: Card; 
           ))}
         </dl>
         {Object.values(m.parts).includes(null) && <p className="label m-0 !text-[9px]">— = anunțul nu cere</p>}
+        </details>
       </div>
 
       <div className="flex min-w-0 flex-col gap-5">
         <div>
           <h2 className="display m-0 text-3xl leading-tight sm:text-4xl">{c.title}</h2>
+          {c.relation?.sentence && (
+            <p className="m-0 mt-2 text-lg text-ink" data-verdict>
+              {c.relation.sentence}
+            </p>
+          )}
           <p className="m-0 mt-1 text-body">
             {[c.company, place.text, c.salary].filter(Boolean).map((t, i) => (
               <span key={i} title={t === place.text ? place.full : undefined}>
@@ -712,6 +816,7 @@ function JobList({ cards, onPick }: { cards: Card[]; onPick: (i: number) => void
                 {c.title}
               </span>
               <span className="block truncate text-sm text-muted" title={placeLine(c.location, c.remote).full}>{[c.company, placeLine(c.location, c.remote).text].filter(Boolean).join(" · ")}</span>
+              {c.relation?.sentence && <span className="block truncate text-sm text-body">{c.relation.sentence}</span>}
             </span>
             <span className="hidden h-1.5 bg-[#3a3835] sm:block">
               <span className="block h-full bg-bone" style={{ width: `${c.match.score}%` }} />

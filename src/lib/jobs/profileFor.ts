@@ -70,6 +70,7 @@ export function jobProfileOf(
     dealBreakers: quiz.goals.dealBreakers.split(/[,;\n]+/).map((t) => t.trim()).filter((t) => t.length >= 4),
     pulls,
     skills: skills.map((s) => ({ name: s.name, level: s.level })),
+    cvText: quiz.experiences.map((e) => [e.role, e.organization, e.description, e.result, ...(e.recognitions ?? [])].join(" ")).join("\n"),
     experiences: quiz.experiences
       .filter((e) => PAID.has(e.kind))
       .map((e) => {

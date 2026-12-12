@@ -56,6 +56,8 @@ export interface JobProfile {
   pulls?: Record<string, number>;
   skills: ProfileSkill[];
   experiences: ProfileExperience[];
+  /** The CV's own words (descriptions, results, recognitions): the kind of places the person worked in (lib/jobs/rung). */
+  cvText?: string;
 }
 export interface ResolvedProfile extends JobProfile {
   /** Folded skill name → the ids it answers to (ESCO id, alias id). */

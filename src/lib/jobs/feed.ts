@@ -77,7 +77,8 @@ export function fieldGate(domains: readonly string[], roles: readonly RoleLite[]
   for (const t of titles) {
     for (const w of wordsOf(t)) words.add(w);
     const occ = occupationOf(t, allPacks, esco).best;
-    const o = occ ? esco.occupations.get(occ.escoId) : undefined;
+    // Only a sure reading widens the gate: "Implementare software HoReCa" is no basketmaker, whatever a fuzzy match says.
+    const o = occ && occ.confidence >= 0.6 ? esco.occupations.get(occ.escoId) : undefined;
     if (!o) continue;
     groups.add(o.isco4.slice(0, 2));
     for (const l of o.labels) for (const w of wordsOf(l)) words.add(w);
@@ -111,15 +112,17 @@ export function isTooFar(job: { source: string; packId: string; group: string | 
  * requirements and none is the person's: only counted. An ad too short to
  * name any (skills only inferred) is listed, not counted as low.
  */
-export function splitDeck<C extends { source: string; tooFar: boolean; stale?: boolean; floor?: string | null; stated: number; match: { score: number; parts: { skills: number } } }>(cards: readonly C[], lowSkills: number) {
+export function splitDeck<C extends { source: string; tooFar: boolean; stale?: boolean; floor?: string | null; stated: number; relation?: { almost: boolean } | null; match: { score: number; parts: { skills: number } } }>(cards: readonly C[], lowSkills: number) {
   const main: C[] = [];
   const far: C[] = [];
   const low: C[] = [];
   for (const c of cards) {
     const below = c.floor === "below";
-    if (c.source === "paste" || (c.match.score >= MAIN_MIN && !c.tooFar && !c.stale && !below)) main.push(c);
-    // An old ad (D2), or one paying under the minimum (D4), waits with the far ones, whatever its skills.
-    else if (c.stale || below) far.push(c);
+    // SPEC D3: far below the person's rung, or another kind of place: "Aproape potrivite", with its reason.
+    const almost = !!c.relation?.almost;
+    if (c.source === "paste" || (c.match.score >= MAIN_MIN && !c.tooFar && !c.stale && !below && !almost)) main.push(c);
+    // An old ad (D2), one paying under the minimum (D4), or an "almost" one waits with the far ones, whatever its skills.
+    else if (c.stale || below || almost) far.push(c);
     // "Low" only when the ad names enough requirements to judge: a short ad naming one or two is no proof of a mismatch.
     else if (c.stated >= LOW_MIN_STATED && c.match.parts.skills < lowSkills) low.push(c);
     else far.push(c);

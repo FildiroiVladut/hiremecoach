@@ -33,6 +33,10 @@ import { extractFacts } from "@/lib/cv/facts";
 import type { Lang } from "@/lib/tailor/lang";
 import { fmtDate } from "@/lib/dates";
 import { reqRo } from "@/lib/labels";
+import { relationOf, type Relation } from "./rung";
+import { mobilityAsk, type MobilityAsk } from "./mobility";
+import { fieldOfIsco } from "@/data/esco/fields";
+import { resolveLocation } from "@/lib/geo/places";
 
 /** A job on the board: what the card shows. */
 export interface Card {
@@ -66,6 +70,10 @@ export interface Card {
   /** G2: the plan whose search found it; Plan B cards carry a tag and sort a band lower. */
   plan: Tier;
   match: JobMatch;
+  /** SPEC D3/D7: the job against the person's own path, and the card's verdict sentence. */
+  relation: Relation;
+  /** The Dial field of the ad's occupation: the tab it shows under (D8). Null when the occupation can't be read. */
+  field: string | null;
 }
 
 export interface Board {
@@ -97,6 +105,10 @@ export interface Board {
   sources: { id: string; name: string }[];
   cards: Card[];
   filtered: Card[];
+  /** SPEC D8: one tab per lane of the CV, the main one first; the others open with a question. */
+  lanes: { domain: string; label: string }[];
+  /** SPEC D5: the one question about moving for work, or null when there is none to ask. */
+  mobility: MobilityAsk | null;
 }
 
 /** One source's answer for the board. */
@@ -122,7 +134,8 @@ export async function profileFor(userId: string) {
   const searchPacks = packsWithEsco(PACKS, quiz.domains, quiz.experiences.flatMap((e) => (e.occupation ? [e.occupation.id] : [])));
   const packs = pickPacks({ domains: quiz.domains }, searchPacks);
   // The pull the map shows (estimated or set by the person), so a saved job sits where its role does.
-  const roles = buildResults(data).roles;
+  const results = buildResults(data);
+  const roles = results.roles;
   const directions = roles.map((r) => ({ role: r.role, interest: r.pull, estimatedInterest: r.pull }));
   const profile = resolveProfile(jobProfileOf({ quiz, skills: data.skills, directions }, searchPacks, esco), searchPacks, esco);
   const top = data.directions.find((d) => d.confirmed) ?? data.directions[0] ?? null;
@@ -139,7 +152,17 @@ export async function profileFor(userId: string) {
   // Plan B's fields are not "too far": a Data Analyst ad is near when Data Analyst is Plan B.
   const gate = fieldGate(quiz.domains, roles, [...plans.A, ...plans.B], searchPacks, esco);
   const money = { currency: currencyOf(minSalary), floorEur: minSalary.amount > 0 ? monthlyEur(minSalary) : 0, city: romanianCity(profile.place.city) };
-  return { data, packs, profile, gate, searched, plans, queries, money, topRole: top?.role ?? null, scope: { ...DEFAULT_SCOPE, ...(quiz.goals.jobScope ?? {}), ro: true as const } };
+  const scope = { ...DEFAULT_SCOPE, ...(quiz.goals.jobScope ?? {}), ro: true as const };
+  // D5: where the CV's experiences were ("La Ripa, Vieste, Puglia" → IT), the main lane, the languages spoken.
+  const workedIn = quiz.experiences.flatMap((e) => {
+    const found = resolveLocation(e.organization);
+    // "Salina, Sicily": the region or country named beside a city says which country the city is in.
+    const wider = found.filter((pl) => pl.type === "region" || pl.type === "country");
+    return (wider.length ? wider : found).map((pl) => pl.countryCode);
+  });
+  const mobility = mobilityAsk({ workedIn, mainField: results.lanes[0]?.domain ?? null, languages: quiz.about.languages, abroad: scope.abroad });
+  const lanes = results.lanes.filter((l) => l.domain !== "altele").map((l) => ({ domain: l.domain, label: l.label }));
+  return { data, packs, profile, gate, searched, plans, queries, money, topRole: top?.role ?? null, scope, lanes, mobility };
 }
 
 /** What a card needs to talk about money (D4): the salary ads, the person's currency, minimum and Romanian city. */
@@ -178,6 +201,8 @@ export function cardOf(row: JobRow, profile: ResolvedProfile, gate: Gate, foundW
     foundWith: row.source === "paste" ? null : foundWith,
     plan: row.source === "paste" ? "A" : plan,
     match: matchJob(profile, { id: String(row.id), parsed, text: row.raw.text }, PACKS, shownRo),
+    relation: relationOf({ ...parsed, title: row.title, text: row.raw.text, company: row.company }, profile, PACKS),
+    field: parsed.occupation ? fieldOfIsco(parsed.occupation.isco4, parsed.occupation.label) : null,
   };
 }
 
@@ -227,6 +252,8 @@ export async function boardShell(userId: string, scopeIn?: JobScope, focus?: num
     filtersLine: filtersLine(scope, possible),
     cards: [],
     filtered: [],
+    lanes: p.lanes,
+    mobility: scope.abroad ? null : p.mobility,
   };
 }
 

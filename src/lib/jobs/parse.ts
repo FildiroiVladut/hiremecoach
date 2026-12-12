@@ -373,8 +373,24 @@ function seniorityOf(title: string, pack: Pack, minYears: number | null): Senior
 /** At most this many ESCO essentials are added to a thin ad, as "inferred". */
 const INFERRED_MAX = 8;
 
+const SKILL_RANK = (isco4: string) => ({ "1": 4, "2": 4, "3": 3, "9": 1 } as Record<string, number>)[isco4[0]] ?? 2;
+
+/**
+ * A title that names two posts ("Bucătar / Ajutor bucătar mic dejun") is the higher one of
+ * the two a sure reading gives: the person applies for the cook's post, the help is the floor.
+ */
+function titleOccupation(title: string, packs: readonly Pack[], esco: Esco, opts: ParseOptions) {
+  const whole = occupationOf(title, packs, esco, opts);
+  const parts = title.split(/\s+\/\s*|\s*\/\s+/).map((t) => t.trim()).filter((t) => t.length > 2);
+  if (parts.length < 2) return whole;
+  const sure = parts.map((t) => occupationOf(t, packs, esco, opts).best).filter((o): o is Occupation => !!o && o.confidence >= 0.6);
+  if (!sure.length) return whole;
+  const top = sure.reduce((a, o) => (SKILL_RANK(o.isco4) > SKILL_RANK(a.isco4) ? o : a));
+  return whole.best && SKILL_RANK(whole.best.isco4) >= SKILL_RANK(top.isco4) && whole.best.confidence >= 0.6 ? whole : { best: top, alternatives: [] };
+}
+
 export function parseJob(job: RawJob, packs: readonly Pack[], esco: Esco, opts: ParseOptions = {}): ParsedJob {
-  const { best, alternatives } = occupationOf(job.title, packs, esco, opts);
+  const { best, alternatives } = titleOccupation(job.title, packs, esco, opts);
   const occ = best ? esco.occupations.get(best.escoId)! : null;
   const pack = occ ? packForIsco(occ.isco4, packs) : packs.find((p) => p.id === "generic") ?? packs[0];
   const lines = linesOf(job.text, pack);
