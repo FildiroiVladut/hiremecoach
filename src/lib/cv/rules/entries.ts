@@ -1,14 +1,13 @@
-import COMPANIES from "./dictionaries/companies.json";
 import { extractFacts } from "../facts";
 import PHRASES from "./dictionaries/phrases.json";
-import PLACES from "./dictionaries/places.json";
-import ROLES from "./dictionaries/roles.json";
 import type { ExperienceKind } from "@/lib/quiz/schema";
 import { roleConfidence } from "./confidence";
 import { recognitionsIn } from "./recognitions";
 import { findPeriod, findSinglePoint, stripDuration, type PeriodHit } from "./dates";
 import type { TaggedLine } from "./sections";
-import { BULLET, countMatcher, fold, trimPunct, wordsMatcher } from "./text";
+import { BULLET, countMatcher, fold, trimPunct } from "./text";
+import { hasCompanyWord, hasProjectWord, hasRoleWord, hasSeniority, hasSuffix, isDegree, isInstitution, isKnownEmployer, isOnlyPlace, SELF } from "./signals";
+import { splitTitleLine } from "./titleLine";
 import { field, type CvDocument, type Field, type ParsedEntry, type Section } from "./types";
 
 /**
@@ -30,37 +29,7 @@ export interface Knowledge {
 export const ENTRY_SECTIONS = new Set<Section>(["experience", "education", "projects", "volunteering", "certifications"]);
 const SCHOOL_SECTIONS = new Set<Section>(["education", "certifications"]);
 
-// ---------- dictionaries as matchers ----------
-
-/** Suffixes that are also ordinary words ("sa", "ii", "ab") only count in capitals: SA, II, AB. */
-const AMBIGUOUS = new Set(["sa", "ii", "ag", "ab", "nv", "sc", "oy", "bv", "spa"]);
-const bare = (s: string) => s.replace(/\./g, "").toLowerCase();
-const shortSuffixes = COMPANIES.suffixes.filter((s) => AMBIGUOUS.has(bare(s)));
-const longSuffixes = COMPANIES.suffixes.filter((s) => !AMBIGUOUS.has(bare(s)));
-const SHORT_SUFFIX = new RegExp(
-  `(?<![\\p{L}])(?:${shortSuffixes.map((s) => s.toUpperCase().replace(/\./g, "\\.?")).join("|")})\\.?(?![\\p{L}])`,
-  "u",
-);
-const hasSuffix = (s: string) => SHORT_SUFFIX.test(s) || wordsMatcher(longSuffixes.map((x) => x.replace(/\.$/, "")))(s.replace(/\./g, ""));
-const isKnownEmployer = wordsMatcher(COMPANIES.known);
-const hasCompanyWord = wordsMatcher(COMPANIES.keywords);
-const isInstitution = wordsMatcher(COMPANIES.institutions);
-const hasRoleWord = wordsMatcher(ROLES.keywords);
-const hasSeniority = wordsMatcher(ROLES.seniority);
-const isDegree = wordsMatcher(ROLES.degrees);
-const hasProjectWord = wordsMatcher(ROLES.projectWords);
-const PLACE_WORDS = [...PLACES.cities, ...PLACES.countries, ...PLACES.remote];
-const placeSet = new Set(PLACE_WORDS.map(fold));
-const SELF = /^(freelance|freelancer|self[- ]employed|independent|pfa|contractor|colaborator|proiect personal|personal project)$/i;
-
-/** Only places: "Bucharest", "Cluj-Napoca, Romania", "Remote". */
-const isOnlyPlace = (s: string) => {
-  const parts = fold(s)
-    .split(/\s*[,/]\s*|\s+-\s+/)
-    .map((p) => p.trim())
-    .filter(Boolean);
-  return parts.length > 0 && parts.every((p) => placeSet.has(p));
-};
+// ---------- dictionaries as matchers (signals.ts) ----------
 
 export const fragmentKey = (s: string) => fold(trimPunct(s)).replace(/\s+/g, " ");
 
@@ -312,6 +281,35 @@ export function classifyHeader(
   return { organization: make("company"), title: make("title"), location: make("location") };
 }
 
+/** Header lines wrapped inside a bracket or after "&" / "," are one line: "… SRL (service autorizat VW" + "Group), Pitești". */
+export function joinWrapped(lines: string[]): string[] {
+  const out: string[] = [];
+  for (const l of lines) {
+    const last = out[out.length - 1];
+    const open = last !== undefined && (last.match(/\(/g)?.length ?? 0) > (last.match(/\)/g)?.length ?? 0);
+    if (last !== undefined && (open || /[&,]$/.test(last.trim()))) out[out.length - 1] = `${last} ${l.trim()}`;
+    else out.push(l);
+  }
+  return out;
+}
+
+/**
+ * The forms of titleLine.ts, for a header that is one line. A fragment the
+ * person corrected before keeps the scoring path, which reads their answers.
+ */
+function titleLineHeader(lines: string[], section: Section, know: Knowledge): HeaderFields | null {
+  const joined = joinWrapped(lines);
+  if (joined.length !== 1) return null;
+  const t = splitTitleLine(joined[0], SCHOOL_SECTIONS.has(section));
+  if (!t) return null;
+  if (know.learned?.size && [t.title, t.organization, t.location].some((x) => x && know.learned!.has(fragmentKey(x)))) return null;
+  return {
+    title: field(t.title, t.titleSure),
+    organization: field(t.organization, t.orgSure),
+    location: field(t.location, t.location ? 0.8 : 0),
+  };
+}
+
 // ---------- summary and result ----------
 
 /**
@@ -535,7 +533,7 @@ export function readEntries(doc: CvDocument, tagged: TaggedLine[], know: Knowled
     ];
     // A title set larger than the body text counts as emphasised, like bold.
     const emphasised = headerLines.map((l) => ({ text: l.text, bold: l.bold || (doc.layout && l.fontSize > doc.bodySize + 0.5) }));
-    const header = classifyHeader(emphasised, a.section, know);
+    const header = titleLineHeader(headerLines.map((l) => l.text), a.section, know) ?? classifyHeader(emphasised, a.section, know);
     if (!header.title.value && !header.organization.value) return;
     const paras = paragraphs(desc);
     const sentences = paras.flatMap(sentencesOf);
