@@ -32,7 +32,7 @@ export default function Home() {
                 Varianta completă, cu roata
               </Link>
             </div>
-            <p className="caption m-0 !text-[10px]">Fără cont · ~2 minute</p>
+            <p className="caption m-0 !text-[10px]">Fără cont · ~2 minute · fără AI</p>
           </div>
         </div>
         <div className="max-md:order-1">

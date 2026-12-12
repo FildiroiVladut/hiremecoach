@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Joburi" };
 export default function SearchPage() {
   return (
     <main className="mx-auto flex max-w-[900px] flex-col gap-6 px-6 pt-10 pb-16">
-      <Suspense fallback={<p className="text-muted">Caut joburi și le ordonez după profilul tău… (până la ~30 s prima dată)</p>}>
+      <Suspense fallback={<p className="text-muted">Caut joburi și le ordonez după profilul tău… (câteva secunde prima dată)</p>}>
         <View />
       </Suspense>
     </main>
@@ -47,7 +47,6 @@ async function View() {
             {r.filtered.count} ascunse de filtrele tale: {r.filtered.top.map((t) => `${t.reason.replace(/\.$/, "")} (${t.count})`).join(" · ")}
           </p>
         )}
-        {!r.ai && r.cards.length > 0 && <p className="m-0 text-sm text-warn-ink">Fără cheie Anthropic: ordinea vine din titlu și skillurile comune, fără explicații.</p>}
         {r.noKey.length > 0 && <p className="m-0 text-sm text-warn-ink">Nu am întrebat {r.noKey.join(", ")}: lipsește cheia sursei (vezi .env.example).</p>}
         {r.errors.length > 0 && <p className="m-0 text-sm text-danger">Nu au răspuns: {r.errors.join(", ")}. Reîncarcă pagina peste puțin timp.</p>}
       </section>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_PROFILE } from "./demo";
-import { normalizeProfile, profileHash, SimpleProfileSchema, uniq, type CvReading } from "./profile";
+import { normalizeProfile, SimpleProfileSchema, uniq, type CvReading } from "./profile";
 
 const reading = (r: { person?: Partial<CvReading["person"]>; search?: Partial<CvReading["search"]> } = {}): CvReading => ({
   person: {
@@ -45,13 +45,6 @@ describe("normalizeProfile", () => {
 describe("profile helpers", () => {
   it("uniq keeps the first spelling and stops at max", () => {
     expect(uniq(["A", "a", " b ", "c"], 2)).toEqual(["A", "b"]);
-  });
-
-  it("the hash changes with what the ranking reads, not with the name", () => {
-    const renamed = { ...DEMO_PROFILE, person: { ...DEMO_PROFILE.person, name: "Altcineva" } };
-    const moved = { ...DEMO_PROFILE, search: { ...DEMO_PROFILE.search, cities: ["Iași"] } };
-    expect(profileHash(renamed)).toBe(profileHash(DEMO_PROFILE));
-    expect(profileHash(moved)).not.toBe(profileHash(DEMO_PROFILE));
   });
 
   it("the example profile is valid", () => {

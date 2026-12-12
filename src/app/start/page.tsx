@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { getUserId } from "@/lib/session";
-import { hasAiKey } from "@/lib/simple/readCv";
 import { getSearchProfile } from "@/lib/simple/store";
 import { StartFlow } from "./StartFlow";
 
@@ -27,5 +26,5 @@ export default function StartPage() {
 async function View() {
   const userId = await getUserId();
   const profile = userId ? await getSearchProfile(userId) : null;
-  return <StartFlow initial={profile} canRead={hasAiKey()} />;
+  return <StartFlow initial={profile} />;
 }

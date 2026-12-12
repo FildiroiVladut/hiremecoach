@@ -2,9 +2,9 @@ import type { ParsedJob } from "@/lib/jobs/parse";
 import type { Contract, Seniority, SimpleProfile } from "./profile";
 
 /**
- * The simple flow's search logic, pure (no I/O, no runtime imports, so it is
- * tested on its own): what to ask the sources, which jobs break the person's
- * choices, and a first score before the AI ranks the best ones.
+ * The simple flow's search logic, pure (no I/O, no AI, no runtime imports,
+ * so it is tested on its own): what to ask the sources, which jobs break the
+ * person's choices, and how well each one left fits.
  *
  * Every choice on the confirm screen is a hard filter here: a job that breaks
  * one never reaches the list. The score only orders what is left.
@@ -149,25 +149,69 @@ export function titleFit(jobTitle: string, titles: readonly string[]): number {
   return best;
 }
 
-export interface QuickScore {
+export interface JobScore {
+  /** 0–100. */
   score: number;
-  /** The person's skills the ad names. */
-  matched: string[];
+  /** Short reasons the card shows, from the CV and the ad. */
+  why: string[];
+  /** What the ad asks for that the CV doesn't show: must-haves first. At most 3. */
+  missing: string[];
 }
+
+/** How the ad names a requirement: its own words when the reader kept them. */
+const reqName = (r: ParsedJob["reqs"][number]) => r.term ?? r.label;
+
+/** A person's skill answers a requirement when either names the other as whole words: "React" answers "React.js", "Java" doesn't answer "JavaScript". */
+const answers = (skill: string, req: ParsedJob["reqs"][number]) =>
+  [req.term, req.label].some((name) => !!name && (hasWords(name, skill) || hasWords(skill, name)));
+
+/** Weights of the score: the title, the skills, the level. */
+export const SCORE_WEIGHTS = { title: 0.45, skills: 0.4, level: 0.15 } as const;
+/** Under this many requirements the ad names, the skills are counted in its text instead. */
+const MIN_STATED = 3;
 
 /**
- * A first score, 0–100, from the title and the skills the ad names: half each.
- * It orders the jobs before the AI reads the best ones, and stands in for the
- * AI when there is no key.
+ * How well a job that passed the filters fits, 0–100, with the reasons. No AI:
+ * - title: the share of a wanted title's words in the job's title;
+ * - skills: the share of the ad's own requirements (as read by lib/jobs/parse)
+ *   the person's skills answer, weighted; an ad naming fewer than three is
+ *   read for the person's skills in its text instead (eight count as all);
+ * - level: same level 1, one step away 0.6, not stated 0.75.
  */
-export function quickScore(j: JobFacts, p: SimpleProfile): QuickScore {
-  const hay = `${j.title} ${j.text}`;
-  const matched = p.person.skills.filter((s) => hasWords(hay, s));
-  // Eight named skills count as full coverage: ads rarely list more of anyone's.
-  const skills = p.person.skills.length ? Math.min(1, matched.length / Math.min(8, p.person.skills.length)) : 0;
-  const score = Math.round(100 * (0.5 * titleFit(j.title, p.search.titles) + 0.5 * skills));
-  return { score, matched };
-}
+export function scoreJob(j: JobFacts, p: SimpleProfile): JobScore {
+  const skills = p.person.skills;
+  const stated = (j.parsed?.reqs ?? []).filter((r) => r.kind !== "inferred");
+  let skillPart: number;
+  let matched: string[];
+  let missing: string[] = [];
+  if (stated.length >= MIN_STATED) {
+    const have = stated.map((r) => ({ r, skill: skills.find((s) => answers(s, r)) }));
+    const total = stated.reduce((a, r) => a + r.weight, 0);
+    skillPart = total ? have.filter((x) => x.skill).reduce((a, x) => a + x.r.weight, 0) / total : 0;
+    matched = [...new Set(have.flatMap((x) => (x.skill ? [x.skill] : [])))];
+    missing = have
+      .filter((x) => !x.skill)
+      .sort((a, b) => Number(b.r.kind === "must") - Number(a.r.kind === "must") || b.r.weight - a.r.weight)
+      .map((x) => reqName(x.r));
+    missing = [...new Set(missing)].slice(0, 3);
+  } else {
+    const hay = `${j.title} ${j.text}`;
+    matched = skills.filter((s) => hasWords(hay, s));
+    skillPart = skills.length ? Math.min(1, matched.length / Math.min(8, skills.length)) : 0;
+  }
 
-/** The reasons a card shows without the AI: the skills the ad names. */
-export const quickWhy = (q: QuickScore): string[] => (q.matched.length ? [`Anunțul cere ${q.matched.slice(0, 5).join(", ")}: le ai în CV.`] : []);
+  const title = titleFit(j.title, p.search.titles);
+  const lvl = j.parsed?.seniority;
+  const gap = lvl ? Math.abs(LEVELS.indexOf(lvl) - LEVELS.indexOf(p.person.seniority)) : null;
+  const level = gap === null ? 0.75 : gap === 0 ? 1 : gap === 1 ? 0.6 : 0;
+  const score = Math.round(100 * (SCORE_WEIGHTS.title * title + SCORE_WEIGHTS.skills * skillPart + SCORE_WEIGHTS.level * level));
+
+  const why: string[] = [];
+  if (matched.length) {
+    const list = matched.slice(0, 5).join(", ");
+    why.push(stated.length >= MIN_STATED ? `Ai ${matched.length} din ce cere anunțul: ${list}.` : `Anunțul pomenește ${list}: le ai în CV.`);
+  }
+  if (title === 1) why.push("Titlul e unul dintre posturile pe care le cauți.");
+  if (gap === 0) why.push(`Nivelul cerut e al tău (${lvl}).`);
+  return { score, why, missing };
+}

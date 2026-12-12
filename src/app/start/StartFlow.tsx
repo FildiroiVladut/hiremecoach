@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { CEFR_LEVELS, CURRENCIES, type CefrLevel, type Currency } from "@/lib/quiz/about";
 import { CONTRACT_LABELS, CONTRACTS, REMOTE_LABELS, REMOTE_PREFS, SENIORITIES, type Seniority, type SimpleProfile } from "@/lib/simple/profile";
-import { demoProfileAction, readCvAction, saveProfileAction } from "./actions";
+import { demoProfileAction, saveProfileAction } from "./actions";
 import { ChipInput } from "./ChipInput";
 
 /**
@@ -12,16 +12,32 @@ import { ChipInput } from "./ChipInput";
  * understood and what will be searched, on one page. Nothing is saved until
  * "Caută joburi".
  */
-export function StartFlow({ initial, canRead }: { initial: SimpleProfile | null; canRead: boolean }) {
+export function StartFlow({ initial }: { initial: SimpleProfile | null }) {
   const [profile, setProfile] = useState<SimpleProfile | null>(initial);
   return profile ? (
     <Confirm profile={profile} onChange={setProfile} onRestart={() => setProfile(null)} />
   ) : (
-    <Upload canRead={canRead} onRead={setProfile} />
+    <Upload onRead={setProfile} />
   );
 }
 
-function Upload({ canRead, onRead }: { canRead: boolean; onRead: (p: SimpleProfile) => void }) {
+const CV_MAX_BYTES = 5 * 1024 * 1024;
+
+/** The CV, read here in the browser by the rules in lib/cv/rules: the file is never sent anywhere. */
+async function readCvFile(file: File): Promise<SimpleProfile | string> {
+  if (file.size > CV_MAX_BYTES) return "Fișierul e prea mare (maxim 5 MB).";
+  if (!/\.(pdf|docx|txt|md)$/i.test(file.name)) return "Încarcă CV-ul ca PDF, Word (.docx) sau text.";
+  const [{ parseCvFile, toCvImport }, { learned }, { profileFromCv }] = await Promise.all([
+    import("@/lib/cv/rules"),
+    import("@/lib/cv/rules/learn"),
+    import("@/lib/simple/fromCv"),
+  ]);
+  const parsed = await parseCvFile(file, { learned: learned() });
+  if (parsed.scanned) return "CV-ul pare scanat (o poză): nu are text de citit. Încarcă varianta exportată din Word sau Google Docs.";
+  return profileFromCv(toCvImport(parsed));
+}
+
+function Upload({ onRead }: { onRead: (p: SimpleProfile) => void }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
@@ -31,9 +47,16 @@ function Upload({ canRead, onRead }: { canRead: boolean; onRead: (p: SimpleProfi
         action={(form) =>
           start(async () => {
             setError(null);
-            const r = await readCvAction(form);
-            if ("error" in r) setError(r.error);
-            else onRead(r.profile);
+            const file = form.get("cv");
+            if (!(file instanceof File) || !file.size) return setError("Alege un fișier.");
+            try {
+              const r = await readCvFile(file);
+              if (typeof r === "string") setError(r);
+              else onRead(r);
+            } catch (e) {
+              console.error("CV read failed", e);
+              setError("CV-ul nu a putut fi citit. Încearcă alt fișier sau completează direct.");
+            }
           })
         }
       >
@@ -41,10 +64,10 @@ function Upload({ canRead, onRead }: { canRead: boolean; onRead: (p: SimpleProfi
           CV-ul tău (PDF, Word sau text, maxim 5 MB)
           <input name="cv" type="file" accept=".pdf,.docx,.txt,.md,application/pdf" required className="field" disabled={pending} />
         </label>
-        <button className="btn-primary" disabled={pending || !canRead}>
-          {pending ? "Citesc CV-ul… (~20 s)" : "Citește CV-ul"}
+        <button className="btn-primary" disabled={pending}>
+          {pending ? "Citesc CV-ul…" : "Citește CV-ul"}
         </button>
-        {!canRead && <p className="m-0 text-sm text-warn-ink">Citirea CV-ului are nevoie de ANTHROPIC_API_KEY. Poți încerca profilul de exemplu.</p>}
+        <p className="m-0 text-sm text-muted">Îl citim aici, în browser. Fișierul nu pleacă nicăieri.</p>
         {error && (
           <p role="alert" className="m-0 text-sm text-danger">
             {error}
@@ -53,13 +76,21 @@ function Upload({ canRead, onRead }: { canRead: boolean; onRead: (p: SimpleProfi
       </form>
       <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
         <p className="m-0 text-sm text-body">N-ai CV-ul la îndemână?</p>
+        <button type="button" className="btn" disabled={pending} onClick={() => onRead(emptyProfile())}>
+          Completez eu
+        </button>
         <button type="button" className="btn" disabled={pending} onClick={() => start(async () => onRead(await demoProfileAction()))}>
-          Încearcă profilul de exemplu
+          Profilul de exemplu
         </button>
       </div>
     </section>
   );
 }
+
+const emptyProfile = (): SimpleProfile => ({
+  person: { name: "", headline: "", seniority: "junior", yearsExperience: 0, languages: [{ code: "ro", level: "nativ" }], skills: [], experiences: [] },
+  search: { titles: [], cities: [], remote: "also", contracts: [], minSalary: null, exclude: [] },
+});
 
 const SENIORITY_LABELS: Record<Seniority, string> = { intern: "Intern / fără experiență", junior: "Junior", mid: "Mid", senior: "Senior", lead: "Lead / conduce oameni" };
 

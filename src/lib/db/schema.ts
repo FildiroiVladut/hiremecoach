@@ -383,22 +383,3 @@ export const searchProfiles = pgTable("search_profiles", {
   profile: jsonb("profile").$type<SimpleProfile>().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
-
-/**
- * A job ranked for one version of a search profile (its hash): the AI reads a
- * job once per profile, not on every visit.
- */
-export const simpleMatches = pgTable(
-  "simple_matches",
-  {
-    id: serial("id").primaryKey(),
-    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-    jobId: integer("job_id").notNull().references(() => jobs.id, { onDelete: "cascade" }),
-    profileHash: text("profile_hash").notNull(),
-    score: integer("score").notNull(),
-    why: jsonb("why").$type<string[]>().notNull(),
-    missing: jsonb("missing").$type<string[]>().notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [uniqueIndex("simple_matches_user_job_hash_idx").on(t.userId, t.jobId, t.profileHash)],
-);

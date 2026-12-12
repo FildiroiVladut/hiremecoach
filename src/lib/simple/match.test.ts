@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ParsedJob } from "@/lib/jobs/parse";
-import { contractsOf, hasWords, plannedSearches, quickScore, rejectReason, titleFit, type JobFacts } from "./match";
+import { contractsOf, hasWords, plannedSearches, rejectReason, scoreJob, titleFit, type JobFacts } from "./match";
 import type { SimpleProfile } from "./profile";
 
 const profile = (search: Partial<SimpleProfile["search"]> = {}, person: Partial<SimpleProfile["person"]> = {}): SimpleProfile => ({
@@ -145,12 +145,39 @@ describe("matching words", () => {
   });
 });
 
-describe("quickScore", () => {
-  it("a matching title with the person's skills scores above an unrelated one", () => {
-    const good = quickScore(job({ text: "React, TypeScript, CSS și Next.js." }), profile());
-    const bad = quickScore(job({ title: "Contabil", text: "Excel și balanțe." }), profile());
-    expect(good.matched).toEqual(["React", "TypeScript", "CSS", "Next.js"]);
-    expect(good.score).toBe(100);
-    expect(bad.score).toBe(0);
+const req = (label: string, kind: "must" | "nice" | "inferred" = "must", weight = 3): ParsedJob["reqs"][number] => ({ skillId: `alias:${label}`, label, kind, weight });
+
+describe("scoreJob (no AI)", () => {
+  it("a matching title with every requirement the ad names, at the same level, scores 100", () => {
+    const j = job({ parsed: parsed({ seniority: "mid", reqs: [req("React"), req("TypeScript"), req("CSS", "nice", 1)] }) });
+    const s = scoreJob(j, profile());
+    expect(s.score).toBe(100);
+    expect(s.missing).toEqual([]);
+    expect(s.why[0]).toBe("Ai 3 din ce cere anunțul: React, TypeScript, CSS.");
+  });
+
+  it("counts the ad's own requirements, weighted, and lists the missing must-haves first", () => {
+    const j = job({ parsed: parsed({ reqs: [req("React"), req("Docker", "nice", 1), req("GraphQL"), req("TypeScript", "nice", 1)] }) });
+    const s = scoreJob(j, profile());
+    // title 1 · skills (3 + 1) / 8 · level unknown 0.75
+    expect(s.score).toBe(Math.round(100 * (0.45 + 0.4 * 0.5 + 0.15 * 0.75)));
+    expect(s.missing).toEqual(["GraphQL", "Docker"]);
+  });
+
+  it("an ad naming fewer than three requirements is read for the person's skills in its text", () => {
+    const s = scoreJob(job({ text: "React, TypeScript, CSS și Next.js." }), profile());
+    expect(s.why[0]).toMatch(/pomenește React, TypeScript, CSS, Next.js/);
+    expect(s.score).toBe(Math.round(100 * (0.45 + 0.4 + 0.15 * 0.75)));
+  });
+
+  it("guessed requirements don't count as named ones", () => {
+    const j = job({ text: "", parsed: parsed({ reqs: [req("Docker", "inferred"), req("Kubernetes", "inferred"), req("AWS", "inferred")] }) });
+    expect(scoreJob(j, profile()).missing).toEqual([]);
+  });
+
+  it("another trade scores low", () => {
+    const s = scoreJob(job({ title: "Contabil", text: "Excel și balanțe.", parsed: parsed({ seniority: "junior" }) }), profile());
+    expect(s.score).toBe(Math.round(100 * 0.15 * 0.6));
+    expect(s.why).toEqual([]);
   });
 });

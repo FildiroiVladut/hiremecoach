@@ -2,13 +2,13 @@ import { z } from "zod";
 import { CEFR_LEVELS, CURRENCIES, SALARY_PERIODS } from "@/lib/quiz/about";
 
 /**
- * The simple flow's whole profile: who the person is (read from the CV) and
- * what they search for (proposed from the CV, confirmed on one screen).
+ * The simple flow's whole profile: who the person is (read from the CV by the
+ * rules in lib/cv/rules, no AI) and what they search for (proposed from the
+ * CV, confirmed on one screen).
  *
- * Two schemas: `CvReadingSchema` is what the AI fills (structured outputs take
- * no numeric bounds, so ranges live in the descriptions), and
- * `SimpleProfileSchema` is what is saved, with every bound checked.
- * `normalizeProfile` turns the first into the second.
+ * `CvReading` is a raw first draft (from the CV or the example); it goes
+ * through `normalizeProfile` into `SimpleProfile`, which is what is saved,
+ * with every bound checked by `SimpleProfileSchema`.
  */
 
 /** The same five levels a job ad is read with (lib/jobs/parse). */
@@ -28,38 +28,19 @@ export const CONTRACT_LABELS: Record<Contract, string> = {
   internship: "Internship",
 };
 
-const Language = z.object({
-  code: z.string().describe("Cod ISO 639-1, litere mici: ro, en, ru, de…"),
-  level: z.enum(CEFR_LEVELS).describe("Nivel CEFR; „nativ” pentru limba maternă"),
-});
-
-const Experience = z.object({
-  title: z.string().describe("Postul, cum e scris în CV"),
-  company: z.string().describe("Firma; gol dacă lipsește"),
-  period: z.string().describe("Perioada, scurt: „2021 – prezent”"),
-  summary: z.string().describe("O frază: ce a făcut concret, cu cifre dacă există în CV"),
-});
-
-/** What the AI returns from a CV. */
-export const CvReadingSchema = z.object({
-  person: z.object({
-    name: z.string().describe("Numele din CV; gol dacă lipsește"),
-    headline: z.string().describe("O linie: rolul principal și anii, ex. „Frontend Developer · 4 ani”"),
-    seniority: z.enum(SENIORITIES).describe("Nivelul real după ani și responsabilități, nu după titlu; „lead” doar dacă a condus oameni"),
-    yearsExperience: z.number().describe("Anii de muncă plătită în domeniul principal, 0–50; perioadele suprapuse o singură dată"),
-    languages: z.array(Language),
-    skills: z.array(z.string()).describe("8–20 skilluri concrete, nume scurte (React, Negociere B2B, HACCP), cele mai importante primele"),
-    experiences: z.array(Experience).describe("Experiențele de muncă, cea mai recentă prima, maxim 10"),
-  }),
-  search: z.object({
-    titles: z
-      .array(z.string())
-      .describe("2–4 titluri de post pentru căutare, cum apar pe job boarduri, în limba pieței (română pentru România): rolul actual și pasul firesc următor"),
-    cities: z.array(z.string()).describe("Orașul din CV, dacă apare; altfel gol"),
-    remote: z.enum(REMOTE_PREFS).describe("„also” dacă meseria se poate face remote, altfel „no”"),
-  }),
-});
-export type CvReading = z.infer<typeof CvReadingSchema>;
+/** A first draft of the profile, before cleaning: lists may hold duplicates, empty items, odd numbers. */
+export interface CvReading {
+  person: {
+    name: string;
+    headline: string;
+    seniority: Seniority;
+    yearsExperience: number;
+    languages: { code: string; level: (typeof CEFR_LEVELS)[number] }[];
+    skills: string[];
+    experiences: { title: string; company: string; period: string; summary: string }[];
+  };
+  search: { titles: string[]; cities: string[]; remote: RemotePref };
+}
 
 const text = (max: number) => z.string().trim().max(max);
 
@@ -105,7 +86,7 @@ export function uniq(list: readonly string[], max: number): string[] {
 
 const clip = (s: string, max: number) => s.replace(/\s+/g, " ").trim().slice(0, max);
 
-/** The AI's reading, made safe to save: trimmed, deduplicated, clamped. The search's own choices start empty. */
+/** A draft made safe to save: trimmed, deduplicated, clamped. The search's own choices start empty. */
 export function normalizeProfile(r: CvReading): SimpleProfile {
   const p = r.person;
   const titles = uniq(r.search.titles.map((t) => clip(t, 80)).filter((t) => t.length >= 2), 5);
@@ -137,16 +118,4 @@ export function normalizeProfile(r: CvReading): SimpleProfile {
       exclude: [],
     },
   };
-}
-
-/** A short, stable fingerprint of what the ranking depends on: a new one ranks the jobs again. */
-export function profileHash(p: SimpleProfile): string {
-  const key = JSON.stringify([p.person.seniority, p.person.yearsExperience, p.person.skills, p.person.languages, p.search]);
-  // FNV-1a, 32 bit: enough to tell two versions of one person's profile apart.
-  let h = 0x811c9dc5;
-  for (let i = 0; i < key.length; i++) {
-    h ^= key.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return (h >>> 0).toString(36);
 }
