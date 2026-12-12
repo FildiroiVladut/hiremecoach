@@ -30,6 +30,7 @@ export const DEMO_PROFILE: SimpleProfile = {
   search: {
     titles: ["Frontend Developer", "React Developer"],
     cities: ["București"],
+    country: "ro",
     remote: "also",
     contracts: ["full-time"],
     minSalary: null,

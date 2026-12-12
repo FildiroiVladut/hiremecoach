@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { CEFR_LEVELS, CURRENCIES, type CefrLevel, type Currency } from "@/lib/quiz/about";
-import { CONTRACT_LABELS, CONTRACTS, REMOTE_LABELS, REMOTE_PREFS, SENIORITIES, type Seniority, type SimpleProfile } from "@/lib/simple/profile";
+import { CONTRACT_LABELS, CONTRACTS, COUNTRY_LABELS, REMOTE_LABELS, REMOTE_PREFS, SEARCH_COUNTRIES, SENIORITIES, type SearchCountry, type Seniority, type SimpleProfile } from "@/lib/simple/profile";
 import { demoProfileAction, saveProfileAction } from "./actions";
 import { ChipInput } from "./ChipInput";
 
@@ -89,7 +89,7 @@ function Upload({ onRead }: { onRead: (p: SimpleProfile) => void }) {
 
 const emptyProfile = (): SimpleProfile => ({
   person: { name: "", headline: "", seniority: "junior", yearsExperience: 0, languages: [{ code: "ro", level: "nativ" }], skills: [], experiences: [] },
-  search: { titles: [], cities: [], remote: "also", contracts: [], minSalary: null, exclude: [] },
+  search: { titles: [], cities: [], country: "ro", remote: "also", contracts: [], minSalary: null, exclude: [] },
 });
 
 const SENIORITY_LABELS: Record<Seniority, string> = { intern: "Intern / fără experiență", junior: "Junior", mid: "Mid", senior: "Senior", lead: "Lead / conduce oameni" };
@@ -174,16 +174,28 @@ function Confirm({ profile, onChange, onRestart }: { profile: SimpleProfile; onC
           onChange={(titles) => search({ titles })}
           placeholder="ex. Frontend Developer"
           max={5}
-          hint="Cum apar pe site-urile de joburi. Primul e cel mai important."
+          hint="Cum apar în anunțuri, și în limba țării (ex. Chef, Bucătar, Cuoco). Un job al cărui titlu n-are niciun cuvânt din ele nu apare."
         />
-        <ChipInput
-          label="Orașe"
-          values={s.cities}
-          onChange={(cities) => search({ cities })}
-          placeholder="ex. Cluj-Napoca"
-          max={5}
-          hint="Gol = toată țara."
-        />
+        <div className="grid gap-4 sm:grid-cols-[200px_1fr]">
+          <label className="label">
+            Țara
+            <select className="field" value={s.country} onChange={(e) => search({ country: e.target.value as SearchCountry })}>
+              {SEARCH_COUNTRIES.map((c) => (
+                <option key={c} value={c}>
+                  {COUNTRY_LABELS[c]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <ChipInput
+            label="Orașe"
+            values={s.cities}
+            onChange={(cities) => search({ cities })}
+            placeholder="ex. Cluj-Napoca"
+            max={5}
+            hint={s.country === "ro" ? "Gol = toată țara." : "În afara României căutăm în toată țara, apoi păstrăm doar orașele de aici. Gol = toată țara."}
+          />
+        </div>
         <Pills
           label="Remote"
           options={REMOTE_PREFS.map((v) => ({ value: v, label: REMOTE_LABELS[v] }))}

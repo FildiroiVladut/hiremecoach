@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ParsedJob } from "@/lib/jobs/parse";
-import { contractsOf, hasWords, plannedSearches, rejectReason, scoreJob, titleFit, type JobFacts } from "./match";
+import { answers, contractsOf, hasWords, plannedSearches, rejectReason, scoreJob, titleFit, titleRelevant, type JobFacts } from "./match";
 import type { SimpleProfile } from "./profile";
 
 const profile = (search: Partial<SimpleProfile["search"]> = {}, person: Partial<SimpleProfile["person"]> = {}): SimpleProfile => ({
@@ -17,7 +17,7 @@ const profile = (search: Partial<SimpleProfile["search"]> = {}, person: Partial<
     experiences: [],
     ...person,
   },
-  search: { titles: ["Frontend Developer", "React Developer"], cities: ["Cluj-Napoca"], remote: "also", contracts: [], minSalary: null, exclude: [], ...search },
+  search: { titles: ["Frontend Developer", "React Developer"], cities: ["Cluj-Napoca"], country: "ro", remote: "also", contracts: [], minSalary: null, exclude: [], ...search },
 });
 
 const parsed = (p: Partial<ParsedJob> = {}): ParsedJob => ({
@@ -47,23 +47,30 @@ describe("plannedSearches", () => {
   it("searches the first title everywhere before the second, then stops at the cap", () => {
     const s = plannedSearches(profile({ cities: ["Cluj-Napoca", "Iași"] }), 4);
     expect(s).toEqual([
-      { keywords: "Frontend Developer", city: "Cluj-Napoca", remote: false },
-      { keywords: "Frontend Developer", city: "Iași", remote: false },
-      { keywords: "Frontend Developer", remote: true },
-      { keywords: "React Developer", city: "Cluj-Napoca", remote: false },
+      { keywords: "Frontend Developer", city: "Cluj-Napoca", remote: false, country: "ro" },
+      { keywords: "Frontend Developer", city: "Iași", remote: false, country: "ro" },
+      { keywords: "Frontend Developer", remote: true, country: "ro" },
+      { keywords: "React Developer", city: "Cluj-Napoca", remote: false, country: "ro" },
     ]);
   });
 
   it("no city means the whole country; remote only means no city searches at all", () => {
-    expect(plannedSearches(profile({ cities: [], remote: "no" }))).toEqual([
-      { keywords: "Frontend Developer", remote: false },
-      { keywords: "React Developer", remote: false },
+    expect(plannedSearches(profile({ cities: [], remote: "no", country: "it" }))).toEqual([
+      { keywords: "Frontend Developer", remote: false, country: "it" },
+      { keywords: "React Developer", remote: false, country: "it" },
     ]);
     expect(plannedSearches(profile({ remote: "only" })).every((s) => s.remote && !s.city)).toBe(true);
   });
 });
 
 describe("rejectReason: every choice is a hard filter", () => {
+  it("drops a job whose title shares no real word with the wanted titles", () => {
+    const chef = profile({ titles: ["Private Chef", "Chef de Partie"], cities: [] });
+    expect(rejectReason(job({ title: "Tech Lead (EU-based)", remote: true }), chef)).toBe("Titlul nu seamănă cu posturile tale.");
+    expect(rejectReason(job({ title: "Private Equity Analyst" }), chef)).toBe("Titlul nu seamănă cu posturile tale.");
+    expect(rejectReason(job({ title: "Sous Chef - Hotel 5*" }), chef)).toBeNull();
+  });
+
   it("keeps a job in one of the cities", () => {
     expect(rejectReason(job(), profile())).toBeNull();
     // "Cluj" in the list answers "Cluj-Napoca" in the ad, and the other way round.
@@ -126,6 +133,20 @@ describe("rejectReason: every choice is a hard filter", () => {
 });
 
 describe("matching words", () => {
+  it("titleRelevant ignores qualifiers like senior, lead, private", () => {
+    expect(titleRelevant("Senior Backend Developer", ["Frontend Developer"])).toBe(true);
+    expect(titleRelevant("Lead Cook", ["Tech Lead"])).toBe(false);
+    expect(titleRelevant("Bucătar șef", ["Bucatar"])).toBe(true);
+  });
+
+  it("a skill proves a requirement it contains, but not a general one", () => {
+    expect(answers("React", { label: "React.js" })).toBe(true);
+    expect(answers("Excel avansat", { label: "Excel" })).toBe(true);
+    expect(answers("Kitchen leadership", { label: "leadership" })).toBe(false);
+    expect(answers("Leadership", { label: "leadership" })).toBe(true);
+    expect(answers("Java", { label: "JavaScript" })).toBe(false);
+  });
+
   it("hasWords ignores case and diacritics, never matches inside a word", () => {
     expect(hasWords("Experiență cu JavaScript", "java")).toBe(false);
     expect(hasWords("Java și Spring", "java")).toBe(true);

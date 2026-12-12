@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { getUserId } from "@/lib/session";
-import { REMOTE_LABELS } from "@/lib/simple/profile";
+import { COUNTRY_LABELS, REMOTE_LABELS } from "@/lib/simple/profile";
 import { findJobs } from "@/lib/simple/search";
 import { getSearchProfile } from "@/lib/simple/store";
 import { JobList } from "./JobList";
@@ -33,7 +33,10 @@ async function View() {
   }
   const r = await findJobs(userId, profile);
   const s = profile.search;
-  const where = [s.remote === "only" ? null : s.cities.length ? s.cities.join(", ") : "toată țara", s.remote === "no" ? null : REMOTE_LABELS[s.remote].toLowerCase()].filter(Boolean).join(" · ");
+  const country = COUNTRY_LABELS[s.country];
+  const where = [s.remote === "only" ? null : s.cities.length ? `${s.cities.join(", ")} (${country})` : country, s.remote === "no" ? null : REMOTE_LABELS[s.remote].toLowerCase()]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <>
       <section className="flex flex-col gap-2">
@@ -50,7 +53,8 @@ async function View() {
         {r.noKey.length > 0 && <p className="m-0 text-sm text-warn-ink">Nu am întrebat {r.noKey.join(", ")}: lipsește cheia sursei (vezi .env.example).</p>}
         {r.errors.length > 0 && <p className="m-0 text-sm text-danger">Nu au răspuns: {r.errors.join(", ")}. Reîncarcă pagina peste puțin timp.</p>}
       </section>
-      <JobList initial={r.cards} />
+      {/* Keyed by the result: a new search (another profile, another day) starts a fresh list instead of keeping the old cards. */}
+      <JobList key={r.cards.map((c) => c.jobId).join("-") || "empty"} initial={r.cards} />
     </>
   );
 }

@@ -19,6 +19,23 @@ export const REMOTE_PREFS = ["no", "also", "only"] as const;
 export type RemotePref = (typeof REMOTE_PREFS)[number];
 export const REMOTE_LABELS: Record<RemotePref, string> = { no: "Doar la birou", also: "Birou sau remote", only: "Doar remote" };
 
+/** Where the non-remote searches look: Romania, or a country an abroad source covers (Jooble with its key, Adzuna). */
+export const SEARCH_COUNTRIES = ["ro", "it", "de", "at", "nl", "gb", "fr", "es", "be", "ch", "pl"] as const;
+export type SearchCountry = (typeof SEARCH_COUNTRIES)[number];
+export const COUNTRY_LABELS: Record<SearchCountry, string> = {
+  ro: "România",
+  it: "Italia",
+  de: "Germania",
+  at: "Austria",
+  nl: "Olanda",
+  gb: "Marea Britanie",
+  fr: "Franța",
+  es: "Spania",
+  be: "Belgia",
+  ch: "Elveția",
+  pl: "Polonia",
+};
+
 export const CONTRACTS = ["full-time", "part-time", "contract", "internship"] as const;
 export type Contract = (typeof CONTRACTS)[number];
 export const CONTRACT_LABELS: Record<Contract, string> = {
@@ -39,7 +56,7 @@ export interface CvReading {
     skills: string[];
     experiences: { title: string; company: string; period: string; summary: string }[];
   };
-  search: { titles: string[]; cities: string[]; remote: RemotePref };
+  search: { titles: string[]; cities: string[]; remote: RemotePref; country?: SearchCountry };
 }
 
 const text = (max: number) => z.string().trim().max(max);
@@ -59,6 +76,8 @@ export const SimpleProfileSchema = z.object({
   search: z.object({
     titles: z.array(text(80).min(2)).min(1).max(5),
     cities: z.array(text(80).min(2)).max(5),
+    /** Profiles saved before the country was asked search Romania. */
+    country: z.enum(SEARCH_COUNTRIES).default("ro"),
     remote: z.enum(REMOTE_PREFS),
     contracts: z.array(z.enum(CONTRACTS)).max(CONTRACTS.length),
     /** Per month or per hour; null when the person names no minimum. */
@@ -112,6 +131,7 @@ export function normalizeProfile(r: CvReading): SimpleProfile {
       // A CV with no readable role still needs one search: the headline's first part.
       titles: titles.length ? titles : uniq([clip(p.headline.split(/[·,|–-]/)[0] ?? "", 80)].filter((t) => t.length >= 2), 1),
       cities: uniq(r.search.cities.map((c) => clip(c, 80)).filter((c) => c.length >= 2), 5),
+      country: r.search.country ?? "ro",
       remote: r.search.remote,
       contracts: [],
       minSalary: null,

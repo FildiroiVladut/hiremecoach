@@ -10,12 +10,14 @@ import type { Contract, Seniority, SimpleProfile } from "./profile";
  * one never reaches the list. The score only orders what is left.
  */
 
-/** One search sent to the sources: a title, in a city or remote. */
+/** One search sent to the sources: a title, in a city of a country, or remote. */
 export interface PlannedSearch {
   keywords: string;
   /** Unset: the whole country. */
   city?: string;
   remote: boolean;
+  /** ISO code, lower case: where the non-remote search looks. */
+  country: string;
 }
 
 /** Most searches one build sends: Jooble's free plan counts every one. */
@@ -27,10 +29,10 @@ export const MAX_SEARCHES = 6;
  * everywhere before the second: the cap cuts the least important searches.
  */
 export function plannedSearches(p: SimpleProfile, max = MAX_SEARCHES): PlannedSearch[] {
-  const { titles, cities, remote } = p.search;
-  const places: { city?: string; remote: boolean }[] = [
-    ...(remote === "only" ? [] : cities.length ? cities.map((city) => ({ city, remote: false })) : [{ remote: false }]),
-    ...(remote === "no" ? [] : [{ remote: true }]),
+  const { titles, cities, remote, country } = p.search;
+  const places: { city?: string; remote: boolean; country: string }[] = [
+    ...(remote === "only" ? [] : cities.length ? cities.map((city) => ({ city, remote: false, country })) : [{ remote: false, country }]),
+    ...(remote === "no" ? [] : [{ remote: true, country }]),
   ];
   return titles.flatMap((keywords) => places.map((place) => ({ keywords, ...place }))).slice(0, max);
 }
@@ -89,12 +91,27 @@ function inCities(j: JobFacts, cities: readonly string[]): boolean | null {
   });
 }
 
+/** Words that say how senior or what kind, not what the job is: "Senior", "Private", "Lead". */
+const QUALIFIERS = new Set(["senior", "junior", "mid", "lead", "head", "principal", "staff", "private", "intern", "trainee", "sr", "jr", "ii", "iii", "sef", "asistent", "assistant"]);
+
+/**
+ * The job's title shares a real word with one of the wanted titles: "Sous Chef"
+ * is near "Private Chef", "Tech Lead" is not (only "lead"/"private" would link them).
+ */
+export function titleRelevant(jobTitle: string, titles: readonly string[]): boolean {
+  const job = words(jobTitle);
+  return titles.some((t) => [...words(t)].some((w) => w.length >= 3 && !QUALIFIERS.has(w) && job.has(w)));
+}
+
 /**
  * Why the job breaks one of the person's choices, or null when it breaks none.
  * `minEur` / `jobEur`: the person's minimum and the ad's top salary, both EUR a month.
  */
 export function rejectReason(j: JobFacts, p: SimpleProfile, money: { minEur: number | null; jobEur: number | null } = { minEur: null, jobEur: null }): string | null {
   const s = p.search;
+  // A board's own search can bring anything ("Private Chef" → "Tech Lead"): the title decides.
+  if (!titleRelevant(j.title, s.titles)) return "Titlul nu seamănă cu posturile tale.";
+
   const remote = isRemote(j);
   const hybrid = j.parsed?.place.remote === "hybrid";
 
@@ -161,9 +178,19 @@ export interface JobScore {
 /** How the ad names a requirement: its own words when the reader kept them. */
 const reqName = (r: ParsedJob["reqs"][number]) => r.term ?? r.label;
 
-/** A person's skill answers a requirement when either names the other as whole words: "React" answers "React.js", "Java" doesn't answer "JavaScript". */
-const answers = (skill: string, req: ParsedJob["reqs"][number]) =>
-  [req.term, req.label].some((name) => !!name && (hasWords(name, skill) || hasWords(skill, name)));
+/** Requirements too general to be proven by a skill that merely contains the word: "Kitchen leadership" doesn't prove "leadership" in a tech ad. */
+const GENERAL = new Set(
+  ["leadership", "management", "communication", "comunicare", "teamwork", "team work", "lucru in echipa", "organizare", "organization", "planning", "planificare", "negotiation", "negociere", "sales", "vanzari", "customer service", "problem solving", "training", "coaching"].map((w) => fold(w)),
+);
+
+/**
+ * A person's skill answers a requirement when the ad's words contain the skill
+ * ("React" answers "React.js"), or the skill contains a specific requirement
+ * ("Excel avansat" answers "Excel"), never a general one. Whole words only:
+ * "Java" doesn't answer "JavaScript".
+ */
+export const answers = (skill: string, req: { term?: string; label: string }) =>
+  [req.term, req.label].some((name) => !!name && (hasWords(name, skill) || (!GENERAL.has(fold(name)) && hasWords(skill, name))));
 
 /** Weights of the score: the title, the skills, the level. */
 export const SCORE_WEIGHTS = { title: 0.45, skills: 0.4, level: 0.15 } as const;

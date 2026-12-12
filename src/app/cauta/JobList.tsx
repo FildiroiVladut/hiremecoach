@@ -50,7 +50,7 @@ export function JobList({ initial }: { initial: SimpleCard[] }) {
               <div className="flex flex-col gap-1">
                 <h2 className="m-0 text-lg leading-snug">{c.title}</h2>
                 <p className="m-0 text-sm text-body">
-                  {[c.company, c.location, c.remote ? "remote" : null, c.salary].filter(Boolean).join(" · ")}
+                  {[c.company, c.location, c.remote && !/^remote/i.test(c.location) ? "remote" : null, c.salary].filter(Boolean).join(" · ")}
                 </p>
               </div>
               <div className="flex shrink-0 flex-col items-end">

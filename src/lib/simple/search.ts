@@ -7,7 +7,8 @@ import { drawJobs, SOURCES, type Query, type SourcedJob } from "@/lib/jobs/sourc
 import { isExpired, isStale } from "@/lib/jobs/freshness";
 import { monthlyEur } from "@/lib/quiz/about";
 import { plannedSearches, rejectReason, scoreJob, type JobFacts, type JobScore, type PlannedSearch } from "./match";
-import type { SimpleProfile } from "./profile";
+import { COUNTRY_LABELS, type SearchCountry, type SimpleProfile } from "./profile";
+import { placeLine } from "@/lib/jobs/feed";
 
 /**
  * The simple flow's search, start to end:
@@ -19,9 +20,12 @@ import type { SimpleProfile } from "./profile";
  * 4. the rest are scored by rules (lib/simple/match), best first. No AI.
  */
 
-/** Sources asked for searches in a city, and for remote ones. Abroad and company boards stay out of the simple flow. */
-const CITY_SOURCES = ["jooble", "careerjet"];
+/** Sources asked for searches in Romania, in another country, and for remote ones. Company boards stay out of the simple flow. */
+const RO_SOURCES = ["jooble", "careerjet"];
+const ABROAD_SOURCES = ["jooble-abroad", "adzuna"];
 const REMOTE_SOURCES = ["himalayas", "remotive", "jobicy"];
+
+const sourcesFor = (s: PlannedSearch) => (s.remote ? REMOTE_SOURCES : s.country === "ro" ? RO_SOURCES : ABROAD_SOURCES);
 /** Cards shown. */
 export const MAX_CARDS = 30;
 
@@ -64,19 +68,33 @@ async function collect(searches: readonly PlannedSearch[], ctx: { env: Record<st
   const run = async (s: PlannedSearch, sourceId: string) => {
     const source = SOURCES.find((x) => x.id === sourceId);
     if (!source) return;
-    const q: Query = { keywords: s.keywords, city: s.city, scope: { ro: true, remote: s.remote, abroad: false, countries: [] }, atsBoards: [] };
+    const abroad = !s.remote && s.country !== "ro";
+    // Jooble abroad needs the country's own key; without it the source would answer nothing, silently.
+    if (sourceId === "jooble-abroad" && !ctx.env[`JOOBLE_KEY_${s.country.toUpperCase()}`]) {
+      noKey.add(`Jooble ${COUNTRY_LABELS[s.country as SearchCountry] ?? s.country}`);
+      return;
+    }
+    // Abroad sources search the whole country (they take no city); the city filter then keeps the person's cities.
+    const q: Query = { keywords: s.keywords, city: abroad ? undefined : s.city, scope: { ro: true, remote: s.remote, abroad, countries: abroad ? [s.country] : [] }, atsBoards: [] };
     const draw = await drawJobs(q, { cache, ctx, sources: [source] });
     jobs.push(...draw.jobs);
     if (draw.errors.length) errors.add(source.name);
     if (draw.skipped.some((x) => x.reason === "no key")) noKey.add(source.name);
   };
-  const pairs = searches.flatMap((s) => (s.remote ? REMOTE_SOURCES : CITY_SOURCES).map((id) => ({ s, id })));
-  const jooble = pairs.filter((p) => p.id === "jooble");
+  // The same abroad search for two cities is one call: those sources take no city.
+  const seen = new Set<string>();
+  const pairs = searches
+    .flatMap((s) => sourcesFor(s).map((id) => ({ s, id })))
+    .filter(({ s, id }) => {
+      const key = `${id}|${s.keywords}|${ABROAD_SOURCES.includes(id) ? "" : (s.city ?? "")}`;
+      return !seen.has(key) && !!seen.add(key);
+    });
+  const jooble = pairs.filter((p) => p.id.startsWith("jooble"));
   await Promise.all([
     (async () => {
       for (const p of jooble) await run(p.s, p.id);
     })(),
-    ...pairs.filter((p) => p.id !== "jooble").map((p) => run(p.s, p.id)),
+    ...pairs.filter((p) => !p.id.startsWith("jooble")).map((p) => run(p.s, p.id)),
   ]);
   return { jobs, errors: [...errors], noKey: [...noKey] };
 }
@@ -121,7 +139,7 @@ export async function findJobs(userId: string, profile: SimpleProfile): Promise<
     jobId: row.id,
     title: row.title,
     company: row.company,
-    location: row.location,
+    location: placeLine(row.location, row.remote).text,
     url: row.url,
     source: ATTRIBUTION.get(row.source) ?? row.source,
     postedAt: row.postedAt?.toISOString() ?? null,
