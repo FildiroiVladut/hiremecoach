@@ -78,7 +78,8 @@ async function collect(searches: readonly PlannedSearch[], ctx: { env: Record<st
     const q: Query = { keywords: s.keywords, city: abroad ? undefined : s.city, scope: { ro: true, remote: s.remote, abroad, countries: abroad ? [s.country] : [] }, atsBoards: [] };
     const draw = await drawJobs(q, { cache, ctx, sources: [source] });
     jobs.push(...draw.jobs);
-    if (draw.errors.length) errors.add(source.name);
+    // The source's own reason ("answered 403: Invalid API key"), so a wrong key or referer shows on the page.
+    if (draw.errors.length) errors.add(`${source.name} (${draw.errors[0].message.slice(0, 140)})`);
     if (draw.skipped.some((x) => x.reason === "no key")) noKey.add(source.name);
   };
   // The same abroad search for two cities is one call: those sources take no city.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ParsedJob } from "@/lib/jobs/parse";
-import { answers, contractsOf, hasWords, plannedSearches, rejectReason, scoreJob, titleFit, titleRelevant, type JobFacts } from "./match";
+import { answers, contractsOf, hasWords, plannedSearches, rejectReason, scoreJob, titleFit, titleRelevant, titleVariants, type JobFacts } from "./match";
 import type { SimpleProfile } from "./profile";
 
 const profile = (search: Partial<SimpleProfile["search"]> = {}, person: Partial<SimpleProfile["person"]> = {}): SimpleProfile => ({
@@ -44,14 +44,21 @@ const job = (j: Partial<JobFacts> = {}): JobFacts => ({
 });
 
 describe("plannedSearches", () => {
-  it("searches the first title everywhere before the second, then stops at the cap", () => {
-    const s = plannedSearches(profile({ cities: ["Cluj-Napoca", "Iași"] }), 4);
+  it("searches every title in every city first (up to the cap), then each title remote", () => {
+    const s = plannedSearches(profile({ cities: ["Cluj-Napoca", "Iași"] }), 3);
     expect(s).toEqual([
       { keywords: "Frontend Developer", city: "Cluj-Napoca", remote: false, country: "ro" },
       { keywords: "Frontend Developer", city: "Iași", remote: false, country: "ro" },
-      { keywords: "Frontend Developer", remote: true, country: "ro" },
       { keywords: "React Developer", city: "Cluj-Napoca", remote: false, country: "ro" },
+      { keywords: "Frontend Developer", remote: true, country: "ro" },
+      { keywords: "React Developer", remote: true, country: "ro" },
     ]);
+  });
+
+  it("five titles in one city are all searched there", () => {
+    const titles = ["Private Chef", "Chef de Partie", "Bucatar", "Sous Chef", "Web Developer"];
+    const local = plannedSearches(profile({ titles, cities: ["București"] })).filter((x) => !x.remote);
+    expect(local.map((x) => x.keywords)).toEqual(titles);
   });
 
   it("no city means the whole country; remote only means no city searches at all", () => {
@@ -118,9 +125,9 @@ describe("rejectReason: every choice is a hard filter", () => {
     expect(rejectReason(job({ parsed: nice }), profile())).toBeNull();
   });
 
-  it("drops a level two steps away in either direction", () => {
+  it("drops a job two levels above the person, keeps a lower one (the person's choice)", () => {
     expect(rejectReason(job({ parsed: parsed({ seniority: "lead" }) }), profile())).toMatch(/lead/);
-    expect(rejectReason(job({ parsed: parsed({ seniority: "intern" }) }), profile())).toMatch(/sub nivelul/);
+    expect(rejectReason(job({ parsed: parsed({ seniority: "intern" }) }), profile())).toBeNull();
     expect(rejectReason(job({ parsed: parsed({ seniority: "senior" }) }), profile())).toBeNull();
   });
 
@@ -133,7 +140,15 @@ describe("rejectReason: every choice is a hard filter", () => {
 });
 
 describe("matching words", () => {
+  it("titleVariants knows Romanian and English names of the same job", () => {
+    expect(titleVariants("Bucătar").own).toEqual(["bucatar", "cook"]);
+    expect(titleVariants("Bucătar").group).toContain("line cook");
+    expect(titleVariants("Sous-Chef").group).toContain("chef adjunct");
+    expect(titleVariants("Analist")).toEqual({ own: ["analist", "analyst"], group: [] });
+  });
+
   it("titleRelevant ignores qualifiers like senior, lead, private", () => {
+    expect(titleRelevant("Commis Chef", ["Bucătar"])).toBe(true);
     expect(titleRelevant("Senior Backend Developer", ["Frontend Developer"])).toBe(true);
     expect(titleRelevant("Lead Cook", ["Tech Lead"])).toBe(false);
     expect(titleRelevant("Bucătar șef", ["Bucatar"])).toBe(true);
@@ -161,44 +176,69 @@ describe("matching words", () => {
 
   it("titleFit is the share of the wanted title found in the job's", () => {
     expect(titleFit("Senior Frontend Developer (m/f/d)", ["Frontend Developer"])).toBe(1);
-    expect(titleFit("Backend Developer", ["Frontend Developer"])).toBe(0.5);
+    // "developer" is a synonym in the dictionary's group, worth 0.7 next to other words.
+    expect(titleFit("Backend Developer", ["Frontend Developer"])).toBe(0.7);
+    expect(titleFit("Senior Accountant", ["Contabil"])).toBe(1);
     expect(titleFit("Ospătar", ["Frontend Developer"])).toBe(0);
+    // A one-word synonym only when it is the whole job: "Executive Chef" is a chef job.
+    expect(titleFit("Executive Chef", ["Head Chef"])).toBe(1);
+    expect(titleFit("Full-Stack Developer", ["Web Developer"])).toBe(0.7);
+    expect(titleFit("Data Analyst", ["Web Developer"])).toBe(0);
   });
 });
 
 const req = (label: string, kind: "must" | "nice" | "inferred" = "must", weight = 3): ParsedJob["reqs"][number] => ({ skillId: `alias:${label}`, label, kind, weight });
 
+const chef = profile(
+  { titles: ["Private Chef", "Chef de Partie", "Bucatar", "Sous Chef", "Web Developer"], cities: ["București"] },
+  {
+    seniority: "senior",
+    skills: ["Team leadership & training", "Menu development & seasonal cooking", "Website building, setup & maintenance"],
+    experiences: [
+      { title: "Sous Chef", company: "Grano", period: "2025 – 2026", summary: "" },
+      { title: "Head Chef", company: "Barko", period: "2024 – 2025", summary: "" },
+      { title: "Line Cook", company: "Hard Rock Cafe", period: "2017 – 2018", summary: "" },
+      { title: "Web Developer & Event Organiser", company: "DOF", period: "2016 – 2018", summary: "" },
+    ],
+  },
+);
+
 describe("scoreJob (no AI)", () => {
-  it("a matching title with every requirement the ad names, at the same level, scores 100", () => {
-    const j = job({ parsed: parsed({ seniority: "mid", reqs: [req("React"), req("TypeScript"), req("CSS", "nice", 1)] }) });
-    const s = scoreJob(j, profile());
+  it("a job the person wants and has done ranks high, and the card says where they did it", () => {
+    const s = scoreJob(job({ title: "Executive Sous Chef", text: "Hotel 5*." }), chef);
+    // title 1 · experience 1 · skills and level unknown, left out
     expect(s.score).toBe(100);
-    expect(s.missing).toEqual([]);
-    expect(s.why[0]).toBe("Ai 3 din ce cere anunțul: React, TypeScript, CSS.");
+    expect(s.why[0]).toBe("Ai lucrat ca Sous Chef · Grano (2025 – 2026).");
+    expect(s.why).toContain("Anunțul spune puțin despre ce cere: citește-l înainte să aplici.");
   });
 
-  it("counts the ad's own requirements, weighted, and lists the missing must-haves first", () => {
-    const j = job({ parsed: parsed({ reqs: [req("React"), req("Docker", "nice", 1), req("GraphQL"), req("TypeScript", "nice", 1)] }) });
-    const s = scoreJob(j, profile());
-    // title 1 · skills (3 + 1) / 8 · level unknown 0.75
-    expect(s.score).toBe(Math.round(100 * (0.45 + 0.4 * 0.5 + 0.15 * 0.75)));
-    expect(s.missing).toEqual(["GraphQL", "Docker"]);
+  it("a Romanian title is matched with an English experience", () => {
+    const s = scoreJob(job({ title: "Bucatar", text: "Restaurant în Sectorul 6." }), chef);
+    expect(s.why[0]).toBe("Ai lucrat ca Line Cook · Hard Rock Cafe (2017 – 2018).");
+    expect(s.score).toBe(100);
   });
 
-  it("an ad naming fewer than three requirements is read for the person's skills in its text", () => {
-    const s = scoreJob(job({ text: "React, TypeScript, CSS și Next.js." }), profile());
-    expect(s.why[0]).toMatch(/pomenește React, TypeScript, CSS, Next.js/);
-    expect(s.score).toBe(Math.round(100 * (0.45 + 0.4 + 0.15 * 0.75)));
+  it("tells jobs apart by the ad's own requirements, and lists the missing ones, must-haves first", () => {
+    const ad = job({ title: "Full-Stack Developer", text: "", parsed: parsed({ reqs: [req("AWS"), req("TypeScript"), req("website maintenance", "nice", 1), req("AI", "nice", 1)] }) });
+    const s = scoreJob(ad, chef);
+    // title and experience: "developer", a one-word synonym next to other words → 0.7 · skills: 1 of 8 weight
+    expect(s.score).toBe(Math.round((100 * (0.35 * 0.7 + 0.3 * 0.7 + 0.2 * (1 / 8))) / 0.85));
+    expect(s.missing).toEqual(["AWS", "TypeScript", "AI"]);
+  });
+
+  it("a level below the person scores lower than the same level", () => {
+    const same = scoreJob(job({ title: "Sous Chef", parsed: parsed({ seniority: "senior" }) }), chef).score;
+    const below = scoreJob(job({ title: "Sous Chef", parsed: parsed({ seniority: "junior" }) }), chef).score;
+    expect(same).toBeGreaterThan(below);
+  });
+
+  it("compound skills count part by part, general parts don't", () => {
+    const s = scoreJob(job({ title: "Sous Chef", text: "Seasonal cooking, training of the team." }), chef);
+    expect(s.why).toContain("Anunțul pomenește Menu development & seasonal cooking: le ai în CV.");
   });
 
   it("guessed requirements don't count as named ones", () => {
     const j = job({ text: "", parsed: parsed({ reqs: [req("Docker", "inferred"), req("Kubernetes", "inferred"), req("AWS", "inferred")] }) });
     expect(scoreJob(j, profile()).missing).toEqual([]);
-  });
-
-  it("another trade scores low", () => {
-    const s = scoreJob(job({ title: "Contabil", text: "Excel și balanțe.", parsed: parsed({ seniority: "junior" }) }), profile());
-    expect(s.score).toBe(Math.round(100 * 0.15 * 0.6));
-    expect(s.why).toEqual([]);
   });
 });

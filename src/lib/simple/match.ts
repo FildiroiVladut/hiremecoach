@@ -1,10 +1,13 @@
+import RO_EN from "@/lib/cv/dictionaries/titles-ro-en.json";
+import SYNONYMS from "@/lib/cv/dictionaries/title-synonyms.json";
 import type { ParsedJob } from "@/lib/jobs/parse";
 import type { Contract, Seniority, SimpleProfile } from "./profile";
 
 /**
- * The simple flow's search logic, pure (no I/O, no AI, no runtime imports,
- * so it is tested on its own): what to ask the sources, which jobs break the
- * person's choices, and how well each one left fits.
+ * The simple flow's search logic, pure (no I/O, no AI): what to ask the
+ * sources, which jobs break the person's choices, and how well each one left
+ * fits. Its only data are the title dictionaries the CV reader already uses
+ * (Romanian ↔ English, synonyms).
  *
  * Every choice on the confirm screen is a hard filter here: a job that breaks
  * one never reaches the list. The score only orders what is left.
@@ -20,21 +23,24 @@ export interface PlannedSearch {
   country: string;
 }
 
-/** Most searches one build sends: Jooble's free plan counts every one. */
+/** Most searches in a city one build sends: Jooble's free plan counts every one. */
 export const MAX_SEARCHES = 6;
+/** Remote searches go to free boards; still, one per title, five at most. */
+export const MAX_REMOTE = 5;
 
 /**
- * Each title in each city (or the whole country when no city is set), plus
- * each title remote when remote is wanted. The first title is searched
- * everywhere before the second: the cap cuts the least important searches.
+ * Every title in each city (or the whole country when no city is set), first
+ * title first, up to the cap; then every title remote when remote is wanted.
+ * Remote searches don't eat the city ones: with five titles and one city,
+ * all five are searched in the city.
  */
 export function plannedSearches(p: SimpleProfile, max = MAX_SEARCHES): PlannedSearch[] {
   const { titles, cities, remote, country } = p.search;
-  const places: { city?: string; remote: boolean; country: string }[] = [
-    ...(remote === "only" ? [] : cities.length ? cities.map((city) => ({ city, remote: false, country })) : [{ remote: false, country }]),
-    ...(remote === "no" ? [] : [{ remote: true, country }]),
-  ];
-  return titles.flatMap((keywords) => places.map((place) => ({ keywords, ...place }))).slice(0, max);
+  const where: (string | undefined)[] = cities.length ? cities : [undefined];
+  const local: PlannedSearch[] =
+    remote === "only" ? [] : titles.flatMap((keywords) => where.map((city) => ({ keywords, ...(city ? { city } : {}), remote: false, country }))).slice(0, max);
+  const away: PlannedSearch[] = remote === "no" ? [] : titles.slice(0, MAX_REMOTE).map((keywords) => ({ keywords, remote: true, country }));
+  return [...local, ...away];
 }
 
 /** Lower case, no diacritics, punctuation as spaces. */
@@ -51,6 +57,78 @@ export const hasWords = (hay: string, needle: string) => {
   const n = fold(needle);
   return !!n && ` ${fold(hay)} `.includes(` ${n} `);
 };
+
+// ---------- titles ----------
+
+const STOP = new Set(["si", "de", "la", "in", "cu", "pe", "and", "of", "the", "for", "with", "a", "m", "f", "d"]);
+const words = (s: string) => new Set(fold(s).split(" ").filter((w) => w.length > 1 && !STOP.has(w)));
+
+/** Words that say how senior or what kind, not what the job is: "Senior", "Private", "Lead". */
+const QUALIFIERS = new Set(["senior", "junior", "mid", "lead", "head", "principal", "staff", "private", "intern", "trainee", "sr", "jr", "ii", "iii", "sef", "asistent", "assistant", "executive"]);
+
+const GROUPS = (SYNONYMS as string[][]).map((g) => g.map(fold));
+const RO_TO_EN = new Map(Object.entries(RO_EN as Record<string, string>).map(([ro, en]) => [fold(ro), fold(en)]));
+
+/**
+ * A title with the names it also goes by, from the CV reader's dictionaries.
+ * `own`: the title and its English name ("Bucătar" → bucatar, cook). `group`:
+ * the rest of its synonym group (line cook, commis, kitchen assistant…). A
+ * title the dictionaries don't know is only itself.
+ */
+export function titleVariants(title: string): { own: string[]; group: string[] } {
+  const f = fold(title);
+  const en = RO_TO_EN.get(f);
+  const own = [...new Set([f, ...(en ? [en] : [])])];
+  const group = new Set<string>();
+  for (const g of GROUPS) if (g.includes(f) || (en && g.includes(en))) for (const x of g) if (!own.includes(x)) group.add(x);
+  return { own, group: [...group] };
+}
+
+/** What a one-word synonym is worth when the job's title says more than that word. */
+const LOOSE_SYNONYM = 0.7;
+
+/**
+ * Share of a title's words found in the job's title, best title wins. 0–1.
+ * A one-word synonym ("chef", "developer", "bucatar") is worth 1 when it is all
+ * the job's title says besides qualifiers ("Executive Chef"), and 0.7 when the
+ * title says more ("Full-Stack Developer" for a web developer, "Bucatar
+ * Restaurant Delivery" for a line cook).
+ */
+export function titleFit(jobTitle: string, titles: readonly string[]): number {
+  const job = words(jobTitle);
+  const core = [...job].filter((w) => !QUALIFIERS.has(w));
+  const fit = (v: string) => {
+    const want = words(v);
+    return want.size ? [...want].filter((w) => job.has(w)).length / want.size : 0;
+  };
+  let best = 0;
+  for (const t of titles) {
+    const { own, group } = titleVariants(t);
+    for (const v of own) best = Math.max(best, fit(v));
+    for (const v of group) {
+      const want = [...words(v)];
+      if (want.length === 1) best = Math.max(best, !job.has(want[0]) ? 0 : core.length === 1 ? 1 : LOOSE_SYNONYM);
+      else best = Math.max(best, fit(v));
+    }
+  }
+  return best;
+}
+
+/**
+ * The job's title shares a real word with one of the wanted titles or their
+ * variants: "Commis Chef" is near "Bucătar", "Sous Chef" near "Private Chef",
+ * "Tech Lead" near neither (only "lead"/"private" would link them).
+ */
+export function titleRelevant(jobTitle: string, titles: readonly string[]): boolean {
+  const job = words(jobTitle);
+  const all = titles.flatMap((t) => {
+    const v = titleVariants(t);
+    return [...v.own, ...v.group];
+  });
+  return all.some((t) => [...words(t)].some((w) => w.length >= 3 && !QUALIFIERS.has(w) && job.has(w)));
+}
+
+// ---------- filters ----------
 
 /** What the filters and the score read from a stored job. */
 export interface JobFacts {
@@ -91,18 +169,6 @@ function inCities(j: JobFacts, cities: readonly string[]): boolean | null {
   });
 }
 
-/** Words that say how senior or what kind, not what the job is: "Senior", "Private", "Lead". */
-const QUALIFIERS = new Set(["senior", "junior", "mid", "lead", "head", "principal", "staff", "private", "intern", "trainee", "sr", "jr", "ii", "iii", "sef", "asistent", "assistant"]);
-
-/**
- * The job's title shares a real word with one of the wanted titles: "Sous Chef"
- * is near "Private Chef", "Tech Lead" is not (only "lead"/"private" would link them).
- */
-export function titleRelevant(jobTitle: string, titles: readonly string[]): boolean {
-  const job = words(jobTitle);
-  return titles.some((t) => [...words(t)].some((w) => w.length >= 3 && !QUALIFIERS.has(w) && job.has(w)));
-}
-
 /**
  * Why the job breaks one of the person's choices, or null when it breaks none.
  * `minEur` / `jobEur`: the person's minimum and the ad's top salary, both EUR a month.
@@ -114,7 +180,6 @@ export function rejectReason(j: JobFacts, p: SimpleProfile, money: { minEur: num
 
   const remote = isRemote(j);
   const hybrid = j.parsed?.place.remote === "hybrid";
-
   if (remote && !hybrid) {
     if (s.remote === "no") return "E remote; tu ai ales doar la birou.";
   } else {
@@ -136,12 +201,10 @@ export function rejectReason(j: JobFacts, p: SimpleProfile, money: { minEur: num
     if (have < 0 || need - have >= 2) return `Cere ${l.lang.toUpperCase()} ${l.level ?? "B1"}.`;
   }
 
+  // Only a job far above the person is out. A lower one is the person's choice
+  // (a head chef asking for Chef de Partie, a chef going back to web work): it only scores lower.
   const lvl = j.parsed?.seniority;
-  if (lvl) {
-    const gap = LEVELS.indexOf(lvl) - LEVELS.indexOf(p.person.seniority);
-    if (gap >= 2) return `E pentru ${lvl}; tu ești ${p.person.seniority}.`;
-    if (gap <= -2) return `E pentru ${lvl}, sub nivelul tău.`;
-  }
+  if (lvl && LEVELS.indexOf(lvl) - LEVELS.indexOf(p.person.seniority) >= 2) return `E pentru ${lvl}; tu ești ${p.person.seniority}.`;
 
   const hay = `${j.title} ${j.text}`;
   const bad = s.exclude.find((w) => hasWords(hay, w));
@@ -150,21 +213,7 @@ export function rejectReason(j: JobFacts, p: SimpleProfile, money: { minEur: num
   return null;
 }
 
-const STOP = new Set(["si", "de", "la", "in", "cu", "pe", "and", "of", "the", "for", "with", "a", "m", "f", "d"]);
-const words = (s: string) => new Set(fold(s).split(" ").filter((w) => w.length > 1 && !STOP.has(w)));
-
-/** Share of the search title's words found in the job's title, best title wins. 0–1. */
-export function titleFit(jobTitle: string, titles: readonly string[]): number {
-  const job = words(jobTitle);
-  let best = 0;
-  for (const t of titles) {
-    const want = words(t);
-    if (!want.size) continue;
-    const hit = [...want].filter((w) => job.has(w)).length;
-    best = Math.max(best, hit / want.size);
-  }
-  return best;
-}
+// ---------- score ----------
 
 export interface JobScore {
   /** 0–100. */
@@ -183,62 +232,102 @@ const GENERAL = new Set(
   ["leadership", "management", "communication", "comunicare", "teamwork", "team work", "lucru in echipa", "organizare", "organization", "planning", "planificare", "negotiation", "negociere", "sales", "vanzari", "customer service", "problem solving", "training", "coaching"].map((w) => fold(w)),
 );
 
+/** "Team leadership & training" → itself, "Team leadership", "training": each part can be named on its own. */
+const partsOf = (skill: string) => {
+  const parts = skill.split(/\s*(?:&|,|\/|\+|\bsi\b|\bși\b|\band\b)\s*/i).map((x) => x.trim()).filter((x) => x.length > 2);
+  return parts.length > 1 ? [skill, ...parts] : [skill];
+};
+
 /**
  * A person's skill answers a requirement when the ad's words contain the skill
- * ("React" answers "React.js"), or the skill contains a specific requirement
- * ("Excel avansat" answers "Excel"), never a general one. Whole words only:
- * "Java" doesn't answer "JavaScript".
+ * or one of its parts ("React" answers "React.js"), or the skill contains a
+ * specific requirement ("Excel avansat" answers "Excel"), never a general one.
+ * Whole words only: "Java" doesn't answer "JavaScript".
  */
 export const answers = (skill: string, req: { term?: string; label: string }) =>
-  [req.term, req.label].some((name) => !!name && (hasWords(name, skill) || (!GENERAL.has(fold(name)) && hasWords(skill, name))));
+  [req.term, req.label].some(
+    (name) => !!name && (partsOf(skill).some((part) => !GENERAL.has(fold(part)) && hasWords(name, part)) || fold(name) === fold(skill) || (!GENERAL.has(fold(name)) && hasWords(skill, name))),
+  );
 
-/** Weights of the score: the title, the skills, the level. */
-export const SCORE_WEIGHTS = { title: 0.45, skills: 0.4, level: 0.15 } as const;
-/** Under this many requirements the ad names, the skills are counted in its text instead. */
+/** The ad's text names the skill, or a specific part of it ("Menu development & seasonal cooking" → "seasonal cooking"). */
+const namedIn = (hay: string, skill: string) => partsOf(skill).some((part) => !GENERAL.has(fold(part)) && fold(part).length >= 3 && hasWords(hay, part));
+
+/** Weights of the parts. A part the ad says nothing about is left out and the others share its weight. */
+export const SCORE_WEIGHTS = { title: 0.35, experience: 0.3, skills: 0.2, level: 0.15 } as const;
+type Part = keyof typeof SCORE_WEIGHTS;
+/** Under this many requirements the ad names, the skills are looked for in its text instead. */
 const MIN_STATED = 3;
 
+/** The person's experience whose title is closest to the job's, with how close (0–1). */
+function closestExperience(jobTitle: string, p: SimpleProfile) {
+  let best: { fit: number; e: SimpleProfile["person"]["experiences"][number] } | null = null;
+  for (const e of p.person.experiences) {
+    const fit = titleFit(jobTitle, [e.title]);
+    if (fit > (best?.fit ?? 0)) best = { fit, e };
+  }
+  return best;
+}
+
 /**
- * How well a job that passed the filters fits, 0–100, with the reasons. No AI:
- * - title: the share of a wanted title's words in the job's title;
- * - skills: the share of the ad's own requirements (as read by lib/jobs/parse)
- *   the person's skills answer, weighted; an ad naming fewer than three is
- *   read for the person's skills in its text instead (eight count as all);
- * - level: same level 1, one step away 0.6, not stated 0.75.
+ * How well a job that passed the filters fits, 0–100, with the reasons. No AI.
+ * The weighted mean of what the ad lets us judge:
+ * - title: a wanted title (or a synonym, RO or EN) in the job's title;
+ * - experience: the same in a title the person has held ("Bucătar" ↔ "Line Cook");
+ * - skills: the share of the ad's own requirements (lib/jobs/parse) the
+ *   person's skills answer; an ad naming fewer than three is read for the
+ *   person's skills in its text; an ad that names none leaves this part out;
+ * - level: same 1, one step below 0.8, one above 0.6, further below 0.5;
+ *   left out when the ad doesn't say.
  */
 export function scoreJob(j: JobFacts, p: SimpleProfile): JobScore {
+  const parts: Partial<Record<Part, number>> = {};
+  const why: string[] = [];
+  let missing: string[] = [];
+
+  parts.title = titleFit(j.title, p.search.titles);
+
+  const exp = closestExperience(j.title, p);
+  parts.experience = exp?.fit ?? 0;
+  if (exp && exp.fit >= 0.5) why.push(`Ai lucrat ca ${exp.e.title}${exp.e.company ? ` · ${exp.e.company}` : ""}${exp.e.period ? ` (${exp.e.period})` : ""}.`);
+
   const skills = p.person.skills;
   const stated = (j.parsed?.reqs ?? []).filter((r) => r.kind !== "inferred");
-  let skillPart: number;
-  let matched: string[];
-  let missing: string[] = [];
   if (stated.length >= MIN_STATED) {
     const have = stated.map((r) => ({ r, skill: skills.find((s) => answers(s, r)) }));
     const total = stated.reduce((a, r) => a + r.weight, 0);
-    skillPart = total ? have.filter((x) => x.skill).reduce((a, x) => a + x.r.weight, 0) / total : 0;
-    matched = [...new Set(have.flatMap((x) => (x.skill ? [x.skill] : [])))];
-    missing = have
-      .filter((x) => !x.skill)
-      .sort((a, b) => Number(b.r.kind === "must") - Number(a.r.kind === "must") || b.r.weight - a.r.weight)
-      .map((x) => reqName(x.r));
-    missing = [...new Set(missing)].slice(0, 3);
+    parts.skills = total ? have.filter((x) => x.skill).reduce((a, x) => a + x.r.weight, 0) / total : 0;
+    const matched = [...new Set(have.flatMap((x) => (x.skill ? [x.skill] : [])))];
+    if (matched.length) why.push(`Ai ${matched.length} din ce cere anunțul: ${matched.slice(0, 4).join(", ")}.`);
+    missing = [
+      ...new Set(
+        have
+          .filter((x) => !x.skill)
+          .sort((a, b) => Number(b.r.kind === "must") - Number(a.r.kind === "must") || b.r.weight - a.r.weight)
+          .map((x) => reqName(x.r)),
+      ),
+    ].slice(0, 3);
   } else {
     const hay = `${j.title} ${j.text}`;
-    matched = skills.filter((s) => hasWords(hay, s));
-    skillPart = skills.length ? Math.min(1, matched.length / Math.min(8, skills.length)) : 0;
+    const matched = skills.filter((s) => namedIn(hay, s));
+    if (matched.length) {
+      parts.skills = Math.min(1, matched.length / Math.min(5, skills.length));
+      why.push(`Anunțul pomenește ${matched.slice(0, 4).join(", ")}: le ai în CV.`);
+    } else why.push("Anunțul spune puțin despre ce cere: citește-l înainte să aplici.");
   }
 
-  const title = titleFit(j.title, p.search.titles);
   const lvl = j.parsed?.seniority;
-  const gap = lvl ? Math.abs(LEVELS.indexOf(lvl) - LEVELS.indexOf(p.person.seniority)) : null;
-  const level = gap === null ? 0.75 : gap === 0 ? 1 : gap === 1 ? 0.6 : 0;
-  const score = Math.round(100 * (SCORE_WEIGHTS.title * title + SCORE_WEIGHTS.skills * skillPart + SCORE_WEIGHTS.level * level));
-
-  const why: string[] = [];
-  if (matched.length) {
-    const list = matched.slice(0, 5).join(", ");
-    why.push(stated.length >= MIN_STATED ? `Ai ${matched.length} din ce cere anunțul: ${list}.` : `Anunțul pomenește ${list}: le ai în CV.`);
+  if (lvl) {
+    const gap = LEVELS.indexOf(lvl) - LEVELS.indexOf(p.person.seniority);
+    parts.level = gap === 0 ? 1 : gap === -1 ? 0.8 : gap === 1 ? 0.6 : 0.5;
   }
-  if (title === 1) why.push("Titlul e unul dintre posturile pe care le cauți.");
-  if (gap === 0) why.push(`Nivelul cerut e al tău (${lvl}).`);
-  return { score, why, missing };
+
+  if (parts.title === 1 && !why.some((w) => w.startsWith("Ai lucrat"))) why.push("Titlul e unul dintre posturile pe care le cauți.");
+
+  let sum = 0;
+  let weight = 0;
+  for (const [k, v] of Object.entries(parts) as [Part, number][]) {
+    sum += SCORE_WEIGHTS[k] * v;
+    weight += SCORE_WEIGHTS[k];
+  }
+  return { score: Math.round((100 * sum) / weight), why, missing };
 }

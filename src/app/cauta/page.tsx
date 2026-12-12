@@ -51,7 +51,7 @@ async function View() {
           </p>
         )}
         {r.noKey.length > 0 && <p className="m-0 text-sm text-warn-ink">Nu am întrebat {r.noKey.join(", ")}: lipsește cheia sursei (vezi .env.example).</p>}
-        {r.errors.length > 0 && <p className="m-0 text-sm text-danger">Nu au răspuns: {r.errors.join(", ")}. Reîncarcă pagina peste puțin timp.</p>}
+        {r.errors.length > 0 && <p className="m-0 text-sm text-danger">Nu au răspuns: {r.errors.join("; ")}.</p>}
       </section>
       {/* Keyed by the result: a new search (another profile, another day) starts a fresh list instead of keeping the old cards. */}
       <JobList key={r.cards.map((c) => c.jobId).join("-") || "empty"} initial={r.cards} />
