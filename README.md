@@ -6,6 +6,17 @@ An honest career coach. You describe everything you have done (jobs, freelance w
 
 The interface is in Romanian.
 
+## The simple flow (branch `simplificare-v1`)
+
+Three screens, linked from the nav: **CV** (`/start`), **Joburi** (`/cauta`), **Aplicări** (`/pipeline`). No AI anywhere in it.
+
+1. **CV → profile, in the browser** ([`src/lib/simple/fromCv.ts`](src/lib/simple/fromCv.ts)). The existing rule-based reader ([`src/lib/cv/rules`](src/lib/cv/rules)) reads the PDF, Word or text CV; the experiences, skills and languages it finds, the years of paid work (each month once) and the level they point to become a first draft. The proposed search is the latest two roles in the latest city. The file never leaves the browser.
+2. **One confirm screen** ([`src/app/start`](src/app/start)). Everything prefilled; the person fixes what is wrong and picks titles, cities, remote, contract, minimum salary and words to avoid. Every one of those is a hard filter. "Completez eu" starts from an empty form.
+3. **Jobs** ([`src/lib/simple/search.ts`](src/lib/simple/search.ts)): each title in each city (plus remote) goes to the existing sources, with their cache and daily limits; jobs already saved, applied to or skipped stay out (the same ad from another source too); the hard filters ([`match.ts`](src/lib/simple/match.ts)) drop the rest; the rest are scored by rules: 45% the title, 40% the share of the ad's own requirements the person's skills answer, 15% the level, with the matched skills and the missing ones on the card.
+4. **Applications**: "Am aplicat" puts the job on the existing pipeline board, with its follow-up dates.
+
+The full quiz, profile map and the older job pages are unchanged and still reachable by URL (`/quiz`, `/profil`, `/jobs`, `/joburi`, `/surse`); they call Claude only when `ANTHROPIC_API_KEY` is set.
+
 ## Features (phase 1)
 
 - **6-step quiz**: work domains on a dial, about you, CV, experiences, skills, goals. Autosaved in the browser, with a one-click example profile.

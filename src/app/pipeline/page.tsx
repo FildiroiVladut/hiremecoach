@@ -25,8 +25,8 @@ async function View() {
     return (
       <section className="flex max-w-xl flex-col items-start gap-4 bg-[#1a1918] p-8">
         <h2 className="display m-0 text-4xl">Nimic salvat încă</h2>
-        <p className="m-0 text-body">Salvează joburi de pe board (→) și le urmărești aici, de la „Salvat” la ofertă.</p>
-        <Link href="/jobs" className="btn-primary">La joburi</Link>
+        <p className="m-0 text-body">Salvează joburi din lista ta și le urmărești aici, de la „Salvat” la ofertă.</p>
+        <Link href="/cauta" className="btn-primary">La joburi</Link>
       </section>
     );
   }
