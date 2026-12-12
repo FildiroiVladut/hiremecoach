@@ -68,6 +68,8 @@ const IT_HALVES: [RegExp, string][] = [
   [/(?<![\p{L}])(?:software implementations?|implementation (?:specialist|consultant|manager)|implementare (?:software|de sisteme))(?![\p{L}])/iu, "ict system integration consultant"],
 ];
 
+const APPOINTED = /\b(judge|prosecutor|magistrate|notary|bailiff|ombudsman|attorney general|state attorney|member of parliament|mayor|ambassador|minister)\b/i;
+
 const majorGroup = (o: Occupation) => Number(o.isco4.charAt(0));
 
 function seniorityFor(o: Occupation, years: number): Seniority {
@@ -205,7 +207,11 @@ export function escoDirections(quiz: QuizAnswers, now = new Date().getFullYear()
 
   const out: EscoDirection[] = [];
   const taken = new Set<string>();
+  // Offices one is appointed or elected to (judge, prosecutor, notary, bailiff…) are no job ad to apply to, unless the person holds one.
+  const appointed = (occupationId: string) => !ownIds.has(occupationId) && APPOINTED.test(escoIndex().byId.get(occupationId)?.en ?? "");
+  const nearOf = (id: string, k?: number) => neighbours(id, k).filter((n) => !appointed(n.occ.id));
   const push = (d: EscoDirection) => {
+    if (appointed(d.occupationId)) return;
     // Two ESCO occupations may carry the same Romanian name ("Contabil"): one card per name.
     if (taken.has(d.occupationId) || out.length >= MAX_TOTAL || out.some((o) => o.role.toLowerCase() === d.role.toLowerCase())) return;
     taken.add(d.occupationId);
@@ -238,7 +244,7 @@ export function escoDirections(quiz: QuizAnswers, now = new Date().getFullYear()
   // 2. Pas următor: same ISCO group or a manager group, ≥ 0.3 of the skills, a step-up word; only with 5+ years in the field or people led.
   const main = own[0].occ;
   if ((fieldYears.get(main.field) ?? 0) >= 5 || led) {
-    const step = neighbours(main.id, 60).find(
+    const step = nearOf(main.id, 60).find(
       (n) => n.jaccard >= 0.3 && (n.occ.isco4.slice(0, 3) === main.isco4.slice(0, 3) || n.occ.isco4.startsWith("1")) && STEP_UP.test(`${n.occ.ro} ${n.occ.en}`) && !taken.has(n.occ.id),
     );
     if (step) push(make(step.occ, "step", `Ai ${yearsWord(fieldYears.get(main.field) ?? 0)} în ${(fieldById(main.field)?.name ?? "domeniu").toLowerCase()}${led ? " și ai coordonat oameni" : ""}: pasul următor e ${lower(step.occ.ro)}.`));
@@ -247,7 +253,7 @@ export function escoDirections(quiz: QuizAnswers, now = new Date().getFullYear()
   // 2b. What the goals ask for (P1.4): a close neighbour in the person's own field that their words name ("in-house", "energy" → consilier juridic).
   if (goalStems.size) {
     const fy = fieldYears.get(main.field) ?? 0;
-    const best = neighbours(main.id, 20)
+    const best = nearOf(main.id, 20)
       .filter((n) => n.jaccard >= 0.15 && n.occ.field === main.field && !taken.has(n.occ.id) && !ownIds.has(n.occ.id))
       .map((n) => ({ n, hits: goalHitsOf(n.occ, goalStems, ownWords).length + 2 * synonymHits(n.occ) }))
       .filter((x) => x.hits > 0)
@@ -265,7 +271,7 @@ export function escoDirections(quiz: QuizAnswers, now = new Date().getFullYear()
   const wildFrom = (threshold: number) => {
     const found: { occ: Occupation; bridge: string[]; jaccard: number; quotes: string[] }[] = [];
     for (const r of own.slice(0, 3)) {
-      for (const n of neighbours(r.occ.id, 20)) {
+      for (const n of nearOf(r.occ.id, 20)) {
         if (n.jaccard < threshold || n.occ.isco4 === r.occ.isco4 || taken.has(n.occ.id) || ownIds.has(n.occ.id)) continue;
         if (topGroup <= 3 && majorGroup(n.occ) >= 4) continue;
         // ≥ 2 shared skills: at least one quoted from the CV, the other may come from a job held for 2+ years.
@@ -321,7 +327,7 @@ export function escoDirections(quiz: QuizAnswers, now = new Date().getFullYear()
   }
   for (const r of own.slice(0, 3)) {
     if (out.length >= MIN_TOTAL) break;
-    const near = neighbours(r.occ.id, 30).filter(
+    const near = nearOf(r.occ.id, 30).filter(
       (n) => n.jaccard >= 0.12 && fieldYears.has(n.occ.field) && !taken.has(n.occ.id) && !ownIds.has(n.occ.id) && !(topGroup <= 3 && majorGroup(n.occ) >= 4),
     );
     for (const n of near) {

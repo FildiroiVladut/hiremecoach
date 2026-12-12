@@ -7,7 +7,7 @@ import { buildResults } from "@/lib/results";
 import { PACKS } from "@/data/packs";
 import { packsWithEsco } from "@/lib/esco/pack";
 import { loadEsco } from "./esco";
-import { shownScore, titleHalves } from "./titleFit";
+import { shownScore } from "./titleFit";
 import { confirmSkill, matchJob, resolveProfile, verdictOf, type JobMatch, type ResolvedProfile } from "./jobMatch";
 import { dbCache, jobById, jobsByKeys, upsertJobs, type JobRow } from "./jobStore";
 import { pickPacks } from "./pack";
@@ -29,7 +29,7 @@ import { resolveRole } from "./queries";
 import { feedHash, filtersLine } from "./scopeKey";
 import { planBQueries, siteTitle } from "./plans";
 import { type Tier } from "./tiers";
-import { searchPlanOf } from "./searchPlan";
+import { searchPlanOf, targetsOf } from "./searchPlan";
 import { packOf, yearsIn, yearsText } from "@/lib/cv/years";
 import { extractFacts } from "@/lib/cv/facts";
 import type { Lang } from "@/lib/tailor/lang";
@@ -138,7 +138,7 @@ export async function profileFor(userId: string) {
   const gate = fieldGate(quiz.domains, roles, [...plans.A, ...plans.B], searchPacks, esco);
   const money = { currency: currencyOf(minSalary), floorEur: minSalary.amount > 0 ? monthlyEur(minSalary) : 0, city: romanianCity(profile.place.city) };
   // What the ads are ranked against (G4): every searched title, both plans and languages, and the person's own titles.
-  const targets = [...new Set([...plans.A, ...plans.B, ...(["A", "B"] as const).flatMap((t) => [...queries[t].ro, ...queries[t].en].map((q) => q.keywords)), ...titleHalves(quiz.experiences.filter((e) => e.kind !== "curs").map((e) => e.role))])];
+  const targets = targetsOf({ plans, queries }, quiz.experiences);
   return { data, packs, profile, gate, searched, plans, queries, targets, money, topRole: top?.role ?? null, scope: { ...DEFAULT_SCOPE, ...(quiz.goals.jobScope ?? {}), ro: true as const } };
 }
 
@@ -154,7 +154,9 @@ export function cardOf(row: JobRow, profile: ResolvedProfile, gate: Gate, foundW
   const parsed = row.parsed!;
   const match = matchJob(profile, { id: String(row.id), parsed, text: row.raw.text }, PACKS, shownRo);
   // G4: the role the ad is for comes first; shared tech words alone don't put an engineer's ad above a PM's.
-  const shown = shownScore(match.score, row.title, targets);
+  // Three years of paid work or more: a student job or an internship waits in the drawer.
+  const experienced = profile.experiences.reduce((a, e) => a + e.months, 0) >= 36;
+  const shown = shownScore(match.score, row.title, targets, { experienced });
   const group = parsed.occupation?.isco4.slice(0, 2) ?? null;
   const norm = normOf(parsed, row.raw);
   const key = !norm && money ? titleRole(row.title, PACKS) : null;

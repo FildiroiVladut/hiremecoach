@@ -6,6 +6,7 @@ import { searchRoles } from "./feed";
 import { buildPlanQueries, planNames, planRoles } from "./plans";
 import { buildQueries, type QueryLang, type SearchQuery } from "./queries";
 import { tiersFor, type Tier } from "./tiers";
+import { titleHalves } from "./titleFit";
 
 /** The person's paid titles, latest first, as directions to search ("Analyst & System Administrator" → one query). */
 export function ownTitles(exps: readonly { kind: string; role: string; startYear: number; endYear: number | null }[]): RoleLite[] {
@@ -58,4 +59,10 @@ export function searchPlanOf(quiz: Pick<QuizAnswers, "experiences" | "domains" |
   const plans = { A: planA.length ? planNames(planA) : searchRoles(fallback), B: planNames(planB) };
   if (!plans.A.length) plans.A = searchRoles(own);
   return { tiers, planA, planB, queries, plans };
+}
+
+/** What the board's ads are ranked against (G4): every searched title, both plans and languages, and the person's own titles in halves. */
+export function targetsOf(p: { plans: Record<Tier, string[]>; queries: PlanQueries }, experiences: readonly { kind: string; role: string }[]): string[] {
+  const searched = (["A", "B"] as const).flatMap((t) => [...p.queries[t].ro, ...p.queries[t].en].map((q) => q.keywords));
+  return [...new Set([...p.plans.A, ...p.plans.B, ...searched, ...titleHalves(experiences.filter((e) => e.kind !== "curs").map((e) => e.role))])];
 }

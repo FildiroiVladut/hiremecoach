@@ -49,11 +49,19 @@ export function escoPack(occupationIds: readonly string[], generic: Pack): Pack 
   return { ...generic, id: "esco", name: "Meseria ta (ESCO)", domains: [], isco: [], titleAliases, skillAliases, roles, weightBoost: undefined, skillRo: undefined, adjacent: undefined, near: undefined };
 }
 
-/** The packs a profile searches with: the hand packs, plus the ESCO pack when none of them serves the person's fields. */
+/**
+ * The packs a profile searches with: the hand packs, plus an ESCO pack of the person's occupations
+ * that no picked hand pack serves. A lawyer who left "Software" on the Dial from an earlier quiz
+ * still searches "consilier juridic", not the raw word "Avocat".
+ */
 export function packsWithEsco(packs: readonly Pack[], domains: readonly string[], occupationIds: readonly string[]): Pack[] {
-  const served = packs.some((p) => p.id !== "generic" && p.domains.some((d) => domains.includes(d)));
-  if (served) return [...packs];
+  const hand = packs.filter((p) => p.id !== "generic");
+  const servedFields = new Set<string>(hand.flatMap((p) => p.domains).filter((d) => domains.includes(d)));
+  if (servedFields.size && !occupationIds.length) return [...packs];
+  const ix = escoIndex();
+  const unserved = occupationIds.filter((id) => !servedFields.has(ix.byId.get(id)?.field ?? ""));
+  if (servedFields.size && !unserved.length) return [...packs];
   const generic = packs.find((p) => p.id === "generic");
-  const esco = generic ? escoPack(occupationIds, generic) : null;
+  const esco = generic ? escoPack(servedFields.size ? unserved : occupationIds, generic) : null;
   return esco ? [esco, ...packs] : [...packs];
 }

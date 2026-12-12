@@ -272,7 +272,12 @@ describe("the profession (chapter E)", () => {
     expect(en.some((q) => /legal (counsel|consultant|adviser|advisor)/.test(q))).toBe(true);
     expect([...ro, ...en].join(" ")).not.toMatch(HORECA);
     // A chef keeps the hand packs: no ESCO pack.
-    expect(packsWithEsco(PACKS, ["hospitality"], ids).some((p) => p.id === "esco")).toBe(false);
+    const chef = (await draftOf(["chef-anon.txt"])).experiences.flatMap((e) => (e.occupation ? [e.occupation.id] : []));
+    expect(packsWithEsco(PACKS, ["hospitality"], chef.filter((id) => !ids.includes(id))).some((p) => p.id === "esco")).toBe(false);
+    // A lawyer with "Software" left on the Dial still searches as a lawyer.
+    const left = packsWithEsco(PACKS, ["software"], ids);
+    expect(left.some((p) => p.id === "esco")).toBe(true);
+    expect(buildQueries(roles, left).map((q) => q.keywords.toLowerCase())).toContain("lawyer");
   });
 });
 

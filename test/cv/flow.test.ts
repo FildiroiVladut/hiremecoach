@@ -7,7 +7,8 @@ import { QuizAnswersSchema } from "@/lib/quiz/schema";
 import { repeatedError } from "@/lib/quiz/repeated";
 import { PACKS } from "@/data/packs";
 import { packsWithEsco } from "@/lib/esco/pack";
-import { searchPlanOf } from "@/lib/jobs/searchPlan";
+import { searchPlanOf, targetsOf } from "@/lib/jobs/searchPlan";
+import { shownScore } from "@/lib/jobs/titleFit";
 import type { DomainId } from "@/lib/quiz/domains";
 
 /**
@@ -122,5 +123,40 @@ describe("CV → jobs: odd CVs still reach a search", () => {
     expect(searchPlanOf(quiz, [], PACKS).queries.A.ro.length).toBeGreaterThan(0);
     const bare = { ...quiz, experiences: [] as never, domains: ["operations"] as DomainId[] };
     expect(searchPlanOf(bare, [], PACKS).plans.A.length).toBeGreaterThan(0);
+  });
+});
+
+/**
+ * Preview retest of 12.12 with the lawyer's CV, "Software" still on the Dial from an earlier quiz:
+ * the exact titles and match scores the board showed.
+ */
+describe("CV → jobs: the lawyer's board", () => {
+  const board = async () => {
+    const parsed = await draftOf(["avocat-ilinca.pdf"]);
+    const r = analyse(withPlace({ ...parsed, domains: ["software", "legal"] as DomainId[] }));
+    const roles = r.results.roles.map((x) => ({ role: x.role, fit: x.fit, following: false, unexpected: x.unexpected }));
+    const packs = packsWithEsco(PACKS, r.quiz.domains, r.quiz.experiences.flatMap((e) => (e.occupation ? [e.occupation.id] : [])));
+    const plan = searchPlanOf(r.quiz, roles, packs);
+    return { r, plan, targets: targetsOf(plan, r.quiz.experiences) };
+  };
+
+  it("searches as a lawyer: avocat, consilier juridic, lawyer; never a judge", async () => {
+    const { r, plan } = await board();
+    const all = (["A", "B"] as const).flatMap((t) => [...plan.queries[t].ro, ...plan.queries[t].en]).map((q) => q.keywords.toLowerCase());
+    expect(all).toContain("avocat");
+    expect(all).toContain("consilier juridic");
+    expect(all).toContain("lawyer");
+    expect(all.join(" | ")).not.toMatch(/judec|judge|procuror|prosecutor/);
+    expect(r.profile.directions.map((d) => d.role).join(" | ")).not.toMatch(/Judecător|Procuror/);
+  });
+
+  it("ranks Consilier juridic first, students and unrelated roles in the drawer", async () => {
+    const { targets } = await board();
+    const s = (t: string, m: number) => shownScore(m, t, targets, { experienced: true }).score;
+    expect(s("Consilier Juridic Litigii (2 ani)", 37)).toBeGreaterThanOrEqual(65);
+    for (const [t, m] of [["Working Student - Paralegal", 92], ["Key Account Manager (Bucharest) - Tires", 63], ["Sales Manager, Enterprise CEE", 60], ["People Associate", 57], ["Senior Data Engineer (Snowflake & AWS)", 17]] as const) {
+      expect(s(t, m), t).toBeLessThan(50);
+      expect(s(t, m), t).toBeLessThan(s("Consilier Juridic Litigii (2 ani)", 37));
+    }
   });
 });
