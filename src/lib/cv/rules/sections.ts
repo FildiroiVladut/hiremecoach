@@ -14,6 +14,8 @@ const headingKey = (text: string) =>
   fold(text)
     .replace(/^[#\s•\-–*▪●■►\d.)]+/, "")
     .replace(/[:\s.]+$/, "")
+    // "Experience (continued)", "Experiență (continuare)": the same section on the next page.
+    .replace(/\s*\((?:continued|cont\.?|continuare|continuat)\)$/, "")
     .replace(/\s+/g, " ")
     .replace(/\s*&\s*/g, " and ")
     .replace(/\s+si\s+/g, " si ");
